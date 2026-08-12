@@ -1,0 +1,282 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import type { SelectedLocation } from '@leadsphere/contracts';
+import { searchDraftSchema } from '@leadsphere/contracts';
+import { CheckCircle2, Search } from 'lucide-react';
+import type { ChangeEvent } from 'react';
+import { lazy, Suspense, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { useNavigate } from 'react-router-dom';
+import { z } from 'zod';
+import { Button } from '../../components/ui/button';
+import { Card } from '../../components/ui/card';
+import { Input } from '../../components/ui/input';
+import { ApiClientError, createSearch } from '../../lib/api';
+import { CATEGORY_TYPES, formatBusinessType } from './business-categories';
+import { LocationSearch } from './location-search';
+
+const LeadMap = lazy(() => import('./lead-map').then((module) => ({ default: module.LeadMap })));
+
+const RADIUS_OPTIONS = [1000, 2000, 3000, 5000, 10_000] as const;
+
+const searchFormSchema = z.object({
+  category: z.string().trim().min(1),
+  businessType: z.string().trim().min(1, 'Choose a supported business category.').max(120),
+  scale: z.enum(['Micro', 'Small', 'Medium', 'Large', 'Enterprise', 'Any Scale']),
+  keyword: z.string().trim().max(120),
+  radiusMeters: z.number().int().min(100).max(10_000),
+});
+
+interface FormValues {
+  category: string;
+  businessType: string;
+  scale: 'Micro' | 'Small' | 'Medium' | 'Large' | 'Enterprise' | 'Any Scale';
+  keyword: string;
+  radiusMeters: number;
+}
+
+export function SearchPage() {
+  const [location, setLocation] = useState<SelectedLocation>();
+  const [submitError, setSubmitError] = useState<string>();
+  const [submitting, setSubmitting] = useState(false);
+  const [customRadius, setCustomRadius] = useState(false);
+  const navigate = useNavigate();
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    watch,
+    setError,
+    clearErrors,
+    formState: { errors },
+  } = useForm<FormValues>({
+    resolver: zodResolver(searchFormSchema),
+    defaultValues: {
+      category: 'Food & Hospitality',
+      businessType: 'restaurant',
+      scale: 'Any Scale',
+      keyword: '',
+      radiusMeters: 5000,
+    },
+  });
+  const radiusMeters = watch('radiusMeters');
+  const selectedCategory = watch('category') as keyof typeof CATEGORY_TYPES;
+
+  function handleLocationChange(value: SelectedLocation | undefined) {
+    setLocation(value);
+    setSubmitError(undefined);
+    if (value) clearErrors('root.location');
+  }
+
+  async function prepareSearch(values: FormValues) {
+    if (!location) {
+      setError('root.location', { message: 'Search for a location and select a suggestion.' });
+      return;
+    }
+    const parsed = searchDraftSchema.safeParse({ ...values, location });
+    if (!parsed.success) return;
+    setSubmitting(true);
+    setSubmitError(undefined);
+    try {
+      const search = await createSearch(parsed.data);
+      await navigate(`/search/${search.id}`);
+    } catch (error) {
+      setSubmitError(
+        error instanceof ApiClientError ? error.message : 'The search could not be started.',
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <main className="min-h-screen bg-slate-950 text-white">
+      <div className="mx-auto grid max-w-[1500px] gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[430px_minmax(0,1fr)]">
+        <section>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-sky-300">
+            Find leads
+          </p>
+          <h1 className="mt-2 text-3xl font-bold">Choose your search area</h1>
+          <p className="mt-2 text-sm leading-6 text-slate-400">
+            Select an OpenStreetMap location, an industry or keyword, and the radius you want to
+            cover.
+          </p>
+
+          <Card className="mt-6 p-5 sm:p-6">
+            <form
+              className="space-y-5"
+              onSubmit={(event) => void handleSubmit(prepareSearch)(event)}
+            >
+              <div>
+                <label className="mb-2 block text-sm font-semibold" htmlFor="lead-location">
+                  Location
+                </label>
+                <LocationSearch onChange={handleLocationChange} />
+                {errors.root?.location ? (
+                  <p className="mt-2 text-sm text-rose-300" role="alert">
+                    {errors.root.location.message}
+                  </p>
+                ) : null}
+                {location ? (
+                  <p className="mt-2 flex gap-2 text-xs text-emerald-300">
+                    <CheckCircle2 className="h-4 w-4 shrink-0" />
+                    {location.formattedAddress}
+                  </p>
+                ) : null}
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm font-semibold" htmlFor="businessType">
+                  Category
+                </label>
+                <select
+                  className="h-11 w-full rounded-xl border border-white/10 bg-slate-950 px-3 text-sm"
+                  id="category"
+                  {...register('category', {
+                    onChange: (event: ChangeEvent<HTMLSelectElement>) => {
+                      const types =
+                        CATEGORY_TYPES[event.target.value as keyof typeof CATEGORY_TYPES];
+                      setValue('businessType', types?.[0] ?? 'restaurant');
+                    },
+                  })}
+                >
+                  {Object.keys(CATEGORY_TYPES).map((category) => (
+                    <option key={category} value={category}>
+                      {category}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm font-semibold" htmlFor="businessType">
+                  Business type
+                </label>
+                <select
+                  className="h-11 w-full rounded-xl border border-white/10 bg-slate-950 px-3 text-sm"
+                  id="businessType"
+                  {...register('businessType')}
+                >
+                  {(CATEGORY_TYPES[selectedCategory] ?? CATEGORY_TYPES['Food & Hospitality']).map(
+                    (type) => (
+                      <option key={type} value={type}>
+                        {formatBusinessType(type)}
+                      </option>
+                    ),
+                  )}
+                </select>
+                {errors.businessType ? (
+                  <p className="mt-2 text-sm text-rose-300">{errors.businessType.message}</p>
+                ) : null}
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm font-semibold" htmlFor="scale">
+                  Scale
+                </label>
+                <select
+                  className="h-11 w-full rounded-xl border border-white/10 bg-slate-950 px-3 text-sm"
+                  id="scale"
+                  {...register('scale')}
+                >
+                  {['Any Scale', 'Micro', 'Small', 'Medium', 'Large', 'Enterprise'].map((scale) => (
+                    <option key={scale} value={scale}>
+                      {scale}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm font-semibold" htmlFor="keyword">
+                  Keyword <span className="font-normal text-slate-500">(optional)</span>
+                </label>
+                <Input
+                  id="keyword"
+                  placeholder="e.g. web development companies"
+                  {...register('keyword')}
+                />
+              </div>
+
+              <fieldset>
+                <legend className="mb-2 text-sm font-semibold">Radius</legend>
+                <div className="grid grid-cols-3 gap-2">
+                  {RADIUS_OPTIONS.map((radius) => (
+                    <button
+                      className={`rounded-xl border px-3 py-2 text-sm transition ${!customRadius && radiusMeters === radius ? 'border-sky-400 bg-sky-400/15 text-sky-200' : 'border-white/10 bg-slate-950/50 text-slate-300 hover:border-white/25'}`}
+                      key={radius}
+                      onClick={() => {
+                        setCustomRadius(false);
+                        setValue('radiusMeters', radius, { shouldValidate: true });
+                      }}
+                      type="button"
+                    >
+                      {radius / 1000} KM
+                    </button>
+                  ))}
+                  <button
+                    className={`rounded-xl border px-3 py-2 text-sm transition ${customRadius ? 'border-sky-400 bg-sky-400/15 text-sky-200' : 'border-white/10 bg-slate-950/50 text-slate-300'}`}
+                    onClick={() => setCustomRadius(true)}
+                    type="button"
+                  >
+                    Custom
+                  </button>
+                </div>
+                {customRadius ? (
+                  <div className="mt-3">
+                    <label className="sr-only" htmlFor="customRadius">
+                      Custom radius in kilometres
+                    </label>
+                    <Input
+                      id="customRadius"
+                      max={10}
+                      min={0.1}
+                      onChange={(event) =>
+                        setValue('radiusMeters', Math.round(Number(event.target.value) * 1000), {
+                          shouldValidate: true,
+                        })
+                      }
+                      placeholder="0.1–10 KM"
+                      step={0.1}
+                      type="number"
+                    />
+                  </div>
+                ) : null}
+                {errors.radiusMeters ? (
+                  <p className="mt-2 text-sm text-rose-300">
+                    Radius must be between 0.1 and 10 KM.
+                  </p>
+                ) : null}
+              </fieldset>
+
+              <Button className="w-full" disabled={submitting} size="large" type="submit">
+                <Search className="h-5 w-5" />
+                {submitting ? 'Starting search…' : 'Find leads'}
+              </Button>
+              <p className="text-xs leading-5 text-slate-500">
+                Searches use OpenStreetMap data through a controlled background job. Results may not
+                include every real-world business.
+              </p>
+              {submitError ? (
+                <p className="text-sm text-rose-300" role="alert">
+                  {submitError}
+                </p>
+              ) : null}
+            </form>
+          </Card>
+        </section>
+
+        <section aria-label="Map preview">
+          <Suspense
+            fallback={
+              <div className="grid min-h-[420px] place-items-center rounded-2xl bg-slate-900 text-slate-400">
+                Loading map…
+              </div>
+            }
+          >
+            <LeadMap location={location} radiusMeters={radiusMeters} />
+          </Suspense>
+        </section>
+      </div>
+    </main>
+  );
+}

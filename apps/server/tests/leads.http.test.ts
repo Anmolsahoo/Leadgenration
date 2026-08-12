@@ -1,0 +1,221 @@
+import type { SaveLeadRequest, SavedLead, UpdateLeadRequest } from '@leadsphere/contracts';
+import request from 'supertest';
+import { describe, expect, it } from 'vitest';
+import { createApp } from '../src/app.js';
+import { AuthService } from '../src/modules/auth/auth.service.js';
+import { TokenService } from '../src/modules/auth/token.service.js';
+import type { LeadOperations } from '../src/modules/leads/lead.routes.js';
+import { AppError } from '../src/shared/errors/app-error.js';
+import {
+  FastPasswordService,
+  InMemoryRefreshSessionRepository,
+  InMemoryUserRepository,
+} from './auth-fakes.js';
+
+class InMemoryLeadService implements LeadOperations {
+  private readonly leads = new Map<string, { ownerId: string; lead: SavedLead }>();
+  private nextId = 1;
+
+  public list(userId: string): Promise<SavedLead[]> {
+    return Promise.resolve(
+      [...this.leads.values()].filter((item) => item.ownerId === userId).map((item) => item.lead),
+    );
+  }
+
+  public get(userId: string, id: string): Promise<SavedLead> {
+    return Promise.resolve(this.owned(userId, id).lead);
+  }
+
+  public create(userId: string, input: SaveLeadRequest): Promise<SavedLead> {
+    const id = `lead-${this.nextId++}`;
+    const lead: SavedLead = {
+      id,
+      business: input.business,
+      status: 'NEW',
+      priority: 'MEDIUM',
+      assignedPerson: null,
+      followUpAt: null,
+      estimatedValue: null,
+      notes: [],
+      tags: [],
+    };
+    this.leads.set(id, { ownerId: userId, lead });
+    return Promise.resolve(lead);
+  }
+
+  public update(userId: string, id: string, input: UpdateLeadRequest): Promise<SavedLead> {
+    const record = this.owned(userId, id);
+    record.lead = {
+      ...record.lead,
+      status: input.status ?? record.lead.status,
+      priority: input.priority ?? record.lead.priority,
+      assignedPerson:
+        input.assignedPerson === undefined ? record.lead.assignedPerson : input.assignedPerson,
+      followUpAt: input.followUpAt === undefined ? record.lead.followUpAt : input.followUpAt,
+      estimatedValue:
+        input.estimatedValue === undefined ? record.lead.estimatedValue : input.estimatedValue,
+    };
+    return Promise.resolve(record.lead);
+  }
+
+  public addNote(userId: string, id: string, body: string): Promise<void> {
+    const lead = this.owned(userId, id).lead;
+    lead.notes.unshift({
+      id: `note-${lead.notes.length + 1}`,
+      body,
+      createdAt: new Date().toISOString(),
+    });
+    return Promise.resolve();
+  }
+
+  public addTag(userId: string, id: string, name: string): Promise<void> {
+    const lead = this.owned(userId, id).lead;
+    lead.tags.push({ id: `tag-${lead.tags.length + 1}`, name });
+    return Promise.resolve();
+  }
+
+  public delete(userId: string, id: string): Promise<void> {
+    this.owned(userId, id);
+    this.leads.delete(id);
+    return Promise.resolve();
+  }
+
+  private owned(userId: string, id: string): { ownerId: string; lead: SavedLead } {
+    const record = this.leads.get(id);
+    if (!record || record.ownerId !== userId)
+      throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Saved lead not found.');
+    return record;
+  }
+}
+
+function createTestApp() {
+  const authService = new AuthService(
+    new InMemoryUserRepository(),
+    new InMemoryRefreshSessionRepository(),
+    new FastPasswordService(),
+    new TokenService(),
+    { refreshTtlDays: 30, metadataHashSecret: 'test-metadata-secret' },
+  );
+  return createApp({ authService, leadService: new InMemoryLeadService() });
+}
+
+async function csrf(agent: ReturnType<typeof request.agent>): Promise<string> {
+  const response = await agent.get('/api/v1/auth/csrf').expect(200);
+  return (response.body as { csrfToken: string }).csrfToken;
+}
+
+async function register(agent: ReturnType<typeof request.agent>, email: string): Promise<string> {
+  const token = await csrf(agent);
+  await agent
+    .post('/api/v1/auth/register')
+    .set('x-csrf-token', token)
+    .send({ email, displayName: email.split('@')[0], password: 'StrongPassword123' })
+    .expect(201);
+  return csrf(agent);
+}
+
+const business: SaveLeadRequest['business'] = {
+  id: 'openstreetmap:node:1',
+  provider: 'OPENSTREETMAP',
+  providerId: 'node/1',
+  osmType: 'node',
+  osmId: 1,
+  name: 'Bhubaneswar Restaurant',
+  category: 'Restaurant',
+  type: 'Restaurant',
+  scale: 'Small',
+  phone: null,
+  mobile: null,
+  email: null,
+  website: null,
+  openingHours: null,
+  address: {
+    fullAddress: 'Bhubaneswar',
+    locality: null,
+    city: 'Bhubaneswar',
+    district: null,
+    state: null,
+    pincode: null,
+    country: null,
+  },
+  latitude: 20.2961,
+  longitude: 85.8245,
+  distanceMeters: 500,
+  leadScore: 55,
+  dataQuality: 50,
+  crmStatus: 'NEW',
+  notes: '',
+  tags: [],
+  source: 'OpenStreetMap',
+  searchLocation: 'Bhubaneswar',
+  searchRadiusMeters: 5000,
+  searchDate: '2026-08-12T00:00:00.000Z',
+};
+
+describe('saved-lead HTTP ownership and persistence', () => {
+  it('persists CRM data across sessions and hides every nested resource from another user', async () => {
+    const app = createTestApp();
+    const owner = request.agent(app);
+    const stranger = request.agent(app);
+    let ownerCsrf = await register(owner, 'owner@example.com');
+    const strangerCsrf = await register(stranger, 'stranger@example.com');
+
+    const created = await owner
+      .post('/api/v1/leads')
+      .set('x-csrf-token', ownerCsrf)
+      .send({ searchId: 'search-1', business })
+      .expect(201);
+    const leadId = (created.body as { lead: SavedLead }).lead.id;
+
+    await owner
+      .patch(`/api/v1/leads/${leadId}`)
+      .set('x-csrf-token', ownerCsrf)
+      .send({ status: 'FOLLOW_UP', assignedPerson: 'Preeti', estimatedValue: 50000 })
+      .expect(200);
+    await owner
+      .post(`/api/v1/leads/${leadId}/notes`)
+      .set('x-csrf-token', ownerCsrf)
+      .send({ body: 'Call tomorrow' })
+      .expect(201);
+    await owner
+      .post(`/api/v1/leads/${leadId}/tags`)
+      .set('x-csrf-token', ownerCsrf)
+      .send({ name: 'priority' })
+      .expect(201);
+
+    await stranger.get(`/api/v1/leads/${leadId}`).expect(404);
+    await stranger
+      .patch(`/api/v1/leads/${leadId}`)
+      .set('x-csrf-token', strangerCsrf)
+      .send({ status: 'WON' })
+      .expect(404);
+    await stranger
+      .post(`/api/v1/leads/${leadId}/notes`)
+      .set('x-csrf-token', strangerCsrf)
+      .send({ body: 'Unauthorized note' })
+      .expect(404);
+    await stranger
+      .post(`/api/v1/leads/${leadId}/tags`)
+      .set('x-csrf-token', strangerCsrf)
+      .send({ name: 'unauthorized' })
+      .expect(404);
+    await stranger.delete(`/api/v1/leads/${leadId}`).set('x-csrf-token', strangerCsrf).expect(404);
+
+    await owner.post('/api/v1/auth/logout').set('x-csrf-token', ownerCsrf).expect(204);
+    ownerCsrf = await csrf(owner);
+    await owner
+      .post('/api/v1/auth/login')
+      .set('x-csrf-token', ownerCsrf)
+      .send({ email: 'owner@example.com', password: 'StrongPassword123' })
+      .expect(200);
+
+    const restored = await owner.get(`/api/v1/leads/${leadId}`).expect(200);
+    expect((restored.body as { lead: SavedLead }).lead).toMatchObject({
+      status: 'FOLLOW_UP',
+      assignedPerson: 'Preeti',
+      estimatedValue: 50000,
+      notes: [{ body: 'Call tomorrow' }],
+      tags: [{ name: 'priority' }],
+    });
+  });
+});

@@ -1,0 +1,89 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    --background: 217 54% 7%;
+    --foreground: 210 40% 98%;
+    --card: 217 42% 11%;
+    --card-foreground: 210 40% 98%;
+    --primary: 198 93% 60%;
+    --primary-foreground: 222 47% 11%;
+    --muted: 215 28% 17%;
+    --muted-foreground: 215 20% 65%;
+    --border: 215 28% 24%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply m-0 min-w-80 bg-background font-sans text-foreground antialiased;
+  }
+
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+@layer components {
+  .leaflet-container {
+    @apply bg-slate-900;
+  }
+  .lead-map-marker {
+    background: transparent;
+    border: 0;
+  }
+  .lead-map-marker span {
+    @apply block h-full w-full rounded-full border-2 border-white bg-sky-400 shadow-lg;
+  }
+  .lead-map-marker.center-marker span {
+    @apply bg-emerald-400 ring-4 ring-emerald-400/25;
+  }
+  .lead-map-marker.business-marker.selected span {
+    @apply bg-amber-300 ring-4 ring-amber-300/30;
+  }
+}
+
+@keyframes splash-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes splash-progress {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.splash-logo {
+  animation: splash-enter 500ms ease-out both;
+}
+
+.splash-progress {
+  animation: splash-progress 1000ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-logo,
+  .splash-progress {
+    animation: none;
+  }
+}

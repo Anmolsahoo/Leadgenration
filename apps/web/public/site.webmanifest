@@ -1,0 +1,21 @@
+{
+  "name": "LeadSphere",
+  "short_name": "LeadSphere",
+  "description": "Location intelligence for focused B2B lead discovery.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#07111f",
+  "theme_color": "#07111f",
+  "icons": [
+    {
+      "src": "/brand/apple-touch-icon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/brand/leadsphere-mark.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

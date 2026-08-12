@@ -1,0 +1,12 @@
+import '../../modules/admin/admin-audit-log.model.js';
+import '../../modules/auth/refresh-session.model.js';
+import '../../modules/exports/export-job.model.js';
+import '../../modules/leads/lead-note.model.js';
+import '../../modules/leads/lead-tag.model.js';
+import '../../modules/leads/saved-lead.model.js';
+import '../../modules/searches/search-place.model.js';
+import '../../modules/searches/search.model.js';
+import '../../modules/subscriptions/credit-transaction.model.js';
+import '../../modules/subscriptions/subscription.model.js';
+import '../../modules/usage/api-usage.model.js';
+import '../../modules/users/user.model.js';

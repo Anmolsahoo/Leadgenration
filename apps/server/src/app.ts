@@ -1,0 +1,106 @@
+import { randomUUID } from 'node:crypto';
+import compression from 'compression';
+import cookieParser from 'cookie-parser';
+import cors from 'cors';
+import express, { type Express } from 'express';
+import helmet from 'helmet';
+import { pinoHttp } from 'pino-http';
+import { env } from './config/env.js';
+import { logger } from './infrastructure/logging/logger.js';
+import { createAuthModule } from './modules/auth/auth.module.js';
+import type { AuthService } from './modules/auth/auth.service.js';
+import { createHealthRouter } from './modules/health/health.routes.js';
+import { HealthService } from './modules/health/health.service.js';
+import { errorHandler } from './shared/middleware/error-handler.js';
+import { notFoundHandler } from './shared/middleware/not-found.js';
+import { createLocationRouter } from './modules/locations/location.routes.js';
+import { LocationService } from './modules/locations/location.service.js';
+import { createSearchRouter } from './modules/searches/search.routes.js';
+import { SearchService } from './modules/searches/search.service.js';
+import { createLeadRouter } from './modules/leads/lead.routes.js';
+import { createExportRouter, type ExportOperations } from './modules/exports/export.routes.js';
+import { createDashboardRouter } from './modules/dashboard/dashboard.routes.js';
+import { createPlaceRouter } from './modules/places/place.routes.js';
+import type { PlaceEnrichmentService } from './modules/places/place-enrichment.service.js';
+import type { LeadOperations } from './modules/leads/lead.routes.js';
+import type { GoogleOAuthOperations } from './modules/auth/google-oauth.service.js';
+
+export interface AppDependencies {
+  healthService?: HealthService;
+  authService?: AuthService;
+  locationService?: LocationService;
+  searchService?: SearchService;
+  placeEnrichmentService?: PlaceEnrichmentService;
+  leadService?: LeadOperations;
+  exportService?: ExportOperations;
+  googleOAuth?: GoogleOAuthOperations;
+}
+
+export function createApp(dependencies: AppDependencies = {}): Express {
+  const app = express();
+  const healthService = dependencies.healthService ?? new HealthService();
+  const authModule = createAuthModule(dependencies.authService, dependencies.googleOAuth);
+
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1);
+  app.use(
+    pinoHttp({
+      logger,
+      genReqId(request, response) {
+        const suppliedId = request.headers['x-request-id'];
+        const requestId =
+          typeof suppliedId === 'string' && suppliedId.length <= 128 ? suppliedId : randomUUID();
+        response.setHeader('x-request-id', requestId);
+        return requestId;
+      },
+      customProps: (request) => ({ requestId: request.id }),
+    }),
+  );
+  app.use(helmet());
+  app.use(
+    cors({
+      origin(origin, callback) {
+        if (origin === undefined || env.corsAllowedOrigins.includes(origin)) {
+          callback(null, true);
+          return;
+        }
+
+        callback(new Error('Origin is not allowed by CORS'));
+      },
+      credentials: true,
+    }),
+  );
+  app.use(compression());
+  app.use(cookieParser());
+  app.use(express.json({ limit: '100kb' }));
+  app.use(express.urlencoded({ extended: false, limit: '50kb' }));
+
+  app.use('/health', createHealthRouter(healthService));
+  app.use('/api/v1/auth', authModule.router);
+  app.use(
+    '/api/v1/locations',
+    createLocationRouter(
+      authModule.authService,
+      dependencies.locationService ?? new LocationService(),
+    ),
+  );
+  app.use(
+    '/api/v1/searches',
+    createSearchRouter(authModule.authService, dependencies.searchService ?? new SearchService()),
+  );
+  app.use('/api/v1/leads', createLeadRouter(authModule.authService, dependencies.leadService));
+  app.use(
+    '/api/v1/exports',
+    createExportRouter(authModule.authService, dependencies.exportService),
+  );
+  app.use('/api/v1/dashboard', createDashboardRouter(authModule.authService));
+  app.use(
+    '/api/v1/places',
+    createPlaceRouter(authModule.authService, dependencies.placeEnrichmentService),
+  );
+
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+
+  return app;
+}

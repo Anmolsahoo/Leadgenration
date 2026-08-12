@@ -1,0 +1,194 @@
+import {
+  FileSpreadsheet,
+  History,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Search,
+  Users,
+  X,
+} from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type PropsWithChildren } from 'react';
+import { NavLink, useNavigate } from 'react-router-dom';
+import { useCurrentUser, useLogout } from '../features/auth/auth-hooks';
+import { BrandLogo } from './brand-logo';
+import { Button } from './ui/button';
+
+const navigation = [
+  { label: 'Overview', to: '/dashboard', icon: LayoutDashboard, end: true },
+  { label: 'Find Leads', to: '/search', icon: Search, end: false },
+  { label: 'Saved Leads', to: '/leads', icon: Users, end: false },
+  { label: 'Search History', to: '/history', icon: History, end: false },
+  { label: 'Exports', to: '/exports', icon: FileSpreadsheet, end: false },
+] as const;
+
+const activityStorageKey = 'leadsphere:last-activity-at';
+const idleTimeoutMinutes = Number(import.meta.env.VITE_SESSION_IDLE_TIMEOUT_MINUTES ?? 25);
+const idleTimeoutMilliseconds = idleTimeoutMinutes * 60 * 1_000;
+const activityWriteThrottleMilliseconds = 30_000;
+
+function NavigationLinks({ onNavigate }: { onNavigate?: () => void }) {
+  return (
+    <nav aria-label="Application navigation" className="space-y-1.5">
+      {navigation.map(({ label, to, icon: Icon, end }) => (
+        <NavLink
+          className={({ isActive }) =>
+            `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+              isActive
+                ? 'bg-sky-400/15 text-sky-200 ring-1 ring-inset ring-sky-300/20'
+                : 'text-slate-400 hover:bg-white/[.05] hover:text-white'
+            }`
+          }
+          end={end}
+          key={to}
+          onClick={onNavigate}
+          to={to}
+        >
+          <Icon aria-hidden="true" className="h-4 w-4" />
+          {label}
+        </NavLink>
+      ))}
+    </nav>
+  );
+}
+
+export function AppShell({ children }: PropsWithChildren) {
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const currentUser = useCurrentUser();
+  const logout = useLogout();
+  const navigate = useNavigate();
+  const user = currentUser.data?.user;
+  const logoutInProgress = useRef(false);
+
+  const endSession = useCallback(
+    async (expired: boolean) => {
+      if (logoutInProgress.current) return;
+      logoutInProgress.current = true;
+      localStorage.removeItem(activityStorageKey);
+      try {
+        await logout.mutateAsync();
+      } finally {
+        await navigate('/login', {
+          replace: true,
+          state: expired ? { sessionExpired: true } : undefined,
+        });
+      }
+    },
+    [logout, navigate],
+  );
+  const endSessionRef = useRef(endSession);
+
+  useEffect(() => {
+    endSessionRef.current = endSession;
+  }, [endSession]);
+
+  useEffect(() => {
+    let lastWrite = Number(localStorage.getItem(activityStorageKey));
+    if (!Number.isFinite(lastWrite) || lastWrite <= 0) {
+      lastWrite = Date.now();
+      localStorage.setItem(activityStorageKey, String(lastWrite));
+    }
+
+    const checkForExpiry = () => {
+      const lastActivity = Number(localStorage.getItem(activityStorageKey));
+      if (Number.isFinite(lastActivity) && Date.now() - lastActivity >= idleTimeoutMilliseconds) {
+        void endSessionRef.current(true);
+        return true;
+      }
+      return false;
+    };
+    const markActivity = () => {
+      const now = Date.now();
+      if (now - lastWrite < activityWriteThrottleMilliseconds) return;
+      lastWrite = now;
+      localStorage.setItem(activityStorageKey, String(now));
+    };
+    const handleFocus = () => {
+      if (!checkForExpiry()) markActivity();
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') handleFocus();
+    };
+
+    const activityEvents = ['pointerdown', 'keydown', 'touchstart', 'scroll'] as const;
+    for (const event of activityEvents)
+      window.addEventListener(event, markActivity, { passive: true });
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleVisibility);
+    const interval = window.setInterval(checkForExpiry, 15_000);
+    checkForExpiry();
+
+    return () => {
+      for (const event of activityEvents) window.removeEventListener(event, markActivity);
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.clearInterval(interval);
+    };
+  }, []);
+
+  async function handleLogout() {
+    await endSession(false);
+  }
+
+  const profile = (
+    <div className="rounded-2xl border border-white/10 bg-white/[.03] p-3">
+      <p className="truncate text-sm font-semibold text-white">{user?.displayName}</p>
+      <p className="mt-0.5 truncate text-xs text-slate-500">{user?.email}</p>
+      <Button
+        className="mt-3 w-full justify-start"
+        disabled={logout.isPending}
+        onClick={() => void handleLogout()}
+        variant="ghost"
+      >
+        <LogOut className="h-4 w-4" />
+        {logout.isPending ? 'Logging out…' : 'Logout'}
+      </Button>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-white">
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 border-r border-white/10 bg-slate-950/95 p-4 backdrop-blur lg:flex lg:flex-col">
+        <NavLink aria-label="LeadSphere dashboard" className="px-2 py-2" to="/dashboard">
+          <BrandLogo />
+        </NavLink>
+        <div className="my-5 h-px bg-white/10" />
+        <div className="flex-1">
+          <p className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[.24em] text-slate-600">
+            Workspace
+          </p>
+          <NavigationLinks />
+        </div>
+        {profile}
+      </aside>
+
+      <header className="fixed inset-x-0 top-0 z-40 flex h-16 items-center justify-between border-b border-white/10 bg-slate-950/90 px-4 backdrop-blur lg:hidden">
+        <NavLink aria-label="LeadSphere dashboard" to="/dashboard">
+          <BrandLogo />
+        </NavLink>
+        <Button
+          aria-expanded={mobileOpen}
+          aria-label="Toggle navigation"
+          onClick={() => setMobileOpen((open) => !open)}
+          size="icon"
+          variant="outline"
+        >
+          {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+        </Button>
+      </header>
+
+      {mobileOpen ? (
+        <div className="fixed inset-0 z-30 bg-slate-950/70 pt-16 backdrop-blur-sm lg:hidden">
+          <aside className="ml-auto flex h-full w-[min(86vw,320px)] flex-col border-l border-white/10 bg-slate-950 p-5 shadow-2xl">
+            <div className="flex-1">
+              <NavigationLinks onNavigate={() => setMobileOpen(false)} />
+            </div>
+            {profile}
+          </aside>
+        </div>
+      ) : null}
+
+      <div className="min-h-screen pt-16 lg:pl-64 lg:pt-0">{children}</div>
+    </div>
+  );
+}
