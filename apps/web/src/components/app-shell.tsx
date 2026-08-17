@@ -147,14 +147,21 @@ export function AppShell({ children }: PropsWithChildren) {
   );
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white">
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 border-r border-white/10 bg-slate-950/95 p-4 backdrop-blur lg:flex lg:flex-col">
+    <div className="min-h-screen bg-transparent text-white relative">
+      {/* Ambient glowing aura effects */}
+      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden opacity-60">
+        <div className="absolute -top-40 left-1/4 h-[500px] w-[500px] rounded-full bg-sky-500/10 blur-[130px]" />
+        <div className="absolute top-1/3 -right-20 h-[600px] w-[600px] rounded-full bg-indigo-500/10 blur-[150px]" />
+        <div className="absolute -bottom-20 left-1/3 h-[500px] w-[500px] rounded-full bg-emerald-500/8 blur-[140px]" />
+      </div>
+
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 border-r border-white/10 bg-slate-950/80 p-4 backdrop-blur-2xl lg:flex lg:flex-col shadow-2xl">
         <NavLink aria-label="LeadSphere dashboard" className="px-2 py-2" to="/dashboard">
           <BrandLogo />
         </NavLink>
         <div className="my-5 h-px bg-white/10" />
         <div className="flex-1">
-          <p className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[.24em] text-slate-600">
+          <p className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[.24em] text-slate-500">
             Workspace
           </p>
           <NavigationLinks />
@@ -162,7 +169,7 @@ export function AppShell({ children }: PropsWithChildren) {
         {profile}
       </aside>
 
-      <header className="fixed inset-x-0 top-0 z-40 flex h-16 items-center justify-between border-b border-white/10 bg-slate-950/90 px-4 backdrop-blur lg:hidden">
+      <header className="fixed inset-x-0 top-0 z-40 flex h-16 items-center justify-between border-b border-white/10 bg-slate-950/75 px-4 backdrop-blur-2xl lg:hidden shadow-lg">
         <NavLink aria-label="LeadSphere dashboard" to="/dashboard">
           <BrandLogo />
         </NavLink>
@@ -178,8 +185,8 @@ export function AppShell({ children }: PropsWithChildren) {
       </header>
 
       {mobileOpen ? (
-        <div className="fixed inset-0 z-30 bg-slate-950/70 pt-16 backdrop-blur-sm lg:hidden">
-          <aside className="ml-auto flex h-full w-[min(86vw,320px)] flex-col border-l border-white/10 bg-slate-950 p-5 shadow-2xl">
+        <div className="fixed inset-0 z-30 bg-slate-950/80 pt-16 backdrop-blur-md lg:hidden">
+          <aside className="ml-auto flex h-full w-[min(86vw,320px)] flex-col border-l border-white/10 bg-slate-950/95 p-5 shadow-2xl backdrop-blur-2xl">
             <div className="flex-1">
               <NavigationLinks onNavigate={() => setMobileOpen(false)} />
             </div>
@@ -188,7 +195,7 @@ export function AppShell({ children }: PropsWithChildren) {
         </div>
       ) : null}
 
-      <div className="min-h-screen pt-16 lg:pl-64 lg:pt-0">{children}</div>
+      <div className="relative z-10 min-h-screen pt-16 lg:pl-64 lg:pt-0">{children}</div>
     </div>
   );
 }

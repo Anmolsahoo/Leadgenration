@@ -14,6 +14,7 @@ import { buildSearchPlaceQuery, type SearchResultQuery } from './search-result-q
 import { SavedLeadModel } from '../leads/saved-lead.model.js';
 import { LeadNoteModel } from '../leads/lead-note.model.js';
 import { LeadTagModel } from '../leads/lead-tag.model.js';
+import { UserModel } from '../users/user.model.js';
 import { calculateDataQuality } from '../providers/osm/overpass-normalizer.js';
 import { getLeadSphereCategory } from '../providers/osm/osm-category-mapping.js';
 
@@ -66,7 +67,11 @@ export class SearchService {
   public async get(userId: string, id: string, query: SearchResultQuery): Promise<SearchResponse> {
     if (!Types.ObjectId.isValid(id))
       throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Search not found.');
-    const search = await SearchModel.findOne({ _id: id, userId }).lean().exec();
+    const user = await UserModel.findById(userId).lean().exec();
+    const search =
+      user?.role === 'ADMIN'
+        ? await SearchModel.findById(id).lean().exec()
+        : await SearchModel.findOne({ _id: id, userId }).lean().exec();
     if (!search) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Search not found.');
     const { filter, sort } = buildSearchPlaceQuery(id, query);
     const resolvedCategory = resolveSearchCategory(search.category, search.businessType);
@@ -79,7 +84,7 @@ export class SearchService {
     if (query.scale === resolvedScale) delete filter['providerSnapshot.scale'];
     if (query.crmStatus && query.crmStatus !== 'all') {
       const matchingLeads = await SavedLeadModel.find({
-        userId,
+        ...(user?.role === 'ADMIN' ? {} : { userId }),
         sourceSearchId: id,
         status: query.crmStatus,
       })
@@ -96,50 +101,105 @@ export class SearchService {
       'providerSnapshot.address.state': mongoose.trusted({ $nin: [null, ''] }),
       'providerSnapshot.address.pincode': mongoose.trusted({ $nin: [null, ''] }),
     };
-    const [documents, total, withPhone, withWebsite, withEmail, withFullAddress, savedLeads] =
-      await Promise.all([
+
+    const hasCustomFilter =
+      Boolean(query.name?.trim()) ||
+      Boolean(query.category?.trim()) ||
+      Boolean(query.type?.trim()) ||
+      Boolean(query.scale?.trim()) ||
+      Boolean(query.city?.trim()) ||
+      Boolean(query.district?.trim()) ||
+      Boolean(query.state?.trim()) ||
+      Boolean(query.pincode?.trim()) ||
+      query.maxDistanceMeters !== undefined ||
+      query.minLeadScore !== undefined ||
+      query.minDataQuality !== undefined ||
+      (query.contact && query.contact !== 'all') ||
+      (query.website && query.website !== 'all') ||
+      (query.addressQuality && query.addressQuality !== 'all') ||
+      (query.crmStatus && query.crmStatus !== 'all');
+
+    let documents: Array<{
+      provider: 'GOOGLE' | 'OPENSTREETMAP';
+      providerPlaceId: string;
+      distanceMeters: number;
+      leadScore: number;
+      providerSnapshot: unknown;
+    }> = [];
+    let total = 0;
+    let withPhone = 0;
+    let withWebsite = 0;
+    let withEmail = 0;
+    let withFullAddress = 0;
+    let savedLeads = 0;
+
+    const summaryStats = (search as { summaryStats?: { withPhone?: number; withWebsite?: number; withEmail?: number; withFullAddress?: number } }).summaryStats;
+
+    if (!hasCustomFilter && summaryStats) {
+      [documents, total, savedLeads] = await Promise.all([
         SearchPlaceModel.find(filter)
-          .collation({ locale: 'en', strength: 2 })
           .sort(sort)
           .skip((query.page - 1) * query.limit)
           .limit(query.limit)
           .lean()
           .exec(),
         SearchPlaceModel.countDocuments(filter).exec(),
-        SearchPlaceModel.countDocuments({
-          ...filter,
-          'providerSnapshot.phone': mongoose.trusted({ $nin: [null, ''] }),
-        }).exec(),
-        SearchPlaceModel.countDocuments({
-          ...filter,
-          'providerSnapshot.website': mongoose.trusted({ $nin: [null, ''] }),
-        }).exec(),
-        SearchPlaceModel.countDocuments({
-          ...filter,
-          'providerSnapshot.email': mongoose.trusted({ $nin: [null, ''] }),
-        }).exec(),
-        SearchPlaceModel.countDocuments(fullAddressFilter).exec(),
         SavedLeadModel.countDocuments({ userId, sourceSearchId: id }).exec(),
       ]);
+      withPhone = summaryStats.withPhone ?? 0;
+      withWebsite = summaryStats.withWebsite ?? 0;
+      withEmail = summaryStats.withEmail ?? 0;
+      withFullAddress = summaryStats.withFullAddress ?? 0;
+    } else {
+      [documents, total, withPhone, withWebsite, withEmail, withFullAddress, savedLeads] =
+        await Promise.all([
+          SearchPlaceModel.find(filter)
+            .sort(sort)
+            .skip((query.page - 1) * query.limit)
+            .limit(query.limit)
+            .lean()
+            .exec(),
+          SearchPlaceModel.countDocuments(filter).exec(),
+          SearchPlaceModel.countDocuments({
+            ...filter,
+            'providerSnapshot.phone': mongoose.trusted({ $nin: [null, ''] }),
+          }).exec(),
+          SearchPlaceModel.countDocuments({
+            ...filter,
+            'providerSnapshot.website': mongoose.trusted({ $nin: [null, ''] }),
+          }).exec(),
+          SearchPlaceModel.countDocuments({
+            ...filter,
+            'providerSnapshot.email': mongoose.trusted({ $nin: [null, ''] }),
+          }).exec(),
+          SearchPlaceModel.countDocuments(fullAddressFilter).exec(),
+          SavedLeadModel.countDocuments({ userId, sourceSearchId: id }).exec(),
+        ]);
+    }
+
     const identities = documents.map((document) => ({
       provider: document.provider,
       providerPlaceId: document.providerPlaceId,
     }));
     const leads = identities.length
-      ? await SavedLeadModel.find({ userId, $or: identities }).lean().exec()
+      ? await SavedLeadModel.find({
+          ...(user?.role === 'ADMIN' ? {} : { userId }),
+          $or: identities,
+        })
+          .lean()
+          .exec()
       : [];
-    const [notes, tags] = leads.length
+    const leadIds = leads.map((lead) => lead._id);
+    const [notes, tags] = leadIds.length
       ? await Promise.all([
           LeadNoteModel.find({
-            userId,
-            $or: leads.map((lead) => ({ savedLeadId: lead._id })),
+            savedLeadId: mongoose.trusted({ $in: leadIds }),
           })
             .sort({ createdAt: -1 })
             .lean()
             .exec(),
           LeadTagModel.find({
-            userId,
-            $or: leads.map((lead) => ({ savedLeadId: lead._id })),
+            savedLeadId: mongoose.trusted({ $in: leadIds }),
           })
             .lean()
             .exec(),
@@ -227,7 +287,11 @@ export class SearchService {
       createdAt: Date;
     }>
   > {
-    const searches = await SearchModel.find({ userId })
+    const user = await UserModel.findById(userId).lean().exec();
+    const searches = await (user?.role === 'ADMIN'
+      ? SearchModel.find({})
+      : SearchModel.find({ userId })
+    )
       .sort({ createdAt: -1 })
       .limit(50)
       .lean()
@@ -246,7 +310,11 @@ export class SearchService {
   public async getProgress(userId: string, id: string): Promise<SearchProgressEvent> {
     if (!Types.ObjectId.isValid(id))
       throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Search not found.');
-    const search = await SearchModel.findOne({ _id: id, userId })
+    const user = await UserModel.findById(userId).lean().exec();
+    const search = await (user?.role === 'ADMIN'
+      ? SearchModel.findById(id)
+      : SearchModel.findOne({ _id: id, userId })
+    )
       .select(
         'status progressPercent progressMessage placesDiscovered duplicatesRemoved withinRadius requestCount errorCode',
       )

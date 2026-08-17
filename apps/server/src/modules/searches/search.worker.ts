@@ -130,11 +130,29 @@ export function createSearchWorker() {
             { ordered: false },
           );
         }
+        let withPhone = 0;
+        let withWebsite = 0;
+        let withEmail = 0;
+        let withFullAddress = 0;
+        for (const business of unique.values()) {
+          if (business.phone) withPhone += 1;
+          if (business.website) withWebsite += 1;
+          if (business.email) withEmail += 1;
+          if (business.address?.city && business.address?.state && business.address?.pincode) {
+            withFullAddress += 1;
+          }
+        }
         await transition(searchId, currentStatus, 'COMPLETED', {
           progressPercent: 100,
           progressMessage: `Found ${unique.size} businesses in OpenStreetMap`,
           uniquePlaces: unique.size,
           withinRadius: unique.size,
+          summaryStats: {
+            withPhone,
+            withWebsite,
+            withEmail,
+            withFullAddress,
+          },
           requestCount: 1,
           completedAt: new Date(),
         });

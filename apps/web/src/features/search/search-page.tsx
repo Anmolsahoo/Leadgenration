@@ -89,7 +89,7 @@ export function SearchPage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-950 text-white">
+    <main className="min-h-screen bg-transparent text-white">
       <div className="mx-auto grid max-w-[1500px] gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[430px_minmax(0,1fr)]">
         <section>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-sky-300">

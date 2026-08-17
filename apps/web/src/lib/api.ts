@@ -28,6 +28,23 @@ import {
   type ExportFilter,
   type ExportHistoryItem,
   exportHistoryItemSchema,
+  type AssignLeadRequest,
+  type CreateLeadActivityRequest,
+  type RecordLeadVisitRequest,
+  type LeadActivity,
+  leadActivitySchema,
+  type LeadVisit,
+  leadVisitSchema,
+  type LeadAssignment,
+  leadAssignmentSchema,
+  type LeadFollowUp,
+  leadFollowUpSchema,
+  type CreateLeadFollowUpRequest,
+  type UpdateLeadFollowUpRequest,
+  type LeadOverviewStats,
+  leadOverviewStatsSchema,
+  type LeadPerformanceStats,
+  leadPerformanceStatsSchema,
 } from '@leadsphere/contracts';
 
 const apiOrigin = import.meta.env.VITE_API_URL ?? 'http://localhost:4000/api/v1';
@@ -404,9 +421,28 @@ export async function downloadExport(id: string): Promise<void> {
   await downloadXlsxResponse(response);
 }
 
-export async function getSavedLeads(signal?: AbortSignal): Promise<SavedLead[]> {
+export async function getSavedLeads(
+  filters?: {
+    executiveId?: string | undefined;
+    status?: string | undefined;
+    stage?: string | undefined;
+    priority?: string | undefined;
+    search?: string | undefined;
+    scope?: 'all' | 'assigned' | 'unassigned' | 'mine' | undefined;
+  },
+  signal?: AbortSignal,
+): Promise<SavedLead[]> {
+  const params = new URLSearchParams();
+  if (filters?.executiveId) params.set('executiveId', filters.executiveId);
+  if (filters?.status && filters.status !== 'all') params.set('status', filters.status);
+  if (filters?.stage && filters.stage !== 'all') params.set('stage', filters.stage);
+  if (filters?.priority && filters.priority !== 'all') params.set('priority', filters.priority);
+  if (filters?.search?.trim()) params.set('search', filters.search.trim());
+  if (filters?.scope) params.set('scope', filters.scope);
+
+  const qs = params.toString();
   const response = await request(
-    '/leads',
+    `/leads${qs ? `?${qs}` : ''}`,
     { ...(signal ? { signal } : {}) },
     { refreshOnUnauthorized: true },
   );
@@ -433,6 +469,198 @@ export async function updateSavedLead(id: string, input: UpdateLeadRequest): Pro
   );
   if (!response.ok) throw await parseError(response);
   return savedLeadSchema.parse(((await response.json()) as { lead: unknown }).lead);
+}
+
+export async function assignLead(id: string, input: AssignLeadRequest): Promise<SavedLead> {
+  const response = await request(
+    `/leads/${encodeURIComponent(id)}/assign`,
+    { method: 'POST', body: JSON.stringify(input) },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  return savedLeadSchema.parse(((await response.json()) as { lead: unknown }).lead);
+}
+
+export async function reassignLead(id: string, input: AssignLeadRequest): Promise<SavedLead> {
+  const response = await request(
+    `/leads/${encodeURIComponent(id)}/reassign`,
+    { method: 'POST', body: JSON.stringify(input) },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  return savedLeadSchema.parse(((await response.json()) as { lead: unknown }).lead);
+}
+
+export async function getLeadActivities(
+  leadId?: string,
+  filters?: { executiveId?: string | undefined; type?: string | undefined; limit?: number | undefined },
+  signal?: AbortSignal,
+): Promise<LeadActivity[]> {
+  const params = new URLSearchParams();
+  if (filters?.executiveId) params.set('executiveId', filters.executiveId);
+  if (filters?.type && filters.type !== 'all') params.set('type', filters.type);
+  if (filters?.limit) params.set('limit', String(filters.limit));
+
+  const qs = params.toString();
+  const url = leadId
+    ? `/leads/${encodeURIComponent(leadId)}/activities${qs ? `?${qs}` : ''}`
+    : `/leads/activity${qs ? `?${qs}` : ''}`;
+
+  const response = await request(url, { ...(signal ? { signal } : {}) }, { refreshOnUnauthorized: true });
+  if (!response.ok) throw await parseError(response);
+  const payload = (await response.json()) as { activities: unknown[] };
+  return payload.activities.map((a) => leadActivitySchema.parse(a));
+}
+
+export async function createLeadActivity(
+  leadId: string,
+  input: CreateLeadActivityRequest,
+): Promise<LeadActivity> {
+  const response = await request(
+    `/leads/${encodeURIComponent(leadId)}/activities`,
+    { method: 'POST', body: JSON.stringify(input) },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  return leadActivitySchema.parse(((await response.json()) as { activity: unknown }).activity);
+}
+
+export async function getLeadVisits(
+  leadId?: string,
+  filters?: { executiveId?: string | undefined; outcome?: string | undefined },
+  signal?: AbortSignal,
+): Promise<LeadVisit[]> {
+  const params = new URLSearchParams();
+  if (filters?.executiveId) params.set('executiveId', filters.executiveId);
+  if (filters?.outcome && filters.outcome !== 'all') params.set('outcome', filters.outcome);
+
+  const qs = params.toString();
+  const url = leadId
+    ? `/leads/${encodeURIComponent(leadId)}/visits${qs ? `?${qs}` : ''}`
+    : `/leads/visits${qs ? `?${qs}` : ''}`;
+
+  const response = await request(url, { ...(signal ? { signal } : {}) }, { refreshOnUnauthorized: true });
+  if (!response.ok) throw await parseError(response);
+  const payload = (await response.json()) as { visits: unknown[] };
+  return payload.visits.map((v) => leadVisitSchema.parse(v));
+}
+
+export async function recordLeadVisit(
+  leadId: string,
+  input: RecordLeadVisitRequest,
+): Promise<LeadVisit> {
+  const response = await request(
+    `/leads/${encodeURIComponent(leadId)}/visits`,
+    { method: 'POST', body: JSON.stringify(input) },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  return leadVisitSchema.parse(((await response.json()) as { visit: unknown }).visit);
+}
+
+export async function getLeadAssignments(
+  leadId: string,
+  signal?: AbortSignal,
+): Promise<LeadAssignment[]> {
+  const response = await request(
+    `/leads/${encodeURIComponent(leadId)}/assignments`,
+    { ...(signal ? { signal } : {}) },
+    { refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  const payload = (await response.json()) as { assignments: unknown[] };
+  return payload.assignments.map((a) => leadAssignmentSchema.parse(a));
+}
+
+export async function getLeadFollowUps(
+  options?: {
+    filter?: 'today' | 'upcoming' | 'overdue' | 'completed' | 'all' | undefined;
+    leadId?: string | undefined;
+    executiveId?: string | undefined;
+  },
+  signal?: AbortSignal,
+): Promise<LeadFollowUp[]> {
+  const params = new URLSearchParams();
+  if (options?.filter) params.set('filter', options.filter);
+  if (options?.leadId) params.set('leadId', options.leadId);
+  if (options?.executiveId) params.set('executiveId', options.executiveId);
+
+  const qs = params.toString();
+  const response = await request(
+    `/leads/followups${qs ? `?${qs}` : ''}`,
+    { ...(signal ? { signal } : {}) },
+    { refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  const payload = (await response.json()) as { followUps: unknown[] };
+  return payload.followUps.map((f) => leadFollowUpSchema.parse(f));
+}
+
+export async function createLeadFollowUp(
+  input: CreateLeadFollowUpRequest,
+): Promise<LeadFollowUp> {
+  const response = await request(
+    '/leads/followups',
+    { method: 'POST', body: JSON.stringify(input) },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  return leadFollowUpSchema.parse(((await response.json()) as { followUp: unknown }).followUp);
+}
+
+export async function updateLeadFollowUp(
+  id: string,
+  input: UpdateLeadFollowUpRequest,
+): Promise<LeadFollowUp> {
+  const response = await request(
+    `/leads/followups/${encodeURIComponent(id)}`,
+    { method: 'PATCH', body: JSON.stringify(input) },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  return leadFollowUpSchema.parse(((await response.json()) as { followUp: unknown }).followUp);
+}
+
+export async function completeLeadFollowUp(id: string): Promise<void> {
+  const response = await request(
+    `/leads/followups/${encodeURIComponent(id)}/complete`,
+    { method: 'POST' },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+}
+
+export async function cancelLeadFollowUp(id: string): Promise<void> {
+  const response = await request(
+    `/leads/followups/${encodeURIComponent(id)}/cancel`,
+    { method: 'POST' },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+}
+
+export async function getLeadOverviewStats(signal?: AbortSignal): Promise<LeadOverviewStats> {
+  const response = await request('/leads/overview', { ...(signal ? { signal } : {}) }, { refreshOnUnauthorized: true });
+  if (!response.ok) throw await parseError(response);
+  return leadOverviewStatsSchema.parse(await response.json());
+}
+
+export async function getLeadPerformance(signal?: AbortSignal): Promise<LeadPerformanceStats[]> {
+  const response = await request('/leads/performance', { ...(signal ? { signal } : {}) }, { refreshOnUnauthorized: true });
+  if (!response.ok) throw await parseError(response);
+  const payload = (await response.json()) as { performance: unknown[] };
+  return payload.performance.map((p) => leadPerformanceStatsSchema.parse(p));
+}
+
+export async function getExecutives(
+  signal?: AbortSignal,
+): Promise<Array<{ id: string; displayName: string; email: string; role: string; activeLeads: number }>> {
+  const response = await request('/leads/executives', { ...(signal ? { signal } : {}) }, { refreshOnUnauthorized: true });
+  if (!response.ok) throw await parseError(response);
+  const payload = (await response.json()) as {
+    executives: Array<{ id: string; displayName: string; email: string; role: string; activeLeads: number }>;
+  };
+  return payload.executives;
 }
 
 export async function addLeadNote(id: string, body: string): Promise<void> {

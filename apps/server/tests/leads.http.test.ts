@@ -16,13 +16,24 @@ class InMemoryLeadService implements LeadOperations {
   private readonly leads = new Map<string, { ownerId: string; lead: SavedLead }>();
   private nextId = 1;
 
-  public list(userId: string): Promise<SavedLead[]> {
+  public list(
+    userId: string,
+    _role?: string,
+    _filters?: {
+      executiveId?: string | undefined;
+      status?: string | undefined;
+      stage?: string | undefined;
+      priority?: string | undefined;
+      search?: string | undefined;
+      scope?: 'all' | 'assigned' | 'unassigned' | 'mine' | undefined;
+    },
+  ): Promise<SavedLead[]> {
     return Promise.resolve(
       [...this.leads.values()].filter((item) => item.ownerId === userId).map((item) => item.lead),
     );
   }
 
-  public get(userId: string, id: string): Promise<SavedLead> {
+  public get(userId: string, _role: string, id: string): Promise<SavedLead> {
     return Promise.resolve(this.owned(userId, id).lead);
   }
 
@@ -32,9 +43,19 @@ class InMemoryLeadService implements LeadOperations {
       id,
       business: input.business,
       status: 'NEW',
+      stage: 'NEW',
       priority: 'MEDIUM',
       assignedPerson: null,
+      assignedToUserId: null,
+      assignedToName: null,
+      assignedToEmail: null,
+      assignedByUserId: null,
+      assignedByName: null,
+      assignedAt: null,
       followUpAt: null,
+      nextFollowUpAt: null,
+      lastActivityAt: null,
+      lastContactedAt: null,
       estimatedValue: null,
       notes: [],
       tags: [],
@@ -43,11 +64,17 @@ class InMemoryLeadService implements LeadOperations {
     return Promise.resolve(lead);
   }
 
-  public update(userId: string, id: string, input: UpdateLeadRequest): Promise<SavedLead> {
+  public update(
+    userId: string,
+    _role: string,
+    id: string,
+    input: UpdateLeadRequest,
+  ): Promise<SavedLead> {
     const record = this.owned(userId, id);
     record.lead = {
       ...record.lead,
       status: input.status ?? record.lead.status,
+      stage: input.stage ?? record.lead.stage,
       priority: input.priority ?? record.lead.priority,
       assignedPerson:
         input.assignedPerson === undefined ? record.lead.assignedPerson : input.assignedPerson,
@@ -56,6 +83,69 @@ class InMemoryLeadService implements LeadOperations {
         input.estimatedValue === undefined ? record.lead.estimatedValue : input.estimatedValue,
     };
     return Promise.resolve(record.lead);
+  }
+
+  public assign(
+    adminUserId: string,
+    leadId: string,
+    input: { executiveUserId: string; priority?: any; note?: string; reason?: string },
+  ): Promise<SavedLead> {
+    const record = this.leads.get(leadId);
+    if (!record) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Saved lead not found.');
+    record.lead.assignedToUserId = input.executiveUserId;
+    record.lead.assignedByUserId = adminUserId;
+    return Promise.resolve(record.lead);
+  }
+
+  public recordActivity(): Promise<any> {
+    return Promise.resolve({ id: 'act-1' });
+  }
+
+  public recordVisit(): Promise<any> {
+    return Promise.resolve({ id: 'visit-1' });
+  }
+
+  public getActivities(): Promise<any[]> {
+    return Promise.resolve([]);
+  }
+
+  public getVisits(): Promise<any[]> {
+    return Promise.resolve([]);
+  }
+
+  public getAssignments(): Promise<any[]> {
+    return Promise.resolve([]);
+  }
+
+  public getFollowUps(): Promise<any[]> {
+    return Promise.resolve([]);
+  }
+
+  public completeFollowUp(): Promise<void> {
+    return Promise.resolve();
+  }
+
+  public getOverviewStats(): Promise<any> {
+    return Promise.resolve({
+      totalLeads: this.leads.size,
+      unassignedLeads: 0,
+      assignedLeads: this.leads.size,
+      activeLeads: this.leads.size,
+      followUpsDueToday: 0,
+      overdueFollowUps: 0,
+      wonLeads: 0,
+      lostLeads: 0,
+      leadsByStage: {},
+      leadsByPriority: {},
+    });
+  }
+
+  public getPerformance(): Promise<any[]> {
+    return Promise.resolve([]);
+  }
+
+  public getExecutives(): Promise<any[]> {
+    return Promise.resolve([]);
   }
 
   public addNote(userId: string, id: string, body: string): Promise<void> {

@@ -15,10 +15,10 @@ export function DashboardPage() {
   });
 
   return (
-    <main className="min-h-screen bg-slate-950 px-6 py-8 text-white">
+    <main className="min-h-screen bg-transparent px-6 py-8 text-white">
       <section className="mx-auto max-w-6xl py-12 lg:py-20">
-        <p className="text-sm font-semibold uppercase tracking-[0.2em] text-sky-300">
-          Secure workspace
+        <p className="text-sm font-semibold uppercase tracking-[0.2em] text-sky-400">
+          Secure Workspace
         </p>
         <h1 className="mt-3 text-4xl font-bold">Welcome, {user?.displayName}</h1>
         <p className="mt-3 max-w-2xl text-slate-400">

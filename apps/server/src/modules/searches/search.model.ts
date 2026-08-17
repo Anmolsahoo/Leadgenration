@@ -59,6 +59,12 @@ const searchSchema = new Schema(
     progressPercent: { type: Number, required: true, min: 0, max: 100, default: 0 },
     progressMessage: { type: String, maxlength: 500 },
     cancelRequestedAt: { type: Date },
+    summaryStats: {
+      withPhone: { type: Number, default: 0 },
+      withWebsite: { type: Number, default: 0 },
+      withEmail: { type: Number, default: 0 },
+      withFullAddress: { type: Number, default: 0 },
+    },
     startedAt: { type: Date },
     completedAt: { type: Date },
     errorCode: { type: String, maxlength: 100 },

@@ -19,7 +19,7 @@ export function createRequireAuth(authService: AuthService): RequestHandler {
   };
 }
 
-export function requireRole(...roles: Array<'USER' | 'ADMIN'>): RequestHandler {
+export function requireRole(...roles: Array<'USER' | 'ADMIN' | 'EXECUTIVE'>): RequestHandler {
   return (request, _response, next) => {
     if (!request.authUser) {
       next(new AppError(401, 'AUTHENTICATION_REQUIRED', 'Please log in to continue.'));

@@ -6,6 +6,7 @@ import { useParams } from 'react-router-dom';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
+import { toast } from '../../components/ui/toast';
 import {
   ApiClientError,
   cancelSearch,
@@ -286,7 +287,7 @@ export function SearchResultsPage() {
     );
 
   return (
-    <main className="min-h-screen bg-slate-950 text-white">
+    <main className="min-h-screen bg-transparent text-white">
       <div className="mx-auto max-w-[1600px] px-4 py-6 sm:px-6">
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div>
@@ -613,9 +614,18 @@ export function SearchResultsPage() {
                         })
                       }
                       onSave={() =>
-                        void saveLead(search.id, business).then(() =>
-                          setActionMessage(`${business.name} saved to your CRM.`),
-                        )
+                        void saveLead(search.id, business)
+                          .then(() => {
+                            setActionMessage(`${business.name} saved to your CRM.`);
+                            toast.success('Lead Saved', `${business.name} has been added to your CRM.`);
+                            void queryClient.invalidateQueries({ queryKey: ['saved-leads'] });
+                            void queryClient.invalidateQueries({ queryKey: ['lead-overview'] });
+                          })
+                          .catch((err) => {
+                            const msg = err instanceof Error ? err.message : 'Could not save lead.';
+                            setActionMessage(msg);
+                            toast.error('Save Failed', msg);
+                          })
                       }
                       enriching={enrichingIds.has(business.providerId)}
                       onEnrich={() => void enrich([business.providerId])}
@@ -641,9 +651,18 @@ export function SearchResultsPage() {
                     })
                   }
                   onSave={() =>
-                    void saveLead(search.id, business).then(() =>
-                      setActionMessage(`${business.name} saved to your CRM.`),
-                    )
+                    void saveLead(search.id, business)
+                      .then(() => {
+                        setActionMessage(`${business.name} saved to your CRM.`);
+                        toast.success('Lead Saved', `${business.name} has been added to your CRM.`);
+                        void queryClient.invalidateQueries({ queryKey: ['saved-leads'] });
+                        void queryClient.invalidateQueries({ queryKey: ['lead-overview'] });
+                      })
+                      .catch((err) => {
+                        const msg = err instanceof Error ? err.message : 'Could not save lead.';
+                        setActionMessage(msg);
+                        toast.error('Save Failed', msg);
+                      })
                   }
                   enriching={enrichingIds.has(business.providerId)}
                   onEnrich={() => void enrich([business.providerId])}
@@ -698,21 +717,44 @@ export function SearchResultsPage() {
           onClose={() => setSelectedId(undefined)}
           onEnrich={() => void enrich([selectedBusiness.providerId])}
           onSave={() =>
-            void saveLead(search.id, selectedBusiness).then(() =>
-              setActionMessage(`${selectedBusiness.name} saved to your CRM.`),
-            )
+            void saveLead(search.id, selectedBusiness)
+              .then(() => {
+                setActionMessage(`${selectedBusiness.name} saved to your CRM.`);
+                toast.success('Lead Saved', `${selectedBusiness.name} has been added to your CRM.`);
+                void queryClient.invalidateQueries({ queryKey: ['saved-leads'] });
+                void queryClient.invalidateQueries({ queryKey: ['lead-overview'] });
+              })
+              .catch((err) => {
+                const msg = err instanceof Error ? err.message : 'Could not save lead.';
+                setActionMessage(msg);
+                toast.error('Save Failed', msg);
+              })
           }
           onAddNote={async (note) => {
-            const saved = await saveLead(search.id, selectedBusiness);
-            await addLeadNote(saved.id, note);
-            setActionMessage(`Note added to ${selectedBusiness.name}.`);
-            await queryClient.invalidateQueries({ queryKey: ['search', searchId] });
+            try {
+              const saved = await saveLead(search.id, selectedBusiness);
+              await addLeadNote(saved.id, note);
+              setActionMessage(`Note added to ${selectedBusiness.name}.`);
+              toast.success('Note Added', `Note saved for ${selectedBusiness.name}.`);
+              await queryClient.invalidateQueries({ queryKey: ['search', searchId] });
+              await queryClient.invalidateQueries({ queryKey: ['saved-leads'] });
+            } catch (err) {
+              const msg = err instanceof Error ? err.message : 'Could not add note.';
+              toast.error('Note Failed', msg);
+            }
           }}
           onChangeStatus={async (status) => {
-            const saved = await saveLead(search.id, selectedBusiness);
-            await updateSavedLead(saved.id, { status });
-            setActionMessage(`${selectedBusiness.name} changed to ${status}.`);
-            await queryClient.invalidateQueries({ queryKey: ['search', searchId] });
+            try {
+              const saved = await saveLead(search.id, selectedBusiness);
+              await updateSavedLead(saved.id, { status });
+              setActionMessage(`${selectedBusiness.name} changed to ${status}.`);
+              toast.success('Status Updated', `${selectedBusiness.name} moved to ${status}.`);
+              await queryClient.invalidateQueries({ queryKey: ['search', searchId] });
+              await queryClient.invalidateQueries({ queryKey: ['saved-leads'] });
+            } catch (err) {
+              const msg = err instanceof Error ? err.message : 'Could not update status.';
+              toast.error('Update Failed', msg);
+            }
           }}
         />
       ) : null}

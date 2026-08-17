@@ -90,26 +90,48 @@ export const businessProviderSchema = z.enum(['OPENSTREETMAP', 'GOOGLE']);
 export type BusinessProvider = z.infer<typeof businessProviderSchema>;
 
 export const businessAddressSchema = z.preprocess(
-  (value) =>
-    typeof value === 'string'
-      ? {
-          fullAddress: value.trim() || null,
-          locality: null,
-          city: null,
-          district: null,
-          state: null,
-          pincode: null,
-          country: null,
-        }
-      : value,
+  (value) => {
+    if (typeof value === 'string') {
+      return {
+        fullAddress: value.trim() || null,
+        locality: null,
+        city: null,
+        district: null,
+        state: null,
+        pincode: null,
+        country: null,
+      };
+    }
+    if (!value || typeof value !== 'object') {
+      return {
+        fullAddress: null,
+        locality: null,
+        city: null,
+        district: null,
+        state: null,
+        pincode: null,
+        country: null,
+      };
+    }
+    const record = value as Record<string, unknown>;
+    return {
+      fullAddress: record.fullAddress ?? null,
+      locality: record.locality ?? null,
+      city: record.city ?? null,
+      district: record.district ?? null,
+      state: record.state ?? null,
+      pincode: record.pincode ?? null,
+      country: record.country ?? null,
+    };
+  },
   z.object({
-    fullAddress: z.string().nullable(),
-    locality: z.string().nullable(),
-    city: z.string().nullable(),
-    district: z.string().nullable(),
-    state: z.string().nullable(),
-    pincode: z.string().nullable(),
-    country: z.string().nullable(),
+    fullAddress: z.string().nullable().default(null),
+    locality: z.string().nullable().default(null),
+    city: z.string().nullable().default(null),
+    district: z.string().nullable().default(null),
+    state: z.string().nullable().default(null),
+    pincode: z.string().nullable().default(null),
+    country: z.string().nullable().default(null),
   }),
 );
 export type BusinessAddress = z.infer<typeof businessAddressSchema>;
@@ -124,12 +146,12 @@ export const businessResultSchema = z.object({
   category: z.string(),
   type: z.string().default('Business'),
   scale: businessScaleSchema.default('Unknown'),
-  phone: z.string().nullable(),
+  phone: z.string().nullable().default(null),
   mobile: z.string().nullable().default(null),
-  website: z.string().nullable(),
-  email: z.string().nullable(),
-  openingHours: z.string().nullable(),
-  address: businessAddressSchema,
+  website: z.string().nullable().default(null),
+  email: z.string().nullable().default(null),
+  openingHours: z.string().nullable().default(null),
+  address: businessAddressSchema.default({}),
   latitude: z.number(),
   longitude: z.number(),
   distanceMeters: z.number().nonnegative(),
@@ -226,6 +248,19 @@ export const enrichmentResponseSchema = z.object({
 });
 export type EnrichmentResponse = z.infer<typeof enrichmentResponseSchema>;
 
+export const leadStageSchema = z.enum([
+  'NEW',
+  'CONTACTED',
+  'QUALIFIED',
+  'MEETING_SCHEDULED',
+  'PROPOSAL',
+  'NEGOTIATION',
+  'WON',
+  'LOST',
+  'ON_HOLD',
+]);
+export type LeadStage = z.infer<typeof leadStageSchema>;
+
 export const leadStatusSchema = z.enum([
   'NEW',
   'CONTACTED',
@@ -234,33 +269,259 @@ export const leadStatusSchema = z.enum([
   'PROPOSAL',
   'WON',
   'LOST',
+  'OPEN',
+  'ACTIVE',
+  'CLOSED',
+  'ARCHIVED',
 ]);
-export const leadPrioritySchema = z.enum(['LOW', 'MEDIUM', 'HIGH', 'URGENT']);
+export type LeadStatus = z.infer<typeof leadStatusSchema>;
+
+export const leadPrioritySchema = z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL', 'URGENT']);
+export type LeadPriority = z.infer<typeof leadPrioritySchema>;
+
+export const leadAssignmentStatusSchema = z.enum(['ACTIVE', 'REASSIGNED', 'COMPLETED', 'CANCELLED']);
+export type LeadAssignmentStatus = z.infer<typeof leadAssignmentStatusSchema>;
+
+export const leadAssignmentSchema = z.object({
+  id: z.string(),
+  leadId: z.string(),
+  assignedToUserId: z.string(),
+  assignedToName: z.string().optional(),
+  assignedToEmail: z.string().optional(),
+  assignedByUserId: z.string(),
+  assignedByName: z.string().optional(),
+  assignmentType: z.enum(['DIRECT', 'AUTOMATIC', 'REASSIGNMENT']).default('DIRECT'),
+  reason: z.string().nullable().default(null),
+  note: z.string().nullable().default(null),
+  assignedAt: z.string().datetime(),
+  endedAt: z.string().datetime().nullable().default(null),
+  status: leadAssignmentStatusSchema,
+});
+export type LeadAssignment = z.infer<typeof leadAssignmentSchema>;
+
+export const leadActivityTypeSchema = z.enum([
+  'ASSIGNED',
+  'REASSIGNED',
+  'CALL',
+  'EMAIL',
+  'WHATSAPP',
+  'MEETING',
+  'VISIT',
+  'FOLLOW_UP',
+  'NOTE',
+  'STATUS_CHANGED',
+  'STAGE_CHANGED',
+  'PRIORITY_CHANGED',
+  'PROPOSAL_SENT',
+  'NEGOTIATION_UPDATED',
+  'WON',
+  'LOST',
+  'ADMIN_NOTE',
+]);
+export type LeadActivityType = z.infer<typeof leadActivityTypeSchema>;
+
+export const leadActivitySchema = z.object({
+  id: z.string(),
+  leadId: z.string(),
+  leadName: z.string().optional(),
+  leadCity: z.string().optional(),
+  userId: z.string(),
+  userName: z.string().optional(),
+  userEmail: z.string().optional(),
+  activityType: leadActivityTypeSchema,
+  title: z.string(),
+  description: z.string().default(''),
+  outcome: z.string().nullable().default(null),
+  oldValue: z.string().nullable().default(null),
+  newValue: z.string().nullable().default(null),
+  occurredAt: z.string().datetime(),
+  location: z.string().nullable().default(null),
+  createdAt: z.string().datetime(),
+});
+export type LeadActivity = z.infer<typeof leadActivitySchema>;
+
+export const leadVisitOutcomeSchema = z.enum([
+  'SUCCESSFUL',
+  'FOLLOW_UP_REQUIRED',
+  'NO_RESPONSE',
+  'NOT_INTERESTED',
+  'PROPOSAL_REQUESTED',
+  'MEETING_REQUIRED',
+  'CLOSED_WON',
+  'CLOSED_LOST',
+]);
+export type LeadVisitOutcome = z.infer<typeof leadVisitOutcomeSchema>;
+
+export const leadVisitSchema = z.object({
+  id: z.string(),
+  leadId: z.string(),
+  leadName: z.string().optional(),
+  leadCity: z.string().optional(),
+  executiveUserId: z.string(),
+  executiveName: z.string().optional(),
+  executiveEmail: z.string().optional(),
+  visitDate: z.string(),
+  checkInAt: z.string().nullable().default(null),
+  checkOutAt: z.string().nullable().default(null),
+  visitType: z.string().default('IN_PERSON'),
+  address: z.string().nullable().default(null),
+  latitude: z.number().nullable().default(null),
+  longitude: z.number().nullable().default(null),
+  contactPerson: z.string().nullable().default(null),
+  purpose: z.string().default(''),
+  outcome: leadVisitOutcomeSchema,
+  notes: z.string().default(''),
+  nextAction: z.string().nullable().default(null),
+  nextFollowUpAt: z.string().nullable().default(null),
+  createdAt: z.string().datetime(),
+});
+export type LeadVisit = z.infer<typeof leadVisitSchema>;
+
+export const leadFollowUpSchema = z.object({
+  id: z.string(),
+  leadId: z.string(),
+  leadName: z.string().optional(),
+  companyName: z.string().optional(),
+  assignedToUserId: z.string(),
+  assignedToName: z.string().optional(),
+  dueAt: z.string().datetime(),
+  priority: leadPrioritySchema,
+  status: z.enum(['PENDING', 'COMPLETED', 'CANCELLED', 'OVERDUE']).default('PENDING'),
+  reason: z.string().default(''),
+  sourceActivityId: z.string().nullable().default(null),
+  completedAt: z.string().datetime().nullable().default(null),
+  createdAt: z.string().datetime(),
+});
+export type LeadFollowUp = z.infer<typeof leadFollowUpSchema>;
+
+export const createLeadFollowUpRequestSchema = z.object({
+  leadId: z.string().min(1),
+  dueAt: z.string().datetime(),
+  priority: leadPrioritySchema.default('MEDIUM'),
+  reason: z.string().trim().min(1).max(500),
+  assignedToUserId: z.string().optional(),
+});
+export type CreateLeadFollowUpRequest = z.infer<typeof createLeadFollowUpRequestSchema>;
+
+export const updateLeadFollowUpRequestSchema = z.object({
+  dueAt: z.string().datetime().optional(),
+  priority: leadPrioritySchema.optional(),
+  reason: z.string().trim().min(1).max(500).optional(),
+  status: z.enum(['PENDING', 'COMPLETED', 'CANCELLED']).optional(),
+  assignedToUserId: z.string().optional(),
+});
+export type UpdateLeadFollowUpRequest = z.infer<typeof updateLeadFollowUpRequestSchema>;
+
+export const assignLeadRequestSchema = z.object({
+  executiveUserId: z.string().min(1),
+  note: z.string().trim().max(1000).optional(),
+  reason: z.string().trim().max(500).optional(),
+  priority: leadPrioritySchema.optional(),
+  nextFollowUpAt: z.string().datetime().optional(),
+});
+export type AssignLeadRequest = z.infer<typeof assignLeadRequestSchema>;
+
+export const createLeadActivityRequestSchema = z.object({
+  activityType: leadActivityTypeSchema,
+  title: z.string().trim().min(1).max(200),
+  description: z.string().trim().max(10000).default(''),
+  outcome: z.string().trim().max(200).optional(),
+  occurredAt: z.string().datetime().optional(),
+  location: z.string().trim().max(200).optional(),
+  nextFollowUpAt: z.string().datetime().optional(),
+  nextFollowUpReason: z.string().trim().max(500).optional(),
+  stageChange: leadStageSchema.optional(),
+  statusChange: leadStatusSchema.optional(),
+});
+export type CreateLeadActivityRequest = z.infer<typeof createLeadActivityRequestSchema>;
+
+export const recordLeadVisitRequestSchema = z.object({
+  visitDate: z.string(),
+  checkInAt: z.string().datetime().optional(),
+  checkOutAt: z.string().datetime().optional(),
+  visitType: z.string().default('IN_PERSON'),
+  address: z.string().trim().max(500).optional(),
+  contactPerson: z.string().trim().max(120).optional(),
+  purpose: z.string().trim().max(500).default('Client Visit'),
+  outcome: leadVisitOutcomeSchema.default('FOLLOW_UP_REQUIRED'),
+  notes: z.string().trim().max(10000).default(''),
+  nextAction: z.string().trim().max(500).optional(),
+  nextFollowUpAt: z.string().datetime().optional(),
+});
+export type RecordLeadVisitRequest = z.infer<typeof recordLeadVisitRequestSchema>;
+
+export const leadPerformanceStatsSchema = z.object({
+  executiveId: z.string(),
+  executiveName: z.string(),
+  executiveEmail: z.string(),
+  assignedLeads: z.number().int().nonnegative(),
+  activeLeads: z.number().int().nonnegative(),
+  contactedLeads: z.number().int().nonnegative(),
+  visitsCount: z.number().int().nonnegative(),
+  followUpsCompleted: z.number().int().nonnegative(),
+  overdueFollowUps: z.number().int().nonnegative(),
+  proposalsCount: z.number().int().nonnegative(),
+  wonLeads: z.number().int().nonnegative(),
+  lostLeads: z.number().int().nonnegative(),
+  winRate: z.number(),
+  estimatedWonValue: z.number(),
+});
+export type LeadPerformanceStats = z.infer<typeof leadPerformanceStatsSchema>;
+
+export const leadOverviewStatsSchema = z.object({
+  totalLeads: z.number().int().nonnegative(),
+  unassignedLeads: z.number().int().nonnegative(),
+  assignedLeads: z.number().int().nonnegative(),
+  activeLeads: z.number().int().nonnegative(),
+  followUpsDueToday: z.number().int().nonnegative(),
+  overdueFollowUps: z.number().int().nonnegative(),
+  wonLeads: z.number().int().nonnegative(),
+  lostLeads: z.number().int().nonnegative(),
+  leadsByStage: z.record(z.number()),
+  leadsByPriority: z.record(z.number()),
+});
+export type LeadOverviewStats = z.infer<typeof leadOverviewStatsSchema>;
+
 export const saveLeadRequestSchema = z.object({
   business: businessResultSchema,
   searchId: z.string().min(1),
 });
 export type SaveLeadRequest = z.infer<typeof saveLeadRequestSchema>;
+
 export const updateLeadRequestSchema = z.object({
   status: leadStatusSchema.optional(),
+  stage: leadStageSchema.optional(),
   priority: leadPrioritySchema.optional(),
   followUpAt: z.string().datetime().nullable().optional(),
   assignedPerson: z.string().trim().max(120).nullable().optional(),
+  assignedToUserId: z.string().trim().nullable().optional(),
   estimatedValue: z.number().nonnegative().nullable().optional(),
 });
 export type UpdateLeadRequest = z.infer<typeof updateLeadRequestSchema>;
+
 export const savedLeadSchema = z.object({
   id: z.string(),
   business: businessResultSchema,
   status: leadStatusSchema,
+  stage: leadStageSchema.default('NEW'),
   priority: leadPrioritySchema,
-  assignedPerson: z.string().nullable(),
-  followUpAt: z.string().nullable(),
-  estimatedValue: z.number().nullable(),
+  assignedPerson: z.string().nullable().default(null),
+  assignedToUserId: z.string().nullable().default(null),
+  assignedToName: z.string().nullable().default(null),
+  assignedToEmail: z.string().nullable().default(null),
+  assignedByUserId: z.string().nullable().default(null),
+  assignedByName: z.string().nullable().default(null),
+  assignedAt: z.string().nullable().default(null),
+  followUpAt: z.string().nullable().default(null),
+  nextFollowUpAt: z.string().nullable().default(null),
+  lastActivityAt: z.string().nullable().default(null),
+  lastContactedAt: z.string().nullable().default(null),
+  estimatedValue: z.number().nullable().default(null),
   notes: z.array(z.object({ id: z.string(), body: z.string(), createdAt: z.string() })),
   tags: z.array(z.object({ id: z.string(), name: z.string() })),
 });
 export type SavedLead = z.infer<typeof savedLeadSchema>;
+
 export const exportFilterSchema = z.object({
   name: z.string().trim().max(200).optional(),
   category: z.string().trim().max(120).optional(),
@@ -294,12 +555,14 @@ export const exportFilterSchema = z.object({
   sortOrder: z.enum(['asc', 'desc']).default('asc'),
 });
 export type ExportFilter = z.infer<typeof exportFilterSchema>;
+
 export const exportRequestSchema = z.object({
   searchId: z.string().min(1),
   providerIds: z.array(z.string().min(1)).min(1).max(100).optional(),
   filters: exportFilterSchema.optional(),
 });
 export type ExportRequest = z.infer<typeof exportRequestSchema>;
+
 export const exportStatusSchema = z.enum([
   'QUEUED',
   'PROCESSING',
@@ -322,7 +585,7 @@ export const exportHistoryItemSchema = z.object({
 });
 export type ExportHistoryItem = z.infer<typeof exportHistoryItemSchema>;
 
-export const userRoleSchema = z.enum(['USER', 'ADMIN']);
+export const userRoleSchema = z.enum(['USER', 'ADMIN', 'EXECUTIVE']);
 export type UserRole = z.infer<typeof userRoleSchema>;
 
 export const authUserSchema = z.object({
@@ -331,7 +594,6 @@ export const authUserSchema = z.object({
   displayName: z.string(),
   role: userRoleSchema,
 });
-
 export type AuthUser = z.infer<typeof authUserSchema>;
 
 export const passwordSchema = z
@@ -347,14 +609,12 @@ export const registerRequestSchema = z.object({
   displayName: z.string().trim().min(2).max(120),
   password: passwordSchema,
 });
-
 export type RegisterRequest = z.infer<typeof registerRequestSchema>;
 
 export const loginRequestSchema = z.object({
   email: z.string().trim().email('Enter a valid email address.').max(254).toLowerCase(),
   password: z.string().min(1).max(128),
 });
-
 export type LoginRequest = z.infer<typeof loginRequestSchema>;
 
 export const authResponseSchema = z.object({ user: authUserSchema });

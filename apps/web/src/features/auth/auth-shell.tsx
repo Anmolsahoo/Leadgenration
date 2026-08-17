@@ -10,9 +10,9 @@ export function AuthShell({
   footer,
 }: PropsWithChildren<{ title: string; subtitle: string; footer: ReactNode }>) {
   return (
-    <main className="grid min-h-screen bg-slate-950 text-white lg:grid-cols-[.9fr_1.1fr]">
-      <section className="relative hidden overflow-hidden border-r border-white/10 bg-slate-900 px-12 py-10 lg:flex lg:flex-col">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(56,189,248,.2),transparent_42%)]" />
+    <main className="grid min-h-screen bg-transparent text-white lg:grid-cols-[.9fr_1.1fr]">
+      <section className="relative hidden overflow-hidden border-r border-white/10 bg-slate-900/60 backdrop-blur-xl px-12 py-10 lg:flex lg:flex-col">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(56,189,248,.18),transparent_42%)]" />
         <Link aria-label="LeadSphere home" className="relative w-fit" to="/">
           <BrandLogo className="w-60" full />
         </Link>

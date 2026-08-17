@@ -62,12 +62,12 @@ export class TokenService {
       if (
         payload.type !== 'access' ||
         typeof payload.sub !== 'string' ||
-        (payload.role !== 'USER' && payload.role !== 'ADMIN')
+        (payload.role !== 'USER' && payload.role !== 'ADMIN' && payload.role !== 'EXECUTIVE')
       ) {
         throw new Error('Invalid access claims');
       }
 
-      return { userId: payload.sub, role: payload.role };
+      return { userId: payload.sub, role: payload.role as UserRole };
     } catch (error: unknown) {
       if (error instanceof joseErrors.JOSEError || error instanceof Error) {
         throw new AppError(401, 'INVALID_ACCESS_TOKEN', 'Your session is invalid or has expired.');

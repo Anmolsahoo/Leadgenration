@@ -24,6 +24,15 @@ searchPlaceSchema.index({ searchId: 1 });
 searchPlaceSchema.index({ providerPlaceId: 1 });
 searchPlaceSchema.index({ searchId: 1, provider: 1, providerPlaceId: 1 }, { unique: true });
 searchPlaceSchema.index({ searchId: 1, provider: 1, detailsFetchedAt: 1 });
+searchPlaceSchema.index({ searchId: 1, leadScore: -1, _id: 1 });
+searchPlaceSchema.index({ searchId: 1, distanceMeters: 1, _id: 1 });
+searchPlaceSchema.index({ searchId: 1, 'providerSnapshot.dataQuality': -1, _id: 1 });
+searchPlaceSchema.index({ searchId: 1, 'providerSnapshot.name': 1, _id: 1 });
+searchPlaceSchema.index({ searchId: 1, 'providerSnapshot.category': 1 });
+searchPlaceSchema.index({ searchId: 1, 'providerSnapshot.type': 1 });
+searchPlaceSchema.index({ searchId: 1, 'providerSnapshot.phone': 1 });
+searchPlaceSchema.index({ searchId: 1, 'providerSnapshot.website': 1 });
+searchPlaceSchema.index({ searchId: 1, 'providerSnapshot.email': 1 });
 searchPlaceSchema.index({ providerExpiresAt: 1 });
 
 export const SearchPlaceModel = model('SearchPlace', searchPlaceSchema);

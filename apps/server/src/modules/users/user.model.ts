@@ -1,6 +1,6 @@
 import { Schema, model } from 'mongoose';
 
-export const userRoles = ['USER', 'ADMIN'] as const;
+export const userRoles = ['USER', 'ADMIN', 'EXECUTIVE'] as const;
 export const userStatuses = ['ACTIVE', 'SUSPENDED', 'DELETED'] as const;
 
 const userSchema = new Schema(

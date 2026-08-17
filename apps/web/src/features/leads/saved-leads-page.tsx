@@ -1,19 +1,63 @@
-import { useQuery } from '@tanstack/react-query';
-import { Plus, Save, Trash2 } from 'lucide-react';
-import { useState } from 'react';
-import { Button } from '../../components/ui/button';
-import { Card } from '../../components/ui/card';
-import { Input } from '../../components/ui/input';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  addLeadNote,
-  addLeadTag,
-  deleteSavedLead,
+  AlertCircle,
+  Award,
+  BarChart3,
+  Calendar,
+  CalendarPlus,
+  CheckCircle2,
+  ChevronRight,
+  Clock,
+  Edit3,
+  Layers,
+  MapPin,
+  Navigation,
+  PhoneCall,
+  RefreshCw,
+  Search,
+  Trash2,
+  TrendingUp,
+  User,
+  UserCheck,
+  UserPlus,
+  Users,
+} from 'lucide-react';
+import { useState } from 'react';
+import type { LeadFollowUp, LeadPriority, LeadStage, LeadStatus, SavedLead } from '@leadsphere/contracts';
+import { Button } from '../../components/ui/button';
+import { Input } from '../../components/ui/input';
+import { toast } from '../../components/ui/toast';
+import { useCurrentUser } from '../auth/auth-hooks';
+import {
+  cancelLeadFollowUp,
+  completeLeadFollowUp,
+  getExecutives,
+  getLeadActivities,
+  getLeadFollowUps,
+  getLeadOverviewStats,
+  getLeadVisits,
   getSavedLeads,
-  updateSavedLead,
 } from '../../lib/api';
-import { formatDistance } from '../search/lead-map';
+import { ExecutivePerformanceTab } from './executive-performance-tab';
+import { LeadActivityModal } from './lead-activity-modal';
+import { LeadAssignmentModal } from './lead-assignment-modal';
+import { LeadDetailDrawer } from './lead-detail-drawer';
+import { LeadFollowUpModal } from './lead-followup-modal';
+import { LeadVisitModal } from './lead-visit-modal';
 
-const statuses = [
+const stages: LeadStage[] = [
+  'NEW',
+  'CONTACTED',
+  'QUALIFIED',
+  'MEETING_SCHEDULED',
+  'PROPOSAL',
+  'NEGOTIATION',
+  'WON',
+  'LOST',
+  'ON_HOLD',
+];
+
+const statuses: LeadStatus[] = [
   'NEW',
   'CONTACTED',
   'INTERESTED',
@@ -21,228 +65,948 @@ const statuses = [
   'PROPOSAL',
   'WON',
   'LOST',
-] as const;
-const priorities = ['LOW', 'MEDIUM', 'HIGH', 'URGENT'] as const;
+  'OPEN',
+  'ACTIVE',
+  'CLOSED',
+  'ARCHIVED',
+];
+
+const priorities: LeadPriority[] = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL', 'URGENT'];
 
 export function SavedLeadsPage() {
-  const query = useQuery({
-    queryKey: ['saved-leads'],
-    queryFn: ({ signal }) => getSavedLeads(signal),
+  const queryClient = useQueryClient();
+  const authQuery = useCurrentUser();
+  const user = authQuery.data?.user;
+  const role = user?.role ?? 'USER';
+  const isAdmin = role === 'ADMIN';
+  const isExecutive = role === 'EXECUTIVE';
+
+  const [activeTab, setActiveTab] = useState<
+    'overview' | 'leads' | 'queue' | 'activities' | 'visits' | 'followups' | 'performance'
+  >('leads');
+
+  // Filters
+  const [searchTerm, setSearchTerm] = useState<string>('');
+  const [selectedExecutiveId, setSelectedExecutiveId] = useState<string>('all');
+  const [selectedStage, setSelectedStage] = useState<string>('all');
+  const [selectedStatus, setSelectedStatus] = useState<string>('all');
+  const [selectedPriority, setSelectedPriority] = useState<string>('all');
+  const [followUpFilter, setFollowUpFilter] = useState<'today' | 'upcoming' | 'overdue' | 'completed' | 'all'>('today');
+
+  // Modal / Drawer state
+  const [selectedLeadForDetail, setSelectedLeadForDetail] = useState<string | null>(null);
+  const [assigningLead, setAssigningLead] = useState<SavedLead | null>(null);
+  const [activityLead, setActivityLead] = useState<SavedLead | null>(null);
+  const [visitLead, setVisitLead] = useState<SavedLead | null>(null);
+  const [followUpLead, setFollowUpLead] = useState<SavedLead | null>(null);
+  const [editingFollowUp, setEditingFollowUp] = useState<LeadFollowUp | null>(null);
+  const [isSchedulingFollowUp, setIsSchedulingFollowUp] = useState<boolean>(false);
+  const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
+
+  // Queries
+  const leadsQuery = useQuery({
+    queryKey: [
+      'saved-leads',
+      {
+        executiveId: selectedExecutiveId !== 'all' ? selectedExecutiveId : undefined,
+        stage: selectedStage !== 'all' ? selectedStage : undefined,
+        status: selectedStatus !== 'all' ? selectedStatus : undefined,
+        priority: selectedPriority !== 'all' ? selectedPriority : undefined,
+        search: searchTerm || undefined,
+        scope: activeTab === 'queue' ? 'unassigned' : undefined,
+      },
+    ],
+    queryFn: ({ signal }) =>
+      getSavedLeads(
+        {
+          executiveId: selectedExecutiveId !== 'all' ? selectedExecutiveId : undefined,
+          stage: selectedStage !== 'all' ? selectedStage : undefined,
+          status: selectedStatus !== 'all' ? selectedStatus : undefined,
+          priority: selectedPriority !== 'all' ? selectedPriority : undefined,
+          search: searchTerm || undefined,
+          scope: activeTab === 'queue' ? 'unassigned' : undefined,
+        },
+        signal,
+      ),
   });
-  const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
-  const [tagDrafts, setTagDrafts] = useState<Record<string, string>>({});
-  const [assignedDrafts, setAssignedDrafts] = useState<Record<string, string>>({});
-  const [followUpDrafts, setFollowUpDrafts] = useState<Record<string, string>>({});
-  const [valueDrafts, setValueDrafts] = useState<Record<string, string>>({});
-  const [message, setMessage] = useState<string>();
+
+  const overviewQuery = useQuery({
+    queryKey: ['lead-overview'],
+    queryFn: ({ signal }) => getLeadOverviewStats(signal),
+  });
+
+  const executivesQuery = useQuery({
+    queryKey: ['executives'],
+    queryFn: ({ signal }) => getExecutives(signal),
+    enabled: isAdmin,
+  });
+
+  const activitiesQuery = useQuery({
+    queryKey: ['lead-activities', { executiveId: selectedExecutiveId !== 'all' ? selectedExecutiveId : undefined }],
+    queryFn: ({ signal }) =>
+      getLeadActivities(
+        undefined,
+        { executiveId: selectedExecutiveId !== 'all' ? selectedExecutiveId : undefined },
+        signal,
+      ),
+    enabled: activeTab === 'activities',
+  });
+
+  const visitsQuery = useQuery({
+    queryKey: ['lead-visits', { executiveId: selectedExecutiveId !== 'all' ? selectedExecutiveId : undefined }],
+    queryFn: ({ signal }) =>
+      getLeadVisits(
+        undefined,
+        { executiveId: selectedExecutiveId !== 'all' ? selectedExecutiveId : undefined },
+        signal,
+      ),
+    enabled: activeTab === 'visits',
+  });
+
+  const followUpsQuery = useQuery({
+    queryKey: [
+      'lead-followups',
+      {
+        filter: followUpFilter,
+        executiveId: selectedExecutiveId !== 'all' ? selectedExecutiveId : undefined,
+      },
+    ],
+    queryFn: ({ signal }) =>
+      getLeadFollowUps(
+        {
+          filter: followUpFilter,
+          executiveId: selectedExecutiveId !== 'all' ? selectedExecutiveId : undefined,
+        },
+        signal,
+      ),
+    enabled: activeTab === 'followups',
+  });
+
+  const stats = overviewQuery.data;
+
+  const handleCompleteFollowUp = async (id: string) => {
+    try {
+      await completeLeadFollowUp(id);
+      void followUpsQuery.refetch();
+      void overviewQuery.refetch();
+      void leadsQuery.refetch();
+      toast.success('Follow-up Completed', 'The task has been marked as complete.');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Could not complete follow-up.';
+      toast.error('Action Failed', msg);
+    }
+  };
+
+  const handleCancelFollowUp = async (id: string) => {
+    try {
+      await cancelLeadFollowUp(id);
+      void followUpsQuery.refetch();
+      void overviewQuery.refetch();
+      void leadsQuery.refetch();
+      toast.success('Follow-up Cancelled', 'The scheduled follow-up has been cancelled.');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Could not cancel follow-up.';
+      toast.error('Action Failed', msg);
+    }
+  };
+
   return (
-    <main className="min-h-screen bg-slate-950 px-4 py-6 text-white sm:px-6">
-      <section className="mx-auto max-w-6xl py-10">
-        <p className="text-xs font-semibold uppercase tracking-[.2em] text-sky-300">CRM</p>
-        <h1 className="mt-2 text-3xl font-bold">Saved leads</h1>
-        <p className="mt-2 text-slate-400">
-          Your application-owned statuses, notes, tags, and priorities.
-        </p>
-        {message ? <p className="mt-3 text-sm text-sky-300">{message}</p> : null}
-        {query.isPending ? <p className="mt-8 text-slate-400">Loading saved leads…</p> : null}
-        <div className="mt-7 grid gap-4 lg:grid-cols-2">
-          {query.data?.map((lead) => (
-            <Card className="p-5" key={lead.id}>
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <h2 className="text-lg font-semibold">{lead.business.name}</h2>
-                  <p className="text-sm text-slate-400">
-                    {lead.business.category} · {formatDistance(lead.business.distanceMeters)}
-                  </p>
-                </div>
-                <span className="font-bold text-sky-300">{lead.business.leadScore}/100</span>
-              </div>
-              <p className="mt-3 text-sm text-slate-300">
-                {lead.business.address.fullAddress || 'Address not listed'}
-              </p>
-              <div className="mt-4 grid grid-cols-2 gap-3">
-                <select
-                  aria-label={`Status for ${lead.business.name}`}
-                  className="h-11 rounded-xl border border-white/10 bg-slate-950 px-3 text-sm"
-                  onChange={(event) =>
-                    void updateSavedLead(lead.id, {
-                      status: event.target.value as (typeof statuses)[number],
-                    }).then(() => query.refetch())
-                  }
-                  value={lead.status}
-                >
-                  {statuses.map((status) => (
-                    <option key={status}>{status}</option>
-                  ))}
-                </select>
-                <select
-                  aria-label={`Priority for ${lead.business.name}`}
-                  className="h-11 rounded-xl border border-white/10 bg-slate-950 px-3 text-sm"
-                  onChange={(event) =>
-                    void updateSavedLead(lead.id, {
-                      priority: event.target.value as (typeof priorities)[number],
-                    }).then(() => query.refetch())
-                  }
-                  value={lead.priority}
-                >
-                  {priorities.map((priority) => (
-                    <option key={priority}>{priority}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <label className="text-xs text-slate-400">
-                  Assigned person
-                  <Input
-                    className="mt-1"
-                    onChange={(event) =>
-                      setAssignedDrafts((current) => ({
-                        ...current,
-                        [lead.id]: event.target.value,
-                      }))
-                    }
-                    placeholder="Owner or salesperson"
-                    value={assignedDrafts[lead.id] ?? lead.assignedPerson ?? ''}
-                  />
-                </label>
-                <label className="text-xs text-slate-400">
-                  Follow-up date
-                  <Input
-                    className="mt-1"
-                    onChange={(event) =>
-                      setFollowUpDrafts((current) => ({
-                        ...current,
-                        [lead.id]: event.target.value,
-                      }))
-                    }
-                    type="datetime-local"
-                    value={
-                      followUpDrafts[lead.id] ??
-                      (lead.followUpAt ? toLocalDateTimeValue(lead.followUpAt) : '')
-                    }
-                  />
-                </label>
-                <label className="text-xs text-slate-400">
-                  Estimated value
-                  <Input
-                    className="mt-1"
-                    min="0"
-                    onChange={(event) =>
-                      setValueDrafts((current) => ({ ...current, [lead.id]: event.target.value }))
-                    }
-                    placeholder="0"
-                    step="0.01"
-                    type="number"
-                    value={valueDrafts[lead.id] ?? lead.estimatedValue?.toString() ?? ''}
-                  />
-                </label>
-                <Button
-                  className="self-end"
-                  onClick={() => {
-                    const followUp =
-                      followUpDrafts[lead.id] ??
-                      (lead.followUpAt ? toLocalDateTimeValue(lead.followUpAt) : '');
-                    const estimatedValue =
-                      valueDrafts[lead.id] ?? lead.estimatedValue?.toString() ?? '';
-                    void updateSavedLead(lead.id, {
-                      assignedPerson:
-                        (assignedDrafts[lead.id] ?? lead.assignedPerson ?? '').trim() || null,
-                      followUpAt: followUp ? new Date(followUp).toISOString() : null,
-                      estimatedValue: estimatedValue === '' ? null : Number(estimatedValue),
-                    }).then(() => {
-                      setMessage(`${lead.business.name} CRM details saved.`);
-                      return query.refetch();
-                    });
-                  }}
-                  variant="outline"
-                >
-                  <Save className="h-4 w-4" />
-                  Save CRM details
-                </Button>
-              </div>
-              <div className="mt-4 flex gap-2">
-                <Input
-                  onChange={(event) =>
-                    setNoteDrafts((current) => ({ ...current, [lead.id]: event.target.value }))
-                  }
-                  placeholder="Add a note"
-                  value={noteDrafts[lead.id] ?? ''}
-                />
-                <Button
-                  disabled={!noteDrafts[lead.id]?.trim()}
-                  onClick={() =>
-                    void addLeadNote(lead.id, noteDrafts[lead.id] ?? '').then(() => {
-                      setNoteDrafts((current) => ({ ...current, [lead.id]: '' }));
-                      return query.refetch();
-                    })
-                  }
-                  size="icon"
-                  variant="outline"
-                >
-                  <Plus className="h-4 w-4" />
-                </Button>
-              </div>
-              <div className="mt-3 flex gap-2">
-                <Input
-                  onChange={(event) =>
-                    setTagDrafts((current) => ({ ...current, [lead.id]: event.target.value }))
-                  }
-                  placeholder="Add a tag"
-                  value={tagDrafts[lead.id] ?? ''}
-                />
-                <Button
-                  disabled={!tagDrafts[lead.id]?.trim()}
-                  onClick={() =>
-                    void addLeadTag(lead.id, tagDrafts[lead.id] ?? '').then(() => {
-                      setTagDrafts((current) => ({ ...current, [lead.id]: '' }));
-                      return query.refetch();
-                    })
-                  }
-                  size="icon"
-                  variant="outline"
-                >
-                  <Plus className="h-4 w-4" />
-                </Button>
-              </div>
-              {lead.tags.length ? (
-                <p className="mt-3 text-xs text-sky-300">
-                  {lead.tags.map((tag) => `#${tag.name}`).join(' ')}
-                </p>
-              ) : null}
-              {lead.notes.map((note) => (
-                <p className="mt-2 rounded-lg bg-white/5 p-2 text-sm text-slate-300" key={note.id}>
-                  {note.body}
-                </p>
-              ))}
-              <Button
-                className="mt-4 text-rose-300"
-                onClick={() => {
-                  if (!window.confirm(`Remove ${lead.business.name} from saved leads?`)) return;
-                  void deleteSavedLead(lead.id).then(() => {
-                    setMessage(`${lead.business.name} removed from saved leads.`);
-                    return query.refetch();
-                  });
-                }}
-                variant="ghost"
-              >
-                <Trash2 className="h-4 w-4" />
-                Remove lead
-              </Button>
-            </Card>
-          ))}
+    <main className="min-h-screen bg-transparent px-4 py-6 text-white sm:px-6">
+      <section className="mx-auto max-w-7xl py-6 space-y-6">
+        {/* Top Header */}
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold uppercase tracking-[.2em] text-sky-400">
+                Lead Operations
+              </span>
+              {isAdmin && (
+                <span className="rounded-md bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-400">
+                  Admin Organization View
+                </span>
+              )}
+              {isExecutive && (
+                <span className="rounded-md bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-400">
+                  Executive Workspace
+                </span>
+              )}
+            </div>
+            <h1 className="mt-1 text-3xl font-bold tracking-tight text-white">
+              {isExecutive ? 'My Assigned Leads & Activities' : 'Lead Assignment & Operations Hub'}
+            </h1>
+            <p className="mt-1 text-sm text-slate-400">
+              {isExecutive
+                ? 'Manage your field visits, client calls, follow-up schedule, and stage progression.'
+                : 'Centralized executive allocation, visit logs, timeline auditing, and team performance.'}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              className="h-8 text-xs"
+              onClick={() => {
+                void queryClient.invalidateQueries();
+                setFeedbackMessage('Data refreshed.');
+              }}
+            >
+              <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+              Refresh
+            </Button>
+          </div>
         </div>
-        {!query.isPending && !query.data?.length ? (
-          <Card className="mt-7 p-8 text-center text-slate-400">
-            Save a business from search results to begin your CRM list.
-          </Card>
-        ) : null}
+
+        {feedbackMessage && (
+          <div className="flex items-center justify-between rounded-xl border border-sky-500/20 bg-sky-500/10 px-4 py-2.5 text-xs text-sky-300">
+            <span>{feedbackMessage}</span>
+            <button onClick={() => setFeedbackMessage(null)} className="text-slate-400 hover:text-white">
+              ✕
+            </button>
+          </div>
+        )}
+
+        {/* KPI Summary Cards */}
+        {stats && (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            <div className="rounded-2xl border border-white/10 bg-slate-900/70 p-4">
+              <p className="text-xs text-slate-400 flex items-center justify-between">
+                <span>Total Leads</span>
+                <Layers className="h-3.5 w-3.5 text-sky-400" />
+              </p>
+              <p className="mt-2 text-2xl font-bold text-white">{stats.totalLeads}</p>
+            </div>
+            {isAdmin && (
+              <div
+                onClick={() => setActiveTab('queue')}
+                className="cursor-pointer rounded-2xl border border-white/10 bg-slate-900/70 p-4 transition-all hover:border-amber-500/50"
+              >
+                <p className="text-xs text-slate-400 flex items-center justify-between">
+                  <span>Unassigned</span>
+                  <UserPlus className="h-3.5 w-3.5 text-amber-400" />
+                </p>
+                <p className="mt-2 text-2xl font-bold text-amber-300">{stats.unassignedLeads}</p>
+              </div>
+            )}
+            <div className="rounded-2xl border border-white/10 bg-slate-900/70 p-4">
+              <p className="text-xs text-slate-400 flex items-center justify-between">
+                <span>Active Pipeline</span>
+                <TrendingUp className="h-3.5 w-3.5 text-sky-400" />
+              </p>
+              <p className="mt-2 text-2xl font-bold text-sky-300">{stats.activeLeads}</p>
+            </div>
+            <div
+              onClick={() => {
+                setActiveTab('followups');
+                setFollowUpFilter('today');
+              }}
+              className="cursor-pointer rounded-2xl border border-white/10 bg-slate-900/70 p-4 transition-all hover:border-sky-500/50"
+            >
+              <p className="text-xs text-slate-400 flex items-center justify-between">
+                <span>Due Today</span>
+                <Clock className="h-3.5 w-3.5 text-sky-400" />
+              </p>
+              <p className="mt-2 text-2xl font-bold text-white">{stats.followUpsDueToday}</p>
+            </div>
+            <div
+              onClick={() => {
+                setActiveTab('followups');
+                setFollowUpFilter('overdue');
+              }}
+              className="cursor-pointer rounded-2xl border border-white/10 bg-slate-900/70 p-4 transition-all hover:border-rose-500/50"
+            >
+              <p className="text-xs text-slate-400 flex items-center justify-between">
+                <span>Overdue</span>
+                <AlertCircle className="h-3.5 w-3.5 text-rose-400" />
+              </p>
+              <p className="mt-2 text-2xl font-bold text-rose-400">{stats.overdueFollowUps}</p>
+            </div>
+            <div className="rounded-2xl border border-white/10 bg-slate-900/70 p-4">
+              <p className="text-xs text-slate-400 flex items-center justify-between">
+                <span>Won Deals</span>
+                <Award className="h-3.5 w-3.5 text-emerald-400" />
+              </p>
+              <p className="mt-2 text-2xl font-bold text-emerald-400">{stats.wonLeads}</p>
+            </div>
+          </div>
+        )}
+
+        {/* Sub-Navigation Tabs */}
+        <div className="flex border-b border-white/10 text-sm overflow-x-auto">
+          <button
+            onClick={() => setActiveTab('leads')}
+            className={`flex items-center gap-2 border-b-2 px-4 py-3 font-medium transition-all whitespace-nowrap ${
+              activeTab === 'leads'
+                ? 'border-sky-400 text-sky-400'
+                : 'border-transparent text-slate-400 hover:text-white'
+            }`}
+          >
+            <Users className="h-4 w-4" />
+            {isExecutive ? 'My Leads' : 'All Leads'}
+          </button>
+          {isAdmin && (
+            <button
+              onClick={() => setActiveTab('queue')}
+              className={`flex items-center gap-2 border-b-2 px-4 py-3 font-medium transition-all whitespace-nowrap ${
+                activeTab === 'queue'
+                  ? 'border-sky-400 text-sky-400'
+                  : 'border-transparent text-slate-400 hover:text-white'
+              }`}
+            >
+              <UserPlus className="h-4 w-4" />
+              Assignment Queue
+              {stats && stats.unassignedLeads > 0 && (
+                <span className="ml-1 rounded-full bg-amber-500/20 px-2 py-0.2 text-xs font-bold text-amber-300">
+                  {stats.unassignedLeads}
+                </span>
+              )}
+            </button>
+          )}
+          <button
+            onClick={() => setActiveTab('activities')}
+            className={`flex items-center gap-2 border-b-2 px-4 py-3 font-medium transition-all whitespace-nowrap ${
+              activeTab === 'activities'
+                ? 'border-sky-400 text-sky-400'
+                : 'border-transparent text-slate-400 hover:text-white'
+            }`}
+          >
+            <PhoneCall className="h-4 w-4" />
+            Executive Activity Log
+          </button>
+          <button
+            onClick={() => setActiveTab('visits')}
+            className={`flex items-center gap-2 border-b-2 px-4 py-3 font-medium transition-all whitespace-nowrap ${
+              activeTab === 'visits'
+                ? 'border-sky-400 text-sky-400'
+                : 'border-transparent text-slate-400 hover:text-white'
+            }`}
+          >
+            <Navigation className="h-4 w-4" />
+            Field Visits
+          </button>
+          <button
+            onClick={() => setActiveTab('followups')}
+            className={`flex items-center gap-2 border-b-2 px-4 py-3 font-medium transition-all whitespace-nowrap ${
+              activeTab === 'followups'
+                ? 'border-sky-400 text-sky-400'
+                : 'border-transparent text-slate-400 hover:text-white'
+            }`}
+          >
+            <Calendar className="h-4 w-4" />
+            Follow-ups
+            {stats && stats.overdueFollowUps > 0 && (
+              <span className="ml-1 rounded-full bg-rose-500/20 px-2 py-0.2 text-xs font-bold text-rose-300">
+                {stats.overdueFollowUps}
+              </span>
+            )}
+          </button>
+          {isAdmin && (
+            <button
+              onClick={() => setActiveTab('performance')}
+              className={`flex items-center gap-2 border-b-2 px-4 py-3 font-medium transition-all whitespace-nowrap ${
+                activeTab === 'performance'
+                  ? 'border-sky-400 text-sky-400'
+                  : 'border-transparent text-slate-400 hover:text-white'
+              }`}
+            >
+              <BarChart3 className="h-4 w-4" />
+              Executive Performance
+            </button>
+          )}
+        </div>
+
+        {/* Tab Content 1 & 2: Leads List / Assignment Queue */}
+        {(activeTab === 'leads' || activeTab === 'queue') && (
+          <div className="space-y-4">
+            {/* Filter Bar */}
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-5">
+              <div className="relative">
+                <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
+                <Input
+                  className="h-10 pl-9"
+                  placeholder="Search name, category, city..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                />
+              </div>
+
+              {isAdmin && (
+                <select
+                  value={selectedExecutiveId}
+                  onChange={(e) => setSelectedExecutiveId(e.target.value)}
+                  className="h-10 rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white"
+                >
+                  <option value="all">All Executives</option>
+                  {executivesQuery.data?.map((exec) => (
+                    <option key={exec.id} value={exec.id}>
+                      {exec.displayName} ({exec.activeLeads} active)
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              <select
+                value={selectedStage}
+                onChange={(e) => setSelectedStage(e.target.value)}
+                className="h-10 rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white"
+              >
+                <option value="all">All Stages</option>
+                {stages.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={selectedStatus}
+                onChange={(e) => setSelectedStatus(e.target.value)}
+                className="h-10 rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white"
+              >
+                <option value="all">All Statuses</option>
+                {statuses.map((st) => (
+                  <option key={st} value={st}>
+                    {st}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={selectedPriority}
+                onChange={(e) => setSelectedPriority(e.target.value)}
+                className="h-10 rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white"
+              >
+                <option value="all">All Priorities</option>
+                {priorities.map((p) => (
+                  <option key={p} value={p}>
+                    {p}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Leads Table / Cards */}
+            {leadsQuery.isPending ? (
+              <p className="py-12 text-center text-sm text-slate-500">Loading leads…</p>
+            ) : leadsQuery.data?.length === 0 ? (
+              <div className="rounded-2xl border border-white/10 bg-slate-900/50 p-12 text-center">
+                <Users className="mx-auto h-8 w-8 text-slate-600" />
+                <p className="mt-3 font-semibold text-white">No leads found</p>
+                <p className="mt-1 text-xs text-slate-400">
+                  {activeTab === 'queue'
+                    ? 'All leads have been allocated to executives.'
+                    : 'No leads matched your filter criteria.'}
+                </p>
+              </div>
+            ) : (
+              <div className="grid gap-3 lg:grid-cols-2">
+                {leadsQuery.data?.map((lead) => (
+                  <div
+                    key={lead.id}
+                    className="rounded-2xl border border-white/10 bg-slate-900/80 p-5 space-y-3 transition-all hover:border-white/20"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="rounded-md bg-sky-500/10 px-2 py-0.5 text-[11px] font-semibold text-sky-400">
+                            {lead.stage}
+                          </span>
+                          <span className="rounded-md bg-slate-800 px-2 py-0.5 text-[11px] text-slate-300">
+                            {lead.status}
+                          </span>
+                          <span
+                            className={`text-[11px] font-semibold ${
+                              lead.priority === 'CRITICAL' || lead.priority === 'URGENT'
+                                ? 'text-rose-400'
+                                : lead.priority === 'HIGH'
+                                  ? 'text-amber-400'
+                                  : 'text-slate-400'
+                            }`}
+                          >
+                            {lead.priority}
+                          </span>
+                        </div>
+                        <h2 className="mt-1 text-base font-bold text-white hover:text-sky-300 cursor-pointer"
+                            onClick={() => setSelectedLeadForDetail(lead.id)}>
+                          {lead.business.name}
+                        </h2>
+                        <p className="text-xs text-slate-400">
+                          {lead.business.category} · {lead.business.type} ·{' '}
+                          {lead.business.address.city || lead.business.address.state || 'Local area'}
+                        </p>
+                      </div>
+                      <span className="font-bold text-sky-400 text-sm">
+                        {lead.business.leadScore}/100
+                      </span>
+                    </div>
+
+                    {/* Assignee & Follow-up Row */}
+                    <div className="grid grid-cols-2 gap-2 border-y border-white/5 py-2.5 text-xs">
+                      <div>
+                        <span className="text-[11px] text-slate-500">Executive:</span>
+                        <p className="font-medium text-white flex items-center gap-1 mt-0.5">
+                          <User className="h-3 w-3 text-sky-400" />
+                          {lead.assignedToName || 'Unassigned'}
+                        </p>
+                      </div>
+                      <div>
+                        <span className="text-[11px] text-slate-500">Next Follow-up:</span>
+                        <p className="font-medium text-amber-300 mt-0.5">
+                          {lead.nextFollowUpAt || lead.followUpAt
+                            ? new Date(lead.nextFollowUpAt || lead.followUpAt!).toLocaleDateString()
+                            : 'None scheduled'}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Action Bar */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <div className="flex items-center gap-1.5">
+                        {isAdmin && (
+                          <Button
+                            variant="outline"
+                            className="h-8 text-xs border-sky-500/30 text-sky-300 hover:bg-sky-500/10 px-2.5"
+                            onClick={() => setAssigningLead(lead)}
+                          >
+                            <UserCheck className="mr-1 h-3 w-3" />
+                            {lead.assignedToUserId ? 'Reassign' : 'Assign'}
+                          </Button>
+                        )}
+                        <Button
+                          variant="outline"
+                          className="h-8 text-xs border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10 px-2.5"
+                          onClick={() => setVisitLead(lead)}
+                        >
+                          <Navigation className="mr-1 h-3 w-3" />
+                          Visit
+                        </Button>
+                        <Button
+                          variant="outline"
+                          className="h-8 text-xs text-slate-300 px-2.5"
+                          onClick={() => setActivityLead(lead)}
+                        >
+                          <PhoneCall className="mr-1 h-3 w-3" />
+                          Activity
+                        </Button>
+                        <Button
+                          variant="outline"
+                          className="h-8 text-xs border-amber-500/30 text-amber-300 hover:bg-amber-500/10 px-2.5"
+                          onClick={() => setFollowUpLead(lead)}
+                        >
+                          <CalendarPlus className="mr-1 h-3 w-3" />
+                          Follow-up
+                        </Button>
+                      </div>
+
+                      <Button
+                        variant="ghost"
+                        className="h-8 text-xs text-slate-400 hover:text-white px-2"
+                        onClick={() => setSelectedLeadForDetail(lead.id)}
+                      >
+                        Details <ChevronRight className="ml-1 h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Tab Content 3: Executive Activity Log */}
+        {activeTab === 'activities' && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-semibold text-white">Executive Interactions & Activity Stream</h2>
+            </div>
+            {activitiesQuery.isPending ? (
+              <p className="py-10 text-center text-sm text-slate-500">Loading activities…</p>
+            ) : activitiesQuery.data?.length === 0 ? (
+              <div className="rounded-2xl border border-white/10 bg-slate-900/50 p-8 text-center text-slate-400 text-sm">
+                No activity records found.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {activitiesQuery.data?.map((act) => (
+                  <div
+                    key={act.id}
+                    className="rounded-2xl border border-white/10 bg-slate-900/70 p-4 space-y-2.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-2">
+                        <span className="rounded bg-sky-500/10 px-2 py-0.5 text-[11px] text-sky-400 font-bold">
+                          {act.activityType}
+                        </span>
+                        <span className="font-semibold text-white text-sm">{act.title}</span>
+                      </div>
+                      <span className="text-slate-500 text-[11px]">
+                        {new Date(act.occurredAt).toLocaleString([], {
+                          dateStyle: 'medium',
+                          timeStyle: 'short',
+                        })}
+                      </span>
+                    </div>
+
+                    {act.leadName && (
+                      <div className="flex items-center gap-2 text-xs text-slate-300">
+                        <span className="font-medium text-white">{act.leadName}</span>
+                        {act.leadCity && <span className="text-slate-400">· {act.leadCity}</span>}
+                        {act.location && <span className="text-slate-500">({act.location})</span>}
+                      </div>
+                    )}
+
+                    {act.description && (
+                      <p className="text-xs text-slate-300 whitespace-pre-wrap bg-slate-950/40 rounded-xl p-3 border border-white/5">
+                        {act.description}
+                      </p>
+                    )}
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-2 text-[11px] text-slate-400">
+                      <div className="flex items-center gap-3">
+                        <span className="flex items-center gap-1 font-medium text-slate-300">
+                          <User className="h-3 w-3 text-sky-400" />
+                          {act.userName} {act.userEmail ? `(${act.userEmail})` : ''}
+                        </span>
+                        {act.outcome && (
+                          <span className="rounded-md bg-emerald-500/10 px-2 py-0.5 text-emerald-400 font-medium">
+                            {act.outcome}
+                          </span>
+                        )}
+                      </div>
+                      <Button
+                        variant="ghost"
+                        className="h-7 text-xs text-slate-400 hover:text-white px-2"
+                        onClick={() => setSelectedLeadForDetail(act.leadId)}
+                      >
+                        View Lead <ChevronRight className="ml-1 h-3 w-3" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Tab Content 4: Field Visits */}
+        {activeTab === 'visits' && (
+          <div className="space-y-4">
+            <h2 className="text-base font-semibold text-white">Recorded Field Visits & Detailed Logs</h2>
+            {visitsQuery.isPending ? (
+              <p className="py-10 text-center text-sm text-slate-500">Loading visits…</p>
+            ) : visitsQuery.data?.length === 0 ? (
+              <div className="rounded-2xl border border-white/10 bg-slate-900/50 p-8 text-center text-slate-400 text-sm">
+                No field visits recorded yet.
+              </div>
+            ) : (
+              <div className="grid gap-3 md:grid-cols-2">
+                {visitsQuery.data?.map((v) => (
+                  <div
+                    key={v.id}
+                    className="rounded-2xl border border-white/10 bg-slate-900/70 p-4 space-y-2.5 flex flex-col justify-between"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-start justify-between gap-2 text-xs">
+                        <div>
+                          <span className="font-bold text-white text-sm flex items-center gap-1.5">
+                            <Navigation className="h-4 w-4 text-emerald-400 shrink-0" />
+                            {v.leadName || v.purpose || 'Field Visit'}
+                          </span>
+                          {v.leadName && (
+                            <p className="text-xs text-slate-400 mt-0.5 font-medium">{v.purpose}</p>
+                          )}
+                        </div>
+                        <span className="rounded-md bg-emerald-500/10 px-2 py-0.5 text-xs font-semibold text-emerald-400 shrink-0">
+                          {v.outcome}
+                        </span>
+                      </div>
+
+                      {v.address && (
+                        <p className="text-xs text-slate-400 flex items-center gap-1">
+                          <MapPin className="h-3.5 w-3.5 text-slate-500 shrink-0" /> {v.address}
+                        </p>
+                      )}
+
+                      {v.contactPerson && (
+                        <p className="text-xs text-slate-300">
+                          <span className="text-slate-500">Person Met:</span> {v.contactPerson}
+                        </p>
+                      )}
+
+                      {(v.checkInAt || v.checkOutAt) && (
+                        <p className="text-[11px] text-slate-400">
+                          {v.checkInAt ? `In: ${new Date(v.checkInAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}
+                          {v.checkOutAt ? ` · Out: ${new Date(v.checkOutAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}
+                        </p>
+                      )}
+
+                      {v.notes && (
+                        <div className="bg-slate-950/40 rounded-xl p-3 border border-white/5">
+                          <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Field Notes</p>
+                          <p className="text-xs text-slate-300 whitespace-pre-wrap">{v.notes}</p>
+                        </div>
+                      )}
+
+                      {v.nextAction && (
+                        <p className="text-xs text-amber-300">
+                          <span className="text-amber-500 font-semibold">Next Action:</span> {v.nextAction}
+                        </p>
+                      )}
+
+                      {v.nextFollowUpAt && (
+                        <p className="text-xs text-sky-300">
+                          <span className="text-sky-500 font-semibold">Next Follow-up:</span>{' '}
+                          {new Date(v.nextFollowUpAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center justify-between border-t border-white/5 pt-2.5 text-[11px] text-slate-400">
+                      <div>
+                        <span className="font-medium text-slate-200">{v.executiveName}</span>
+                        {v.executiveEmail && <span className="text-slate-500"> ({v.executiveEmail})</span>}
+                        <span className="text-slate-500"> · {v.visitDate}</span>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        className="h-7 text-xs text-slate-400 hover:text-white px-2"
+                        onClick={() => setSelectedLeadForDetail(v.leadId)}
+                      >
+                        Details <ChevronRight className="ml-1 h-3 w-3" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Tab Content 5: Follow-ups */}
+        {activeTab === 'followups' && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                {(['today', 'upcoming', 'overdue', 'completed', 'all'] as const).map((filter) => (
+                  <Button
+                    key={filter}
+                    variant={followUpFilter === filter ? 'primary' : 'outline'}
+                    onClick={() => setFollowUpFilter(filter)}
+                    className="capitalize text-xs h-8 px-3"
+                  >
+                    {filter}
+                  </Button>
+                ))}
+              </div>
+
+              <Button
+                className="h-8 bg-amber-600 hover:bg-amber-500 text-xs px-3 text-white font-medium flex items-center gap-1.5"
+                onClick={() => setIsSchedulingFollowUp(true)}
+              >
+                <CalendarPlus className="h-3.5 w-3.5" />
+                Schedule Follow-up
+              </Button>
+            </div>
+
+            {followUpsQuery.isPending ? (
+              <p className="py-10 text-center text-sm text-slate-500">Loading follow-ups…</p>
+            ) : followUpsQuery.data?.length === 0 ? (
+              <div className="rounded-2xl border border-white/10 bg-slate-900/50 p-12 text-center text-slate-400 text-sm space-y-3">
+                <Calendar className="mx-auto h-8 w-8 text-slate-600" />
+                <p className="font-semibold text-white">No follow-ups found in this view</p>
+                <p className="text-xs text-slate-400">
+                  {followUpFilter === 'today'
+                    ? 'No follow-up tasks due today.'
+                    : 'Schedule a follow-up for any lead to stay on track.'}
+                </p>
+                <Button
+                  variant="outline"
+                  className="h-8 text-xs border-amber-500/30 text-amber-300 hover:bg-amber-500/10"
+                  onClick={() => setIsSchedulingFollowUp(true)}
+                >
+                  <CalendarPlus className="mr-1.5 h-3.5 w-3.5" />
+                  Schedule Follow-up
+                </Button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {followUpsQuery.data?.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-white/10 bg-slate-900/80 p-4 transition-all hover:border-white/20"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className="font-bold text-white text-base hover:text-sky-300 cursor-pointer"
+                          onClick={() => setSelectedLeadForDetail(item.leadId)}
+                        >
+                          {item.leadName || item.companyName || 'Lead'}
+                        </span>
+                        <span
+                          className={`rounded px-2 py-0.5 text-[10px] font-bold ${
+                            item.status === 'OVERDUE'
+                              ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
+                              : item.status === 'COMPLETED'
+                                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                                : item.status === 'CANCELLED'
+                                  ? 'bg-slate-700/50 text-slate-400'
+                                  : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                          }`}
+                        >
+                          {item.status}
+                        </span>
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                            item.priority === 'CRITICAL' || item.priority === 'URGENT'
+                              ? 'bg-rose-500/10 text-rose-400'
+                              : item.priority === 'HIGH'
+                                ? 'bg-amber-500/10 text-amber-400'
+                                : 'bg-slate-800 text-slate-400'
+                          }`}
+                        >
+                          {item.priority}
+                        </span>
+                      </div>
+
+                      {item.reason && (
+                        <p className="text-xs text-slate-300 bg-slate-950/40 rounded-xl p-2.5 border border-white/5 whitespace-pre-wrap">
+                          {item.reason}
+                        </p>
+                      )}
+
+                      <div className="flex flex-wrap items-center gap-4 text-[11px] text-slate-400">
+                        <span className="flex items-center gap-1 text-amber-300 font-medium">
+                          <Clock className="h-3 w-3" />
+                          Due: {new Date(item.dueAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <User className="h-3 w-3 text-sky-400" />
+                          {item.assignedToName || 'Executive'}
+                        </span>
+                        {item.completedAt && (
+                          <span className="text-emerald-400">
+                            Completed on {new Date(item.completedAt).toLocaleDateString()}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0 self-end sm:self-center">
+                      {item.status !== 'COMPLETED' && (
+                        <Button
+                          className="h-8 bg-emerald-600 hover:bg-emerald-500 text-xs px-3 text-white"
+                          onClick={() => void handleCompleteFollowUp(item.id)}
+                        >
+                          <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
+                          Mark Done
+                        </Button>
+                      )}
+
+                      <Button
+                        variant="outline"
+                        className="h-8 text-xs border-white/10 text-slate-300 hover:bg-white/5 px-2.5"
+                        onClick={() => setEditingFollowUp(item)}
+                      >
+                        <Edit3 className="mr-1 h-3 w-3 text-slate-400" />
+                        Edit / Reschedule
+                      </Button>
+
+                      {item.status === 'PENDING' && (
+                        <Button
+                          variant="ghost"
+                          className="h-8 text-xs text-rose-400 hover:bg-rose-500/10 px-2"
+                          onClick={() => void handleCancelFollowUp(item.id)}
+                          title="Cancel Follow-up"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+
+                      <Button
+                        variant="ghost"
+                        className="h-8 text-xs text-slate-400 hover:text-white px-2"
+                        onClick={() => setSelectedLeadForDetail(item.leadId)}
+                      >
+                        View Lead <ChevronRight className="ml-1 h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Tab Content 6: Performance Scorecard */}
+        {activeTab === 'performance' && isAdmin && <ExecutivePerformanceTab />}
       </section>
+
+      {/* Detail Drawer */}
+      {selectedLeadForDetail && (
+        <LeadDetailDrawer
+          leadId={selectedLeadForDetail}
+          userRole={role}
+          onClose={() => setSelectedLeadForDetail(null)}
+        />
+      )}
+
+      {/* Assignment Modal */}
+      {assigningLead && (
+        <LeadAssignmentModal
+          lead={assigningLead}
+          onClose={() => setAssigningLead(null)}
+          onSuccess={() => {
+            void leadsQuery.refetch();
+            void overviewQuery.refetch();
+            toast.success('Assignment Updated', 'The lead has been assigned successfully.');
+          }}
+        />
+      )}
+
+      {/* Activity Modal */}
+      {activityLead && (
+        <LeadActivityModal
+          lead={activityLead}
+          onClose={() => setActivityLead(null)}
+          onSuccess={() => {
+            void leadsQuery.refetch();
+            void overviewQuery.refetch();
+            toast.success('Activity Logged', 'The executive activity has been recorded.');
+          }}
+        />
+      )}
+
+      {/* Visit Modal */}
+      {visitLead && (
+        <LeadVisitModal
+          lead={visitLead}
+          onClose={() => setVisitLead(null)}
+          onSuccess={() => {
+            void leadsQuery.refetch();
+            void overviewQuery.refetch();
+            toast.success('Visit Recorded', 'The field visit details have been saved.');
+          }}
+        />
+      )}
+
+      {/* Follow-up Modal (Schedule or Edit) */}
+      {(isSchedulingFollowUp || followUpLead || editingFollowUp) && (
+        <LeadFollowUpModal
+          lead={followUpLead ?? undefined}
+          existingFollowUp={editingFollowUp ?? undefined}
+          availableLeads={leadsQuery.data ?? []}
+          onClose={() => {
+            setIsSchedulingFollowUp(false);
+            setFollowUpLead(null);
+            setEditingFollowUp(null);
+          }}
+          onSuccess={() => {
+            void followUpsQuery.refetch();
+            void overviewQuery.refetch();
+            void leadsQuery.refetch();
+          }}
+        />
+      )}
     </main>
   );
-}
-
-function toLocalDateTimeValue(value: string): string {
-  const date = new Date(value);
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
-  return local.toISOString().slice(0, 16);
 }
