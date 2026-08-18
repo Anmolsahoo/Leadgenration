@@ -1,0 +1,292 @@
+import {
+  completeFieldVisitRequestSchema,
+  createAccessCodeRequestSchema,
+  createFieldExecutiveRequestSchema,
+  createFieldVisitRequestSchema,
+  createManagerRequestSchema,
+  createTeamRequestSchema,
+  resetUserPasswordRequestSchema,
+  setAccessCodeRequestSchema,
+  updateTeamRequestSchema,
+} from "@leadsphere/contracts";
+import { Router } from "express";
+import { z } from "zod";
+import { validateBody } from "../../shared/middleware/validate.js";
+import { createRequireAuth, requireRole } from "../auth/auth.middleware.js";
+import type { AuthService } from "../auth/auth.service.js";
+import { requireCsrf } from "../auth/csrf.middleware.js";
+import { FieldOpsService } from "./field-ops.service.js";
+
+export function createFieldOpsRouter(authService: AuthService): Router {
+  const router = Router();
+  const requireAuth = createRequireAuth(authService);
+  const service = new FieldOpsService();
+
+  // ─── Reset Password (Admin / Manager) ─────────────────────────────────────
+
+  router.post(
+    "/users/:id/reset-password",
+    requireCsrf,
+    requireAuth,
+    requireRole("ADMIN", "LEAD_EXECUTIVE_MANAGER"),
+    validateBody(resetUserPasswordRequestSchema),
+    async (request, response) => {
+      await service.resetUserPassword(
+        String(request.params.id),
+        (request.validatedBody as { newPassword: string }).newPassword,
+        request.authUser!.id,
+        request.authUser!.role,
+      );
+      response.status(200).json({ success: true, message: "Password updated successfully." });
+    },
+  );
+
+  // ─── Managers ─────────────────────────────────────────────────────────────
+
+  router.post(
+    "/managers",
+    requireCsrf,
+    requireAuth,
+    requireRole("ADMIN"),
+    validateBody(createManagerRequestSchema),
+    async (request, response) => {
+      const result = await service.createManager(request.validatedBody as any, request.authUser!.id);
+      response.status(201).json({ manager: result, rawCode: result.rawCode });
+    },
+  );
+
+  router.get(
+    "/managers",
+    requireAuth,
+    requireRole("ADMIN"),
+    async (_request, response) => {
+      const managers = await service.listManagers();
+      response.json({ managers });
+    },
+  );
+
+  router.get(
+    "/managers/:id",
+    requireAuth,
+    requireRole("ADMIN"),
+    async (request, response) => {
+      const manager = await service.getManager(String(request.params.id));
+      response.json({ manager });
+    },
+  );
+
+  // ─── Teams ────────────────────────────────────────────────────────────────
+
+  router.post(
+    "/teams",
+    requireCsrf,
+    requireAuth,
+    requireRole("ADMIN", "LEAD_EXECUTIVE_MANAGER"),
+    validateBody(createTeamRequestSchema),
+    async (request, response) => {
+      const team = await service.createTeam(request.validatedBody as any, request.authUser!.id, request.authUser!.role);
+      response.status(201).json({ team });
+    },
+  );
+
+  router.get(
+    "/teams",
+    requireAuth,
+    requireRole("ADMIN", "LEAD_EXECUTIVE_MANAGER", "FIELD_EXECUTIVE"),
+    async (request, response) => {
+      const teams = await service.listTeams(request.authUser!.id, request.authUser!.role);
+      response.json({ teams });
+    },
+  );
+
+  router.patch(
+    "/teams/:id",
+    requireCsrf,
+    requireAuth,
+    requireRole("ADMIN", "LEAD_EXECUTIVE_MANAGER"),
+    validateBody(updateTeamRequestSchema),
+    async (request, response) => {
+      const team = await service.updateTeam(String(request.params.id), request.validatedBody as any, request.authUser!.id, request.authUser!.role);
+      response.json({ team });
+    },
+  );
+
+  router.post(
+    "/teams/:id/executives",
+    requireCsrf,
+    requireAuth,
+    requireRole("ADMIN", "LEAD_EXECUTIVE_MANAGER"),
+    validateBody(createFieldExecutiveRequestSchema),
+    async (request, response) => {
+      const result = await service.addExecutiveToTeam(String(request.params.id), request.validatedBody as any, request.authUser!.id, request.authUser!.role);
+      response.status(201).json(result);
+    },
+  );
+
+  router.delete(
+    "/teams/:teamId/executives/:userId",
+    requireCsrf,
+    requireAuth,
+    requireRole("ADMIN", "LEAD_EXECUTIVE_MANAGER"),
+    async (request, response) => {
+      await service.removeExecutiveFromTeam(String(request.params.teamId), String(request.params.userId), request.authUser!.id, request.authUser!.role);
+      response.status(204).send();
+    },
+  );
+
+  router.get(
+    "/executives",
+    requireAuth,
+    requireRole("ADMIN", "LEAD_EXECUTIVE_MANAGER"),
+    async (request, response) => {
+      const executives = await service.listExecutives(request.authUser!.id, request.authUser!.role);
+      response.json({ executives });
+    },
+  );
+
+  // ─── Access Codes ─────────────────────────────────────────────────────────
+
+  router.post(
+    "/access-codes",
+    requireCsrf,
+    requireAuth,
+    requireRole("ADMIN"),
+    validateBody(createAccessCodeRequestSchema),
+    async (request, response) => {
+      const result = await service.createAccessCode(request.validatedBody as any, request.authUser!.id);
+      response.status(201).json({ accessCode: result });
+    },
+  );
+
+  router.get(
+    "/access-codes",
+    requireAuth,
+    requireRole("ADMIN"),
+    async (_request, response) => {
+      const accessCodes = await service.listAccessCodes();
+      response.json({ accessCodes });
+    },
+  );
+
+  router.post(
+    "/access-codes/:id/regenerate",
+    requireCsrf,
+    requireAuth,
+    requireRole("ADMIN"),
+    async (request, response) => {
+      const result = await service.regenerateAccessCode(String(request.params.id), request.authUser!.id);
+      response.json({ accessCode: result });
+    },
+  );
+
+  router.patch(
+    "/access-codes/:id/set-code",
+    requireCsrf,
+    requireAuth,
+    requireRole("ADMIN"),
+    validateBody(setAccessCodeRequestSchema),
+    async (request, response) => {
+      const result = await service.setFixedAccessCode(String(request.params.id), (request.validatedBody as { accessCode: string }).accessCode);
+      response.json({ accessCode: result });
+    },
+  );
+
+  router.patch(
+    "/access-codes/:id",
+    requireCsrf,
+    requireAuth,
+    requireRole("ADMIN"),
+    validateBody(z.object({ status: z.enum(["ACTIVE", "REVOKED"]) })),
+    async (request, response) => {
+      const result = await service.updateAccessCodeStatus(String(request.params.id), (request.validatedBody as { status: "ACTIVE" | "REVOKED" }).status);
+      response.json({ accessCode: result });
+    },
+  );
+
+  // ─── Field Visits ─────────────────────────────────────────────────────────
+
+  router.get(
+    "/field-visits/stats",
+    requireAuth,
+    requireRole("ADMIN", "LEAD_EXECUTIVE_MANAGER", "FIELD_EXECUTIVE"),
+    async (request, response) => {
+      const stats = await service.getFieldVisitStats(request.authUser!.id, request.authUser!.role);
+      response.json({ stats });
+    },
+  );
+
+  router.post(
+    "/field-visits",
+    requireCsrf,
+    requireAuth,
+    requireRole("ADMIN", "LEAD_EXECUTIVE_MANAGER"),
+    validateBody(createFieldVisitRequestSchema),
+    async (request, response) => {
+      const visit = await service.createFieldVisit(request.validatedBody as any, request.authUser!.id, request.authUser!.role);
+      response.status(201).json({ visit });
+    },
+  );
+
+  router.get(
+    "/field-visits",
+    requireAuth,
+    requireRole("ADMIN", "LEAD_EXECUTIVE_MANAGER", "FIELD_EXECUTIVE"),
+    async (request, response) => {
+      const { status, date, executiveId, managerId, teamId } = request.query as Record<string, string | undefined>;
+      const filters: { status?: string; date?: string; executiveId?: string; managerId?: string; teamId?: string } = {};
+      if (status) filters.status = status;
+      if (date) filters.date = date;
+      if (executiveId) filters.executiveId = executiveId;
+      if (managerId) filters.managerId = managerId;
+      if (teamId) filters.teamId = teamId;
+      const visits = await service.listFieldVisits(request.authUser!.id, request.authUser!.role, filters);
+      response.json({ visits });
+    },
+  );
+
+  router.get(
+    "/field-visits/:id",
+    requireAuth,
+    requireRole("ADMIN", "LEAD_EXECUTIVE_MANAGER", "FIELD_EXECUTIVE"),
+    async (request, response) => {
+      const visit = await service.getFieldVisit(String(request.params.id), request.authUser!.id, request.authUser!.role);
+      response.json({ visit });
+    },
+  );
+
+  router.post(
+    "/field-visits/:id/complete",
+    requireCsrf,
+    requireAuth,
+    requireRole("FIELD_EXECUTIVE"),
+    validateBody(completeFieldVisitRequestSchema),
+    async (request, response) => {
+      const visit = await service.completeFieldVisit(String(request.params.id), request.validatedBody as any, request.authUser!.id);
+      response.json({ visit });
+    },
+  );
+
+  router.post(
+    "/field-visits/:id/approve",
+    requireCsrf,
+    requireAuth,
+    requireRole("ADMIN", "LEAD_EXECUTIVE_MANAGER"),
+    async (request, response) => {
+      const visit = await service.approveFieldVisit(String(request.params.id), request.authUser!.id, request.authUser!.role);
+      response.json({ visit });
+    },
+  );
+
+  router.post(
+    "/field-visits/:id/cancel",
+    requireCsrf,
+    requireAuth,
+    requireRole("ADMIN", "LEAD_EXECUTIVE_MANAGER"),
+    async (request, response) => {
+      const visit = await service.cancelFieldVisit(String(request.params.id), request.authUser!.id, request.authUser!.role);
+      response.json({ visit });
+    },
+  );
+
+  return router;
+}

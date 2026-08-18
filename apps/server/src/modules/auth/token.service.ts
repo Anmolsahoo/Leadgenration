@@ -62,7 +62,13 @@ export class TokenService {
       if (
         payload.type !== 'access' ||
         typeof payload.sub !== 'string' ||
-        (payload.role !== 'USER' && payload.role !== 'ADMIN' && payload.role !== 'EXECUTIVE')
+        (
+          payload.role !== 'USER' &&
+          payload.role !== 'ADMIN' &&
+          payload.role !== 'EXECUTIVE' &&
+          payload.role !== 'LEAD_EXECUTIVE_MANAGER' &&
+          payload.role !== 'FIELD_EXECUTIVE'
+        )
       ) {
         throw new Error('Invalid access claims');
       }

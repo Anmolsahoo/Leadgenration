@@ -49,6 +49,13 @@ class InMemoryLeadService implements LeadOperations {
       assignedToUserId: null,
       assignedToName: null,
       assignedToEmail: null,
+      assignedManagerId: null,
+      assignedManagerName: null,
+      approvalStatus: 'NONE',
+      approvedAt: null,
+      approvedByUserId: null,
+      approvedByName: null,
+      managerReviewNotes: null,
       assignedByUserId: null,
       assignedByName: null,
       assignedAt: null,
@@ -97,6 +104,36 @@ class InMemoryLeadService implements LeadOperations {
     return Promise.resolve(record.lead);
   }
 
+  public approveWork(
+    managerUserId: string,
+    _role: string,
+    leadId: string,
+    note?: string,
+  ): Promise<SavedLead> {
+    const record = this.leads.get(leadId);
+    if (!record) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Saved lead not found.');
+    record.lead.approvalStatus = 'APPROVED';
+    record.lead.status = 'WON';
+    record.lead.stage = 'WON';
+    record.lead.approvedAt = new Date().toISOString();
+    record.lead.approvedByUserId = managerUserId;
+    record.lead.managerReviewNotes = note ?? null;
+    return Promise.resolve(record.lead);
+  }
+
+  public rejectWork(
+    _managerUserId: string,
+    _role: string,
+    leadId: string,
+    reason: string,
+  ): Promise<SavedLead> {
+    const record = this.leads.get(leadId);
+    if (!record) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Saved lead not found.');
+    record.lead.approvalStatus = 'REJECTED';
+    record.lead.managerReviewNotes = reason;
+    return Promise.resolve(record.lead);
+  }
+
   public recordActivity(): Promise<any> {
     return Promise.resolve({ id: 'act-1' });
   }
@@ -119,6 +156,18 @@ class InMemoryLeadService implements LeadOperations {
 
   public getFollowUps(): Promise<any[]> {
     return Promise.resolve([]);
+  }
+
+  public createFollowUp(): Promise<any> {
+    return Promise.resolve({ id: 'fu-1', title: 'Test Follow-Up' });
+  }
+
+  public updateFollowUp(): Promise<any> {
+    return Promise.resolve({ id: 'fu-1', title: 'Updated Follow-Up' });
+  }
+
+  public cancelFollowUp(): Promise<void> {
+    return Promise.resolve();
   }
 
   public completeFollowUp(): Promise<void> {

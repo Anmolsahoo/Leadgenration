@@ -24,6 +24,10 @@ export interface UserRepository {
     email: string;
     displayName: string;
   }): Promise<AuthUser>;
+  findByEmployeeId(employeeId: string): Promise<AuthUser | null>;
+  findByRole(role: UserRole, status?: 'ACTIVE' | 'SUSPENDED'): Promise<AuthUser[]>;
+  findByManagerId(managerId: string): Promise<AuthUser[]>;
+  findByTeamId(teamId: string): Promise<AuthUser[]>;
 }
 
 function toAuthUser(document: {
@@ -31,12 +35,20 @@ function toAuthUser(document: {
   email: string;
   displayName: string;
   role: UserRole;
+  managerId?: { toString(): string } | null;
+  teamId?: { toString(): string } | null;
+  employeeId?: string | null;
+  phone?: string | null;
 }): AuthUser {
   return {
     id: document._id.toString(),
     email: document.email,
     displayName: document.displayName,
     role: document.role,
+    managerId: document.managerId ? document.managerId.toString() : null,
+    teamId: document.teamId ? document.teamId.toString() : null,
+    employeeId: document.employeeId ?? null,
+    phone: document.phone ?? null,
   };
 }
 
@@ -58,7 +70,9 @@ export class MongooseUserRepository implements UserRepository {
   }
 
   public async findByEmailWithPassword(email: string): Promise<UserWithPassword | null> {
-    const document = await UserModel.findOne({ email, status: 'ACTIVE' })
+    const clean = email.trim().toLowerCase();
+    if (!clean) return null;
+    const document = await UserModel.findOne({ email: clean, status: 'ACTIVE' })
       .select('+passwordHash')
       .lean()
       .exec();
@@ -117,5 +131,36 @@ export class MongooseUserRepository implements UserRepository {
       }
       throw error;
     }
+  }
+
+  public async findByEmployeeId(employeeId: string): Promise<AuthUser | null> {
+    const clean = employeeId.trim();
+    if (!clean) return null;
+    const document = await UserModel.findOne({
+      $or: [
+        { employeeId: clean },
+        { employeeId: clean.toUpperCase() },
+        { employeeId: clean.toLowerCase() },
+      ],
+      status: 'ACTIVE',
+    }).lean().exec();
+    return document ? toAuthUser(document) : null;
+  }
+
+  public async findByRole(role: UserRole, status: 'ACTIVE' | 'SUSPENDED' = 'ACTIVE'): Promise<AuthUser[]> {
+    const documents = await UserModel.find({ role, status }).sort({ displayName: 1 }).lean().exec();
+    return documents.map(toAuthUser);
+  }
+
+  public async findByManagerId(managerId: string): Promise<AuthUser[]> {
+    if (!isValidObjectId(managerId)) return [];
+    const documents = await UserModel.find({ managerId, status: 'ACTIVE' }).sort({ displayName: 1 }).lean().exec();
+    return documents.map(toAuthUser);
+  }
+
+  public async findByTeamId(teamId: string): Promise<AuthUser[]> {
+    if (!isValidObjectId(teamId)) return [];
+    const documents = await UserModel.find({ teamId, status: 'ACTIVE' }).sort({ displayName: 1 }).lean().exec();
+    return documents.map(toAuthUser);
   }
 }

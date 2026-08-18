@@ -24,6 +24,7 @@ import { createPlaceRouter } from './modules/places/place.routes.js';
 import type { PlaceEnrichmentService } from './modules/places/place-enrichment.service.js';
 import type { LeadOperations } from './modules/leads/lead.routes.js';
 import type { GoogleOAuthOperations } from './modules/auth/google-oauth.service.js';
+import { createFieldOpsRouter } from './modules/field-ops/field-ops.routes.js';
 
 export interface AppDependencies {
   healthService?: HealthService;
@@ -94,10 +95,8 @@ export function createApp(dependencies: AppDependencies = {}): Express {
     createExportRouter(authModule.authService, dependencies.exportService),
   );
   app.use('/api/v1/dashboard', createDashboardRouter(authModule.authService));
-  app.use(
-    '/api/v1/places',
-    createPlaceRouter(authModule.authService, dependencies.placeEnrichmentService),
-  );
+  app.use('/api/v1/places', createPlaceRouter(authModule.authService, dependencies.placeEnrichmentService));
+  app.use('/api/v1/field-ops', createFieldOpsRouter(authModule.authService));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

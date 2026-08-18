@@ -19,14 +19,14 @@ export function createRequireAuth(authService: AuthService): RequestHandler {
   };
 }
 
-export function requireRole(...roles: Array<'USER' | 'ADMIN' | 'EXECUTIVE'>): RequestHandler {
+export function requireRole(...roles: Array<'USER' | 'ADMIN' | 'EXECUTIVE' | 'LEAD_EXECUTIVE_MANAGER' | 'FIELD_EXECUTIVE'>): RequestHandler {
   return (request, _response, next) => {
     if (!request.authUser) {
       next(new AppError(401, 'AUTHENTICATION_REQUIRED', 'Please log in to continue.'));
       return;
     }
 
-    if (!roles.includes(request.authUser.role)) {
+    if (!roles.includes(request.authUser.role as 'USER' | 'ADMIN' | 'EXECUTIVE' | 'LEAD_EXECUTIVE_MANAGER' | 'FIELD_EXECUTIVE')) {
       next(new AppError(403, 'INSUFFICIENT_PERMISSIONS', 'You do not have permission to do that.'));
       return;
     }

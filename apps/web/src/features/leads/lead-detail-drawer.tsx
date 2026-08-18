@@ -137,7 +137,7 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
       <div className="flex-1 overflow-y-auto p-5 space-y-6">
         {/* Quick Action Bar */}
         <div className="flex flex-wrap items-center gap-2">
-          {userRole === 'ADMIN' && lead && (
+          {(userRole === 'ADMIN' || userRole === 'LEAD_EXECUTIVE_MANAGER') && lead && (
             <Button
               variant="outline"
               className="border-sky-500/30 text-sky-300 hover:bg-sky-500/10 text-xs h-8"
@@ -264,7 +264,7 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
             >
               Follow-ups ({followUpsQuery.data?.length ?? 0})
             </button>
-            {userRole === 'ADMIN' && (
+            {(userRole === 'ADMIN' || userRole === 'LEAD_EXECUTIVE_MANAGER') && (
               <button
                 onClick={() => setActiveTab('assignments')}
                 className={`border-b-2 px-4 py-2 font-medium transition-all ${

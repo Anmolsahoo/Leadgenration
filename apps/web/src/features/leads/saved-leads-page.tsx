@@ -3,6 +3,7 @@ import {
   AlertCircle,
   Award,
   BarChart3,
+  Briefcase,
   Calendar,
   CalendarPlus,
   CheckCircle2,
@@ -43,6 +44,7 @@ import { LeadActivityModal } from './lead-activity-modal';
 import { LeadAssignmentModal } from './lead-assignment-modal';
 import { LeadDetailDrawer } from './lead-detail-drawer';
 import { LeadFollowUpModal } from './lead-followup-modal';
+import { LeadReviewModal } from './lead-review-modal';
 import { LeadVisitModal } from './lead-visit-modal';
 
 const stages: LeadStage[] = [
@@ -79,7 +81,9 @@ export function SavedLeadsPage() {
   const user = authQuery.data?.user;
   const role = user?.role ?? 'USER';
   const isAdmin = role === 'ADMIN';
-  const isExecutive = role === 'EXECUTIVE';
+  const isManager = role === 'LEAD_EXECUTIVE_MANAGER';
+  const isExecutive = role === 'EXECUTIVE' || role === 'FIELD_EXECUTIVE';
+  const canAssign = isAdmin || isManager;
 
   const [activeTab, setActiveTab] = useState<
     'overview' | 'leads' | 'queue' | 'activities' | 'visits' | 'followups' | 'performance'
@@ -96,6 +100,7 @@ export function SavedLeadsPage() {
   // Modal / Drawer state
   const [selectedLeadForDetail, setSelectedLeadForDetail] = useState<string | null>(null);
   const [assigningLead, setAssigningLead] = useState<SavedLead | null>(null);
+  const [reviewingLead, setReviewingLead] = useState<SavedLead | null>(null);
   const [activityLead, setActivityLead] = useState<SavedLead | null>(null);
   const [visitLead, setVisitLead] = useState<SavedLead | null>(null);
   const [followUpLead, setFollowUpLead] = useState<SavedLead | null>(null);
@@ -138,7 +143,7 @@ export function SavedLeadsPage() {
   const executivesQuery = useQuery({
     queryKey: ['executives'],
     queryFn: ({ signal }) => getExecutives(signal),
-    enabled: isAdmin,
+    enabled: canAssign,
   });
 
   const activitiesQuery = useQuery({
@@ -190,7 +195,7 @@ export function SavedLeadsPage() {
       void followUpsQuery.refetch();
       void overviewQuery.refetch();
       void leadsQuery.refetch();
-      toast.success('Follow-up Completed', 'The task has been marked as complete.');
+      toast.success('Follow-up Completed', 'The scheduled follow-up has been marked complete.');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Could not complete follow-up.';
       toast.error('Action Failed', msg);
@@ -225,6 +230,11 @@ export function SavedLeadsPage() {
                   Admin Organization View
                 </span>
               )}
+              {isManager && (
+                <span className="rounded-md bg-sky-500/10 px-2 py-0.5 text-[11px] font-semibold text-sky-400">
+                  Manager Team Operations
+                </span>
+              )}
               {isExecutive && (
                 <span className="rounded-md bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-400">
                   Executive Workspace
@@ -232,11 +242,13 @@ export function SavedLeadsPage() {
               )}
             </div>
             <h1 className="mt-1 text-3xl font-bold tracking-tight text-white">
-              {isExecutive ? 'My Assigned Leads & Activities' : 'Lead Assignment & Operations Hub'}
+              {isExecutive ? 'My Assigned Leads & Activities' : isManager ? 'Team Leads & Assignment Hub' : 'Lead Assignment & Operations Hub'}
             </h1>
             <p className="mt-1 text-sm text-slate-400">
               {isExecutive
                 ? 'Manage your field visits, client calls, follow-up schedule, and stage progression.'
+                : isManager
+                ? 'Assign discovered leads to sub-executives, oversee team visits, and audit timeline progress.'
                 : 'Centralized executive allocation, visit logs, timeline auditing, and team performance.'}
             </p>
           </div>
@@ -259,7 +271,7 @@ export function SavedLeadsPage() {
         {feedbackMessage && (
           <div className="flex items-center justify-between rounded-xl border border-sky-500/20 bg-sky-500/10 px-4 py-2.5 text-xs text-sky-300">
             <span>{feedbackMessage}</span>
-            <button onClick={() => setFeedbackMessage(null)} className="text-slate-400 hover:text-white">
+            <button onClick={() => setFeedbackMessage(null)} className="ml-2 hover:text-white">
               ✕
             </button>
           </div>
@@ -275,7 +287,7 @@ export function SavedLeadsPage() {
               </p>
               <p className="mt-2 text-2xl font-bold text-white">{stats.totalLeads}</p>
             </div>
-            {isAdmin && (
+            {canAssign && (
               <div
                 onClick={() => setActiveTab('queue')}
                 className="cursor-pointer rounded-2xl border border-white/10 bg-slate-900/70 p-4 transition-all hover:border-amber-500/50"
@@ -343,7 +355,7 @@ export function SavedLeadsPage() {
             <Users className="h-4 w-4" />
             {isExecutive ? 'My Leads' : 'All Leads'}
           </button>
-          {isAdmin && (
+          {canAssign && (
             <button
               onClick={() => setActiveTab('queue')}
               className={`flex items-center gap-2 border-b-2 px-4 py-3 font-medium transition-all whitespace-nowrap ${
@@ -399,7 +411,7 @@ export function SavedLeadsPage() {
               </span>
             )}
           </button>
-          {isAdmin && (
+          {canAssign && (
             <button
               onClick={() => setActiveTab('performance')}
               className={`flex items-center gap-2 border-b-2 px-4 py-3 font-medium transition-all whitespace-nowrap ${
@@ -429,7 +441,7 @@ export function SavedLeadsPage() {
                 />
               </div>
 
-              {isAdmin && (
+              {canAssign && (
                 <select
                   value={selectedExecutiveId}
                   onChange={(e) => setSelectedExecutiveId(e.target.value)}
@@ -540,9 +552,20 @@ export function SavedLeadsPage() {
                     </div>
 
                     {/* Assignee & Follow-up Row */}
-                    <div className="grid grid-cols-2 gap-2 border-y border-white/5 py-2.5 text-xs">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 border-y border-white/5 py-2.5 text-xs">
+                      {isAdmin && (
+                        <div>
+                          <span className="text-[11px] text-slate-500">Manager:</span>
+                          <p className="font-medium text-purple-300 flex items-center gap-1 mt-0.5">
+                            <Briefcase className="h-3 w-3 text-purple-400" />
+                            {lead.assignedManagerName || '—'}
+                          </p>
+                        </div>
+                      )}
                       <div>
-                        <span className="text-[11px] text-slate-500">Executive:</span>
+                        <span className="text-[11px] text-slate-500">
+                          {isManager ? 'Sub-Executive:' : 'Executive:'}
+                        </span>
                         <p className="font-medium text-white flex items-center gap-1 mt-0.5">
                           <User className="h-3 w-3 text-sky-400" />
                           {lead.assignedToName || 'Unassigned'}
@@ -558,17 +581,59 @@ export function SavedLeadsPage() {
                       </div>
                     </div>
 
+                    {/* Approval Status Banner if applicable */}
+                    {lead.approvalStatus === 'PENDING_APPROVAL' && (
+                      <div className="flex items-center justify-between rounded-xl bg-amber-500/10 border border-amber-500/30 p-2.5 text-xs">
+                        <div className="flex items-center gap-2 text-amber-300">
+                          <span className="relative flex h-2 w-2">
+                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                            <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+                          </span>
+                          <span className="font-medium">Work Completed — Awaiting Manager Review</span>
+                        </div>
+                        {canAssign && (
+                          <Button
+                            className="h-7 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs"
+                            onClick={() => setReviewingLead(lead)}
+                          >
+                            <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
+                            Review & Approve
+                          </Button>
+                        )}
+                      </div>
+                    )}
+
+                    {lead.approvalStatus === 'APPROVED' && (
+                      <div className="flex items-center gap-1.5 text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-lg px-2.5 py-1.5">
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        <span>Completed & Approved {lead.approvedByName ? `by ${lead.approvedByName}` : ''}</span>
+                      </div>
+                    )}
+
+                    {lead.approvalStatus === 'REJECTED' && (
+                      <div className="flex items-center gap-1.5 text-xs text-rose-300 bg-rose-500/10 border border-rose-500/20 rounded-lg px-2.5 py-1.5">
+                        <AlertCircle className="h-3.5 w-3.5 text-rose-400" />
+                        <span>Revision Requested: {lead.managerReviewNotes || 'Please revise work details.'}</span>
+                      </div>
+                    )}
+
                     {/* Action Bar */}
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                       <div className="flex items-center gap-1.5">
-                        {isAdmin && (
+                        {canAssign && (
                           <Button
                             variant="outline"
                             className="h-8 text-xs border-sky-500/30 text-sky-300 hover:bg-sky-500/10 px-2.5"
                             onClick={() => setAssigningLead(lead)}
                           >
                             <UserCheck className="mr-1 h-3 w-3" />
-                            {lead.assignedToUserId ? 'Reassign' : 'Assign'}
+                            {isManager
+                              ? lead.assignedToUserId && lead.assignedToUserId !== user?.id
+                                ? 'Reassign Sub-Exec'
+                                : 'Assign to Sub-Executive'
+                              : lead.assignedToUserId
+                                ? 'Reassign'
+                                : 'Assign'}
                           </Button>
                         )}
                         <Button
@@ -599,10 +664,11 @@ export function SavedLeadsPage() {
 
                       <Button
                         variant="ghost"
-                        className="h-8 text-xs text-slate-400 hover:text-white px-2"
+                        className="h-8 text-xs text-slate-400 hover:text-white"
                         onClick={() => setSelectedLeadForDetail(lead.id)}
                       >
-                        Details <ChevronRight className="ml-1 h-3.5 w-3.5" />
+                        View Details
+                        <ChevronRight className="ml-1 h-3 w-3" />
                       </Button>
                     </div>
                   </div>
@@ -938,7 +1004,7 @@ export function SavedLeadsPage() {
         )}
 
         {/* Tab Content 6: Performance Scorecard */}
-        {activeTab === 'performance' && isAdmin && <ExecutivePerformanceTab />}
+        {activeTab === 'performance' && canAssign && <ExecutivePerformanceTab />}
       </section>
 
       {/* Detail Drawer */}
@@ -959,6 +1025,19 @@ export function SavedLeadsPage() {
             void leadsQuery.refetch();
             void overviewQuery.refetch();
             toast.success('Assignment Updated', 'The lead has been assigned successfully.');
+          }}
+        />
+      )}
+
+      {/* Review & Approval Modal */}
+      {reviewingLead && (
+        <LeadReviewModal
+          lead={reviewingLead}
+          onClose={() => setReviewingLead(null)}
+          onSuccess={() => {
+            void leadsQuery.refetch();
+            void overviewQuery.refetch();
+            toast.success('Review Submitted', 'The lead work status has been updated.');
           }}
         />
       )}

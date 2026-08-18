@@ -1,4 +1,4 @@
-import { loginRequestSchema, registerRequestSchema } from '@leadsphere/contracts';
+import { fieldExecutiveLoginRequestSchema, loginRequestSchema, registerRequestSchema } from '@leadsphere/contracts';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { Router, type CookieOptions, type Request, type Response } from 'express';
 import { rateLimit } from 'express-rate-limit';
@@ -174,6 +174,20 @@ export function createAuthRouter(
   router.get('/me', requireAuth, (request, response) => {
     response.json({ user: request.authUser });
   });
+
+  router.post(
+    '/login/executive',
+    loginRateLimit,
+    requireCsrf,
+    validateBody(fieldExecutiveLoginRequestSchema),
+    async (request, response) => {
+      const input = fieldExecutiveLoginRequestSchema.parse(request.validatedBody);
+      const result = await authService.loginFieldExecutive(input, sessionMetadata(request));
+      setAuthCookies(response, result.tokens);
+      issueCsrfToken(response);
+      response.json({ user: result.user });
+    },
+  );
 
   return router;
 }

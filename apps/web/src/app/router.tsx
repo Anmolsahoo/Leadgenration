@@ -10,6 +10,11 @@ import { SearchResultsPage } from '../features/search/search-results-page';
 import { SavedLeadsPage } from '../features/leads/saved-leads-page';
 import { HistoryPage } from '../features/history/history-page';
 import { ExportsPage } from '../features/exports/exports-page';
+import { FieldOpsOverviewPage } from '../features/field-ops/field-ops-overview-page';
+import { FieldVisitsPage } from '../features/field-ops/field-visits-page';
+import { TeamsPage } from '../features/field-ops/teams-page';
+import { ManagersPage } from '../features/field-ops/managers-page';
+import { AccessCodesPage } from '../features/field-ops/access-codes-page';
 
 export const router = createBrowserRouter([
   { path: '/', element: <LandingPage /> },
@@ -74,6 +79,46 @@ export const router = createBrowserRouter([
     element: (
       <ProtectedRoute>
         <ExportsPage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: '/field-ops',
+    element: (
+      <ProtectedRoute>
+        <FieldOpsOverviewPage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: '/field-ops/visits',
+    element: (
+      <ProtectedRoute>
+        <FieldVisitsPage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: '/field-ops/teams',
+    element: (
+      <ProtectedRoute>
+        <TeamsPage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: '/field-ops/managers',
+    element: (
+      <ProtectedRoute>
+        <ManagersPage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: '/field-ops/access-codes',
+    element: (
+      <ProtectedRoute>
+        <AccessCodesPage />
       </ProtectedRoute>
     ),
   },

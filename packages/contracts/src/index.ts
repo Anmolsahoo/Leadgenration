@@ -282,6 +282,9 @@ export type LeadPriority = z.infer<typeof leadPrioritySchema>;
 export const leadAssignmentStatusSchema = z.enum(['ACTIVE', 'REASSIGNED', 'COMPLETED', 'CANCELLED']);
 export type LeadAssignmentStatus = z.infer<typeof leadAssignmentStatusSchema>;
 
+export const leadApprovalStatusSchema = z.enum(['NONE', 'PENDING_APPROVAL', 'APPROVED', 'REJECTED']);
+export type LeadApprovalStatus = z.infer<typeof leadApprovalStatusSchema>;
+
 export const leadAssignmentSchema = z.object({
   id: z.string(),
   leadId: z.string(),
@@ -317,6 +320,9 @@ export const leadActivityTypeSchema = z.enum([
   'WON',
   'LOST',
   'ADMIN_NOTE',
+  'SUBMITTED_FOR_REVIEW',
+  'APPROVED_BY_MANAGER',
+  'REJECTED_BY_MANAGER',
 ]);
 export type LeadActivityType = z.infer<typeof leadActivityTypeSchema>;
 
@@ -488,6 +494,16 @@ export const saveLeadRequestSchema = z.object({
 });
 export type SaveLeadRequest = z.infer<typeof saveLeadRequestSchema>;
 
+export const approveLeadWorkRequestSchema = z.object({
+  note: z.string().trim().max(1000).optional(),
+});
+export type ApproveLeadWorkRequest = z.infer<typeof approveLeadWorkRequestSchema>;
+
+export const rejectLeadWorkRequestSchema = z.object({
+  reason: z.string().trim().min(1).max(1000),
+});
+export type RejectLeadWorkRequest = z.infer<typeof rejectLeadWorkRequestSchema>;
+
 export const updateLeadRequestSchema = z.object({
   status: leadStatusSchema.optional(),
   stage: leadStageSchema.optional(),
@@ -495,6 +511,8 @@ export const updateLeadRequestSchema = z.object({
   followUpAt: z.string().datetime().nullable().optional(),
   assignedPerson: z.string().trim().max(120).nullable().optional(),
   assignedToUserId: z.string().trim().nullable().optional(),
+  assignedManagerId: z.string().trim().nullable().optional(),
+  approvalStatus: leadApprovalStatusSchema.optional(),
   estimatedValue: z.number().nonnegative().nullable().optional(),
 });
 export type UpdateLeadRequest = z.infer<typeof updateLeadRequestSchema>;
@@ -509,6 +527,13 @@ export const savedLeadSchema = z.object({
   assignedToUserId: z.string().nullable().default(null),
   assignedToName: z.string().nullable().default(null),
   assignedToEmail: z.string().nullable().default(null),
+  assignedManagerId: z.string().nullable().default(null),
+  assignedManagerName: z.string().nullable().default(null),
+  approvalStatus: leadApprovalStatusSchema.default('NONE'),
+  approvedAt: z.string().nullable().default(null),
+  approvedByUserId: z.string().nullable().default(null),
+  approvedByName: z.string().nullable().default(null),
+  managerReviewNotes: z.string().nullable().default(null),
   assignedByUserId: z.string().nullable().default(null),
   assignedByName: z.string().nullable().default(null),
   assignedAt: z.string().nullable().default(null),
@@ -585,7 +610,7 @@ export const exportHistoryItemSchema = z.object({
 });
 export type ExportHistoryItem = z.infer<typeof exportHistoryItemSchema>;
 
-export const userRoleSchema = z.enum(['USER', 'ADMIN', 'EXECUTIVE']);
+export const userRoleSchema = z.enum(['USER', 'ADMIN', 'EXECUTIVE', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE']);
 export type UserRole = z.infer<typeof userRoleSchema>;
 
 export const authUserSchema = z.object({
@@ -593,6 +618,10 @@ export const authUserSchema = z.object({
   email: z.string().email(),
   displayName: z.string(),
   role: userRoleSchema,
+  managerId: z.string().nullable().optional(),
+  teamId: z.string().nullable().optional(),
+  employeeId: z.string().nullable().optional(),
+  phone: z.string().nullable().optional(),
 });
 export type AuthUser = z.infer<typeof authUserSchema>;
 
@@ -622,3 +651,190 @@ export type AuthResponse = z.infer<typeof authResponseSchema>;
 
 export const csrfResponseSchema = z.object({ csrfToken: z.string().min(32) });
 export type CsrfResponse = z.infer<typeof csrfResponseSchema>;
+
+// ─── Field Executive Login ──────────────────────────────────────────────────
+
+export const fieldExecutiveLoginRequestSchema = z.object({
+  login: z.string().trim().min(1).max(254),
+  password: z.string().min(1).max(128),
+  accessCode: z.string().trim().min(1).max(128),
+});
+export type FieldExecutiveLoginRequest = z.infer<typeof fieldExecutiveLoginRequestSchema>;
+
+// ─── Team ────────────────────────────────────────────────────────────────────
+
+export const teamStatusSchema = z.enum(['ACTIVE', 'INACTIVE']);
+export type TeamStatus = z.infer<typeof teamStatusSchema>;
+
+export const teamSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  code: z.string(),
+  managerId: z.string(),
+  managerName: z.string().optional(),
+  managerEmail: z.string().optional(),
+  description: z.string().nullable().default(null),
+  status: teamStatusSchema,
+  executiveCount: z.number().int().nonnegative().default(0),
+  createdAt: z.string().datetime(),
+});
+export type Team = z.infer<typeof teamSchema>;
+
+export const createTeamRequestSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  code: z.string().trim().min(2).max(20),
+  managerId: z.string().min(1),
+  description: z.string().trim().max(500).optional(),
+});
+export type CreateTeamRequest = z.infer<typeof createTeamRequestSchema>;
+
+export const updateTeamRequestSchema = z.object({
+  name: z.string().trim().min(2).max(120).optional(),
+  description: z.string().trim().max(500).optional(),
+  status: teamStatusSchema.optional(),
+});
+export type UpdateTeamRequest = z.infer<typeof updateTeamRequestSchema>;
+
+// ─── Manager ─────────────────────────────────────────────────────────────────
+
+export const fieldOpManagerSchema = z.object({
+  id: z.string(),
+  email: z.string().email(),
+  displayName: z.string(),
+  phone: z.string().nullable().default(null),
+  employeeId: z.string().nullable().default(null),
+  status: z.enum(['ACTIVE', 'SUSPENDED', 'DELETED']),
+  teamCount: z.number().int().nonnegative().default(0),
+  executiveCount: z.number().int().nonnegative().default(0),
+  createdAt: z.string().datetime(),
+});
+export type FieldOpManager = z.infer<typeof fieldOpManagerSchema>;
+
+export const createManagerRequestSchema = z.object({
+  email: z.string().trim().email().max(254).toLowerCase(),
+  displayName: z.string().trim().min(2).max(120),
+  password: passwordSchema,
+  phone: z.string().trim().max(20).optional(),
+  employeeId: z.string().trim().max(50).optional(),
+  accessCode: z.string().trim().min(3).max(64).optional(),
+});
+export type CreateManagerRequest = z.infer<typeof createManagerRequestSchema>;
+
+export const createFieldExecutiveRequestSchema = z.object({
+  email: z.string().trim().email().max(254).toLowerCase(),
+  displayName: z.string().trim().min(2).max(120),
+  password: passwordSchema,
+  teamId: z.string().min(1),
+  phone: z.string().trim().max(20).optional(),
+  employeeId: z.string().trim().max(50).optional(),
+  accessCode: z.string().trim().min(3).max(64).optional(),
+});
+export type CreateFieldExecutiveRequest = z.infer<typeof createFieldExecutiveRequestSchema>;
+
+// ─── Access Code ─────────────────────────────────────────────────────────────
+
+export const accessCodeStatusSchema = z.enum(['ACTIVE', 'REVOKED', 'EXPIRED']);
+export type AccessCodeStatus = z.infer<typeof accessCodeStatusSchema>;
+
+export const accessCodeSchema = z.object({
+  id: z.string(),
+  displayIdentifier: z.string(),
+  assignedTo: z.string(),
+  assignedToName: z.string().optional(),
+  assignedToEmail: z.string().optional(),
+  assignedType: z.enum(['MANAGER', 'FIELD_EXECUTIVE']),
+  status: accessCodeStatusSchema,
+  expiresAt: z.string().datetime().nullable().default(null),
+  lastUsedAt: z.string().datetime().nullable().default(null),
+  createdAt: z.string().datetime(),
+});
+export type AccessCode = z.infer<typeof accessCodeSchema>;
+
+export const createAccessCodeRequestSchema = z.object({
+  assignedTo: z.string().min(1),
+  assignedType: z.enum(['MANAGER', 'FIELD_EXECUTIVE']),
+  expiresAt: z.string().datetime().optional(),
+  customCode: z.string().trim().min(3).max(64).optional(),
+});
+export type CreateAccessCodeRequest = z.infer<typeof createAccessCodeRequestSchema>;
+
+export const setAccessCodeRequestSchema = z.object({
+  accessCode: z.string().trim().min(3).max(64),
+});
+export type SetAccessCodeRequest = z.infer<typeof setAccessCodeRequestSchema>;
+
+export const accessCodeCreatedSchema = accessCodeSchema.extend({
+  rawCode: z.string(),
+});
+export type AccessCodeCreated = z.infer<typeof accessCodeCreatedSchema>;
+
+// ─── Field Visit ─────────────────────────────────────────────────────────────
+
+export const fieldVisitStatusSchema = z.enum(['SCHEDULED', 'PENDING', 'PENDING_APPROVAL', 'COMPLETED', 'CANCELLED']);
+export type FieldVisitStatus = z.infer<typeof fieldVisitStatusSchema>;
+
+export const fieldVisitSchema = z.object({
+  id: z.string(),
+  leadId: z.string().nullable().default(null),
+  leadName: z.string().optional(),
+  executiveId: z.string(),
+  executiveName: z.string().optional(),
+  executiveEmail: z.string().optional(),
+  teamId: z.string().nullable().default(null),
+  teamName: z.string().optional(),
+  managerId: z.string().nullable().default(null),
+  managerName: z.string().optional(),
+  scheduledDate: z.string(),
+  scheduledTime: z.string().nullable().default(null),
+  status: fieldVisitStatusSchema,
+  purpose: z.string().default(''),
+  notes: z.string().default(''),
+  visitAddress: z.string().nullable().default(null),
+  latitude: z.number().nullable().default(null),
+  longitude: z.number().nullable().default(null),
+  completedAt: z.string().datetime().nullable().default(null),
+  completionNotes: z.string().default(''),
+  approvedAt: z.string().datetime().nullable().default(null),
+  approvedBy: z.string().nullable().default(null),
+  approvedByName: z.string().optional(),
+  createdBy: z.string(),
+  createdAt: z.string().datetime(),
+});
+export type FieldVisit = z.infer<typeof fieldVisitSchema>;
+
+export const createFieldVisitRequestSchema = z.object({
+  leadId: z.string().optional(),
+  executiveId: z.string().min(1),
+  scheduledDate: z.string().min(1),
+  scheduledTime: z.string().optional(),
+  purpose: z.string().trim().max(500).default('Client Visit'),
+  notes: z.string().trim().max(5000).default(''),
+  visitAddress: z.string().trim().max(500).optional(),
+  latitude: z.number().optional(),
+  longitude: z.number().optional(),
+});
+export type CreateFieldVisitRequest = z.infer<typeof createFieldVisitRequestSchema>;
+
+export const completeFieldVisitRequestSchema = z.object({
+  completionNotes: z.string().trim().max(5000).default(''),
+  latitude: z.number().optional(),
+  longitude: z.number().optional(),
+});
+export type CompleteFieldVisitRequest = z.infer<typeof completeFieldVisitRequestSchema>;
+
+export const fieldVisitStatsSchema = z.object({
+  total: z.number().int().nonnegative(),
+  scheduled: z.number().int().nonnegative(),
+  pending: z.number().int().nonnegative(),
+  completed: z.number().int().nonnegative(),
+  cancelled: z.number().int().nonnegative(),
+  todayVisits: z.number().int().nonnegative(),
+  thisWeekVisits: z.number().int().nonnegative(),
+  completionRate: z.number(),
+});
+export type FieldVisitStats = z.infer<typeof fieldVisitStatsSchema>;
+
+export const resetUserPasswordRequestSchema = z.object({
+  newPassword: passwordSchema,
+});
+export type ResetUserPasswordRequest = z.infer<typeof resetUserPasswordRequestSchema>;

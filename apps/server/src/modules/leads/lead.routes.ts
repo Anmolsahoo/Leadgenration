@@ -1,8 +1,10 @@
 import {
+  approveLeadWorkRequestSchema,
   assignLeadRequestSchema,
   createLeadActivityRequestSchema,
   createLeadFollowUpRequestSchema,
   recordLeadVisitRequestSchema,
+  rejectLeadWorkRequestSchema,
   saveLeadRequestSchema,
   updateLeadFollowUpRequestSchema,
   updateLeadRequestSchema,
@@ -50,6 +52,8 @@ export interface LeadOperations {
   create(userId: string, input: SaveLeadRequest): Promise<SavedLead>;
   update(userId: string, role: string, id: string, input: UpdateLeadRequest): Promise<SavedLead>;
   assign(adminUserId: string, leadId: string, input: AssignLeadRequest): Promise<SavedLead>;
+  approveWork(managerUserId: string, role: string, leadId: string, note?: string): Promise<SavedLead>;
+  rejectWork(managerUserId: string, role: string, leadId: string, reason: string): Promise<SavedLead>;
   recordActivity(
     userId: string,
     role: string,
@@ -124,8 +128,8 @@ export function createLeadRouter(
     }),
   );
 
-  router.get('/executives', async (_request, response) =>
-    response.json({ executives: await service.getExecutives() }),
+  router.get('/executives', async (request, response) =>
+    response.json({ executives: await service.getExecutives(request.authUser?.id, request.authUser?.role) }),
   );
 
   router.get('/activity', async (request, response) => {
@@ -303,6 +307,36 @@ export function createLeadRouter(
           request.authUser!.id,
           idSchema.parse(request.params.id),
           assignLeadRequestSchema.parse(request.validatedBody),
+        ),
+      }),
+  );
+
+  router.post(
+    '/:id/approve',
+    requireCsrf,
+    validateBody(approveLeadWorkRequestSchema.partial()),
+    async (request, response) =>
+      response.json({
+        lead: await service.approveWork(
+          request.authUser!.id,
+          request.authUser!.role,
+          idSchema.parse(request.params.id),
+          (request.validatedBody as { note?: string })?.note,
+        ),
+      }),
+  );
+
+  router.post(
+    '/:id/reject',
+    requireCsrf,
+    validateBody(rejectLeadWorkRequestSchema),
+    async (request, response) =>
+      response.json({
+        lead: await service.rejectWork(
+          request.authUser!.id,
+          request.authUser!.role,
+          idSchema.parse(request.params.id),
+          (request.validatedBody as { reason: string }).reason,
         ),
       }),
   );

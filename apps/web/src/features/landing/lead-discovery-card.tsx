@@ -120,14 +120,17 @@ export function LeadDiscoveryCard({
   useEffect(() => {
     if (shouldReduceMotion) return;
 
-    const timeouts: ReturnType<typeof setTimeout>[] = [];
+    let activeTimeouts: ReturnType<typeof setTimeout>[] = [];
 
     const scheduleSweep = () => {
-      timeouts.push(setTimeout(() => setActivePinHighlight(1), 500));
-      timeouts.push(setTimeout(() => setActivePinHighlight(2), 1200));
-      timeouts.push(setTimeout(() => setActivePinHighlight(4), 2200));
-      timeouts.push(setTimeout(() => setActivePinHighlight(3), 3100));
-      timeouts.push(setTimeout(() => setActivePinHighlight(null), 3800));
+      for (const t of activeTimeouts) clearTimeout(t);
+      activeTimeouts = [
+        setTimeout(() => setActivePinHighlight(1), 500),
+        setTimeout(() => setActivePinHighlight(2), 1200),
+        setTimeout(() => setActivePinHighlight(4), 2200),
+        setTimeout(() => setActivePinHighlight(3), 3100),
+        setTimeout(() => setActivePinHighlight(null), 3800),
+      ];
     };
 
     scheduleSweep();
@@ -135,7 +138,7 @@ export function LeadDiscoveryCard({
 
     return () => {
       clearInterval(interval);
-      for (const t of timeouts) clearTimeout(t);
+      for (const t of activeTimeouts) clearTimeout(t);
     };
   }, [shouldReduceMotion]);
 

@@ -2,6 +2,7 @@ import { createHash, createHmac, randomUUID } from 'node:crypto';
 import type { AuthUser, LoginRequest, RegisterRequest } from '@leadsphere/contracts';
 import { AppError } from '../../shared/errors/app-error.js';
 import { EmailAlreadyExistsError } from '../users/user.errors.js';
+import { FieldOpsService } from '../field-ops/field-ops.service.js';
 import type { UserRepository } from '../users/user.repository.js';
 import type { AuthenticationResult, AuthTokens } from './auth.types.js';
 import type { PasswordService } from './password.service.js';
@@ -95,6 +96,54 @@ export class AuthService {
     return { user: authUser, tokens: await this.issueTokens(authUser, randomUUID(), metadata) };
   }
 
+  public async loginFieldExecutive(
+    input: { login: string; password: string; accessCode: string },
+    metadata: SessionMetadata,
+  ): Promise<AuthenticationResult> {
+    const fieldOps = new FieldOpsService();
+    const cleanLogin = input.login.trim();
+    const cleanPassword = input.password.trim();
+    const cleanAccessCode = input.accessCode.trim();
+
+    // Find by email or employeeId (case-insensitive)
+    let userRecord = await this.users.findByEmailWithPassword(cleanLogin);
+    if (!userRecord) {
+      const byEmployeeId = await this.users.findByEmployeeId(cleanLogin);
+      if (byEmployeeId) {
+        userRecord = await this.users.findByEmailWithPassword(byEmployeeId.email);
+      }
+    }
+
+    const passwordHash = userRecord?.passwordHash ?? (await invalidPasswordHashPromise);
+    const passwordValid = await this.passwords.verify(passwordHash, cleanPassword);
+
+    if (!userRecord || !passwordValid) {
+      throw new AppError(401, 'INVALID_CREDENTIALS', 'The login credentials (email/ID or password) are incorrect.');
+    }
+
+    const allowedRoles = ['FIELD_EXECUTIVE', 'LEAD_EXECUTIVE_MANAGER'] as const;
+    if (!allowedRoles.includes(userRecord.role as 'FIELD_EXECUTIVE' | 'LEAD_EXECUTIVE_MANAGER')) {
+      throw new AppError(403, 'INSUFFICIENT_PERMISSIONS', 'This portal is strictly for Field Executives and Lead Executive Managers.');
+    }
+
+    const codeValid = await fieldOps.verifyAccessCode(userRecord.id, cleanAccessCode);
+    if (!codeValid) {
+      throw new AppError(401, 'INVALID_ACCESS_CODE', 'The access code is invalid, expired, or revoked. Please check your assigned fixed access code.');
+    }
+
+    const authUser: AuthUser = {
+      id: userRecord.id,
+      email: userRecord.email,
+      displayName: userRecord.displayName,
+      role: userRecord.role,
+      managerId: userRecord.managerId,
+      teamId: userRecord.teamId,
+      employeeId: userRecord.employeeId,
+      phone: userRecord.phone,
+    };
+
+    return { user: authUser, tokens: await this.issueTokens(authUser, randomUUID(), metadata) };
+  }
   public async loginWithGoogle(
     profile: { subject: string; email: string; displayName: string },
     metadata: SessionMetadata,

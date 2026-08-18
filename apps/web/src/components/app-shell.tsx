@@ -1,10 +1,14 @@
 import {
+  Briefcase,
+  Calendar,
   FileSpreadsheet,
   History,
   LayoutDashboard,
   LogOut,
+  MapPin,
   Menu,
   Search,
+  ShieldCheck,
   Users,
   X,
 } from 'lucide-react';
@@ -22,32 +26,79 @@ const navigation = [
   { label: 'Exports', to: '/exports', icon: FileSpreadsheet, end: false },
 ] as const;
 
+const fieldOpsNavigation = [
+  { label: 'Field Ops', to: '/field-ops', icon: Briefcase, end: true },
+  { label: 'Field Visits', to: '/field-ops/visits', icon: Calendar, end: false },
+  { label: 'Teams', to: '/field-ops/teams', icon: Users, end: false },
+] as const;
+
+const adminFieldOpsNavigation = [
+  { label: 'Managers', to: '/field-ops/managers', icon: MapPin, end: false },
+  { label: 'Access Codes', to: '/field-ops/access-codes', icon: ShieldCheck, end: false },
+] as const;
+
 const activityStorageKey = 'leadsphere:last-activity-at';
 const idleTimeoutMinutes = Number(import.meta.env.VITE_SESSION_IDLE_TIMEOUT_MINUTES ?? 25);
 const idleTimeoutMilliseconds = idleTimeoutMinutes * 60 * 1_000;
 const activityWriteThrottleMilliseconds = 30_000;
 
-function NavigationLinks({ onNavigate }: { onNavigate?: () => void }) {
+function NavItem({
+  label,
+  to,
+  icon: Icon,
+  end,
+  onNavigate,
+}: {
+  label: string;
+  to: string;
+  icon: React.ElementType;
+  end: boolean;
+  onNavigate?: (() => void) | undefined;
+}) {
+  return (
+    <NavLink
+      className={({ isActive }) =>
+        `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+          isActive
+            ? 'bg-sky-400/15 text-sky-200 ring-1 ring-inset ring-sky-300/20'
+            : 'text-slate-400 hover:bg-white/[.05] hover:text-white'
+        }`
+      }
+      end={end}
+      onClick={onNavigate}
+      to={to}
+    >
+      <Icon aria-hidden="true" className="h-4 w-4" />
+      {label}
+    </NavLink>
+  );
+}
+
+function NavigationLinks({
+  onNavigate,
+  userRole,
+}: {
+  onNavigate?: (() => void) | undefined;
+  userRole?: string | undefined;
+}) {
+  const isFieldOps = userRole === 'FIELD_EXECUTIVE' || userRole === 'LEAD_EXECUTIVE_MANAGER' || userRole === 'ADMIN';
+
   return (
     <nav aria-label="Application navigation" className="space-y-1.5">
-      {navigation.map(({ label, to, icon: Icon, end }) => (
-        <NavLink
-          className={({ isActive }) =>
-            `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
-              isActive
-                ? 'bg-sky-400/15 text-sky-200 ring-1 ring-inset ring-sky-300/20'
-                : 'text-slate-400 hover:bg-white/[.05] hover:text-white'
-            }`
-          }
-          end={end}
-          key={to}
-          onClick={onNavigate}
-          to={to}
-        >
-          <Icon aria-hidden="true" className="h-4 w-4" />
-          {label}
-        </NavLink>
+      {navigation.map(({ label, to, icon, end }) => (
+        <NavItem key={to} label={label} to={to} icon={icon} end={end} onNavigate={onNavigate} />
       ))}
+      {isFieldOps && (
+        <>
+          <div className="mt-4 mb-1.5 px-3"><p className="text-[10px] font-semibold uppercase tracking-widest text-slate-600">Field Operations</p></div>
+          {fieldOpsNavigation.map(({ label, to, icon, end }) => (
+            <NavItem key={to} label={label} to={to} icon={icon} end={end} onNavigate={onNavigate} />
+          ))}
+          {userRole === 'ADMIN' && adminFieldOpsNavigation.map(({ label, to, icon, end }) => (
+            <NavItem key={to} label={label} to={to} icon={icon} end={end} onNavigate={onNavigate} />
+          ))}
+        </>
+      )}
     </nav>
   );
 }
@@ -164,7 +215,7 @@ export function AppShell({ children }: PropsWithChildren) {
           <p className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[.24em] text-slate-500">
             Workspace
           </p>
-          <NavigationLinks />
+          <NavigationLinks userRole={user?.role} />
         </div>
         {profile}
       </aside>
@@ -188,7 +239,7 @@ export function AppShell({ children }: PropsWithChildren) {
         <div className="fixed inset-0 z-30 bg-slate-950/80 pt-16 backdrop-blur-md lg:hidden">
           <aside className="ml-auto flex h-full w-[min(86vw,320px)] flex-col border-l border-white/10 bg-slate-950/95 p-5 shadow-2xl backdrop-blur-2xl">
             <div className="flex-1">
-              <NavigationLinks onNavigate={() => setMobileOpen(false)} />
+              <NavigationLinks onNavigate={() => setMobileOpen(false)} userRole={user?.role} />
             </div>
             {profile}
           </aside>

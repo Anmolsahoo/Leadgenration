@@ -27,6 +27,7 @@ export const leadStatuses = [
 ] as const;
 
 export const leadPriorities = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL', 'URGENT'] as const;
+export const leadApprovalStatuses = ['NONE', 'PENDING_APPROVAL', 'APPROVED', 'REJECTED'] as const;
 
 const savedLeadSchema = new Schema(
   {
@@ -45,6 +46,11 @@ const savedLeadSchema = new Schema(
     priority: { type: String, required: true, enum: leadPriorities, default: 'MEDIUM' },
     assignedPerson: { type: String, trim: true, maxlength: 120 },
     assignedToUserId: { type: Schema.Types.ObjectId, ref: 'User' },
+    assignedManagerId: { type: Schema.Types.ObjectId, ref: 'User' },
+    approvalStatus: { type: String, enum: leadApprovalStatuses, default: 'NONE' },
+    approvedAt: { type: Date },
+    approvedByUserId: { type: Schema.Types.ObjectId, ref: 'User' },
+    managerReviewNotes: { type: String, trim: true, maxlength: 1000 },
     assignedByUserId: { type: Schema.Types.ObjectId, ref: 'User' },
     assignedAt: { type: Date },
     followUpAt: { type: Date },
@@ -59,6 +65,8 @@ const savedLeadSchema = new Schema(
 
 savedLeadSchema.index({ userId: 1 });
 savedLeadSchema.index({ assignedToUserId: 1 });
+savedLeadSchema.index({ assignedManagerId: 1 });
+savedLeadSchema.index({ approvalStatus: 1 });
 savedLeadSchema.index({ providerPlaceId: 1 });
 savedLeadSchema.index({ userId: 1, provider: 1, providerPlaceId: 1 }, { unique: true });
 savedLeadSchema.index({ userId: 1, status: 1 });

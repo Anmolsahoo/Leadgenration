@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ShieldCheck, UserCheck, X } from 'lucide-react';
+import { Briefcase, ShieldCheck, UserCheck, Users, X } from 'lucide-react';
 import { useState } from 'react';
 import type { LeadPriority, SavedLead } from '@leadsphere/contracts';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { assignLead, getExecutives } from '../../lib/api';
+import { useCurrentUser } from '../auth/auth-hooks';
 
 interface LeadAssignmentModalProps {
   lead: SavedLead;
@@ -14,6 +15,10 @@ interface LeadAssignmentModalProps {
 
 export function LeadAssignmentModal({ lead, onClose, onSuccess }: LeadAssignmentModalProps) {
   const queryClient = useQueryClient();
+  const authQuery = useCurrentUser();
+  const user = authQuery.data?.user;
+  const isManager = user?.role === 'LEAD_EXECUTIVE_MANAGER';
+
   const [selectedExecutiveId, setSelectedExecutiveId] = useState<string>(
     lead.assignedToUserId ?? '',
   );
@@ -57,7 +62,7 @@ export function LeadAssignmentModal({ lead, onClose, onSuccess }: LeadAssignment
             </div>
             <div>
               <h2 className="text-lg font-semibold text-white">
-                {lead.assignedToUserId ? 'Reassign Lead' : 'Assign Lead'}
+                {isManager ? 'Assign to Sub-Executive' : lead.assignedToUserId ? 'Reassign Lead' : 'Assign Lead'}
               </h2>
               <p className="text-xs text-slate-400">{lead.business.name}</p>
             </div>
@@ -73,11 +78,12 @@ export function LeadAssignmentModal({ lead, onClose, onSuccess }: LeadAssignment
         <div className="mt-4 space-y-4">
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
-              Select Executive
+              {isManager ? 'Select Team Executive' : 'Select Assignee (Manager or Executive)'}
             </label>
             <div className="mt-2 space-y-2 max-h-48 overflow-y-auto pr-1">
               {executivesQuery.data?.map((exec) => {
                 const isSelected = selectedExecutiveId === exec.id;
+                const isLeadManager = exec.role === 'LEAD_EXECUTIVE_MANAGER';
                 return (
                   <button
                     key={exec.id}
@@ -92,9 +98,19 @@ export function LeadAssignmentModal({ lead, onClose, onSuccess }: LeadAssignment
                     <div>
                       <p className="font-medium text-sm text-white flex items-center gap-1.5">
                         {exec.displayName}
+                        {isLeadManager && (
+                          <span className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.2 text-[10px] font-semibold bg-purple-500/20 text-purple-300">
+                            <Briefcase className="h-3 w-3" /> Manager
+                          </span>
+                        )}
                         {exec.role === 'ADMIN' && (
                           <span className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.2 text-[10px] font-semibold bg-amber-500/20 text-amber-300">
                             <ShieldCheck className="h-3 w-3" /> Admin
+                          </span>
+                        )}
+                        {exec.role === 'FIELD_EXECUTIVE' && (
+                          <span className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.2 text-[10px] font-semibold bg-sky-500/20 text-sky-300">
+                            <Users className="h-3 w-3" /> Sub-Executive
                           </span>
                         )}
                       </p>
@@ -108,6 +124,9 @@ export function LeadAssignmentModal({ lead, onClose, onSuccess }: LeadAssignment
                   </button>
                 );
               })}
+              {executivesQuery.data?.length === 0 && (
+                <p className="text-xs text-slate-500 py-3 text-center">No executives found in team.</p>
+              )}
             </div>
           </div>
 
@@ -141,18 +160,18 @@ export function LeadAssignmentModal({ lead, onClose, onSuccess }: LeadAssignment
             <label className="block text-xs font-semibold text-slate-300">Assignment Reason</label>
             <Input
               className="mt-1"
-              placeholder="e.g. Territory match, specialized sector"
+              placeholder="e.g. Territory match, client outreach"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300">Instructions / Note for Executive</label>
+            <label className="block text-xs font-semibold text-slate-300">Instructions / Note</label>
             <textarea
               className="mt-1 w-full rounded-xl border border-white/10 bg-slate-950 p-3 text-sm text-white placeholder-slate-500 focus:border-sky-500 focus:outline-none"
               rows={2}
-              placeholder="Add onboarding context or target goals..."
+              placeholder="Add instructions or goals for the executive..."
               value={note}
               onChange={(e) => setNote(e.target.value)}
             />
@@ -173,7 +192,7 @@ export function LeadAssignmentModal({ lead, onClose, onSuccess }: LeadAssignment
             disabled={!selectedExecutiveId || mutation.isPending}
             onClick={() => mutation.mutate()}
           >
-            {mutation.isPending ? 'Assigning…' : 'Confirm Assignment'}
+            {mutation.isPending ? 'Assigning…' : isManager ? 'Assign to Sub-Executive' : 'Confirm Assignment'}
           </Button>
         </div>
       </div>
