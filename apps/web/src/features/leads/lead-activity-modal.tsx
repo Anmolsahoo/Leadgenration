@@ -1,11 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import type {
+  Phone} from 'lucide-react';
 import {
   Calendar,
   Clock,
   FileText,
   Mail,
   MessageSquare,
-  Phone,
   PhoneCall,
   X,
 } from 'lucide-react';

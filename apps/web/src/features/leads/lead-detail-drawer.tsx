@@ -419,15 +419,17 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
                         {f.status !== 'COMPLETED' && (
                           <Button
                             className="h-6 text-[11px] bg-emerald-600 hover:bg-emerald-500 text-white px-2"
-                            onClick={async () => {
-                              try {
-                                await completeLeadFollowUp(f.id);
-                                void followUpsQuery.refetch();
-                                void leadQuery.refetch();
-                                toast.success('Completed', 'Follow-up marked as completed.');
-                              } catch (err) {
-                                toast.error('Error', err instanceof Error ? err.message : 'Failed');
-                              }
+                            onClick={() => {
+                              void (async () => {
+                                try {
+                                  await completeLeadFollowUp(f.id);
+                                  void followUpsQuery.refetch();
+                                  void leadQuery.refetch();
+                                  toast.success('Completed', 'Follow-up marked as completed.');
+                                } catch (err) {
+                                  toast.error('Error', err instanceof Error ? err.message : 'Failed');
+                                }
+                              })();
                             }}
                           >
                             <CheckCircle2 className="mr-1 h-3 w-3" /> Mark Done

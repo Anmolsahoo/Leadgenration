@@ -49,7 +49,8 @@ describe("Field Ops Endpoints & Security Scoping", () => {
       .send({ email: "admin@leadsphere.test", password: "AdminPass1234!" });
 
     expect(loginRes.status).toBe(200);
-    expect(loginRes.body.user.role).toBe("ADMIN");
+    const body = loginRes.body as { user: { role: string } };
+    expect(body.user.role).toBe("ADMIN");
   });
 });
 

@@ -380,7 +380,7 @@ export function FieldVisitsPage() {
 
             {createMutation.error && (
               <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-xs text-red-300">
-                {(createMutation.error as Error).message}
+                {(createMutation.error).message}
               </div>
             )}
 

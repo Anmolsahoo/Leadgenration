@@ -14,7 +14,7 @@
     "dev:server": "pnpm --filter @leadsphere/server dev",
     "dev:worker": "pnpm --filter @leadsphere/server dev:worker",
     "typecheck": "turbo run typecheck",
-    "lint": "eslint .",
+    "lint": "turbo run build && eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "turbo run test",

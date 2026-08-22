@@ -15,23 +15,23 @@ interface ToastContextValue {
   toasts: ToastItem[];
   addToast: (toast: Omit<ToastItem, 'id'>) => void;
   removeToast: (id: string) => void;
-  success: (title: string, description?: string | undefined) => void;
-  error: (title: string, description?: string | undefined) => void;
-  info: (title: string, description?: string | undefined) => void;
+  success: (title: string, description?: string  ) => void;
+  error: (title: string, description?: string  ) => void;
+  info: (title: string, description?: string  ) => void;
 }
 
 const ToastContext = createContext<ToastContextValue | null>(null);
 
 let toastGlobal: {
-  success: (title: string, description?: string | undefined) => void;
-  error: (title: string, description?: string | undefined) => void;
-  info: (title: string, description?: string | undefined) => void;
+  success: (title: string, description?: string  ) => void;
+  error: (title: string, description?: string  ) => void;
+  info: (title: string, description?: string  ) => void;
 } | null = null;
 
 export const toast = {
-  success: (title: string, description?: string | undefined) => toastGlobal?.success(title, description),
-  error: (title: string, description?: string | undefined) => toastGlobal?.error(title, description),
-  info: (title: string, description?: string | undefined) => toastGlobal?.info(title, description),
+  success: (title: string, description?: string  ) => toastGlobal?.success(title, description),
+  error: (title: string, description?: string  ) => toastGlobal?.error(title, description),
+  info: (title: string, description?: string  ) => toastGlobal?.info(title, description),
 };
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
@@ -50,21 +50,21 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   );
 
   const success = useCallback(
-    (title: string, description?: string | undefined) => {
+    (title: string, description?: string  ) => {
       addToast({ type: 'success', title, description });
     },
     [addToast],
   );
 
   const error = useCallback(
-    (title: string, description?: string | undefined) => {
+    (title: string, description?: string  ) => {
       addToast({ type: 'error', title, description });
     },
     [addToast],
   );
 
   const info = useCallback(
-    (title: string, description?: string | undefined) => {
+    (title: string, description?: string  ) => {
       addToast({ type: 'info', title, description });
     },
     [addToast],

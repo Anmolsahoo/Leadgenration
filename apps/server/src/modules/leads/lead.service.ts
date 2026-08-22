@@ -181,10 +181,10 @@ export class LeadService {
           .flatMap((l) => [
             l.assignedToUserId?.toString(),
             l.assignedByUserId?.toString(),
-            (l as any).assignedManagerId?.toString(),
-            (l as any).approvedByUserId?.toString(),
+            l.assignedManagerId?.toString(),
+            l.approvedByUserId?.toString(),
           ])
-          .filter((id): id is string => Boolean(id) && Types.ObjectId.isValid(id!)),
+          .filter((id): id is string => typeof id === 'string' && Types.ObjectId.isValid(id)),
       ),
     ];
 
@@ -208,8 +208,8 @@ export class LeadService {
     return leads.map((lead) => {
       const assignedUser = lead.assignedToUserId ? userMap.get(lead.assignedToUserId.toString()) : null;
       const assignerUser = lead.assignedByUserId ? userMap.get(lead.assignedByUserId.toString()) : null;
-      const managerUser = (lead as any).assignedManagerId ? userMap.get((lead as any).assignedManagerId.toString()) : null;
-      const approverUser = (lead as any).approvedByUserId ? userMap.get((lead as any).approvedByUserId.toString()) : null;
+      const managerUser = lead.assignedManagerId ? userMap.get(lead.assignedManagerId.toString()) : null;
+      const approverUser = lead.approvedByUserId ? userMap.get(lead.approvedByUserId.toString()) : null;
 
       return this.serialize(
         {
@@ -233,9 +233,9 @@ export class LeadService {
     const userIds = [
       lead.assignedToUserId?.toString(),
       lead.assignedByUserId?.toString(),
-      (lead as any).assignedManagerId?.toString(),
-      (lead as any).approvedByUserId?.toString(),
-    ].filter((id): id is string => Boolean(id) && Types.ObjectId.isValid(id!));
+      lead.assignedManagerId?.toString(),
+      lead.approvedByUserId?.toString(),
+    ].filter((item): item is string => typeof item === 'string' && Types.ObjectId.isValid(item));
 
     const [notes, tags, users] = await Promise.all([
       LeadNoteModel.find({ savedLeadId: id }).sort({ createdAt: -1 }).lean().exec(),
@@ -250,8 +250,8 @@ export class LeadService {
     const userMap = new Map(users.map((u) => [u._id.toString(), u]));
     const assignedUser = lead.assignedToUserId ? userMap.get(lead.assignedToUserId.toString()) : null;
     const assignerUser = lead.assignedByUserId ? userMap.get(lead.assignedByUserId.toString()) : null;
-    const managerUser = (lead as any).assignedManagerId ? userMap.get((lead as any).assignedManagerId.toString()) : null;
-    const approverUser = (lead as any).approvedByUserId ? userMap.get((lead as any).approvedByUserId.toString()) : null;
+    const managerUser = lead.assignedManagerId ? userMap.get(lead.assignedManagerId.toString()) : null;
+    const approverUser = lead.approvedByUserId ? userMap.get(lead.approvedByUserId.toString()) : null;
 
     return this.serialize(
       {
@@ -292,7 +292,7 @@ export class LeadService {
 
     const isCompletionUpdate = input.stage === 'WON' || input.status === 'WON' || input.status === 'CLOSED';
     if (isCompletionUpdate && (role === 'FIELD_EXECUTIVE' || role === 'EXECUTIVE')) {
-      if ((lead as any).assignedManagerId || (lead as any).managerId) {
+      if (lead.assignedManagerId) {
         values.approvalStatus = 'PENDING_APPROVAL';
       }
     }
@@ -307,7 +307,7 @@ export class LeadService {
 
     if (!updated) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Saved lead not found.');
 
-    if (isCompletionUpdate && (role === 'FIELD_EXECUTIVE' || role === 'EXECUTIVE') && ((lead as any).assignedManagerId || (lead as any).managerId)) {
+    if (isCompletionUpdate && (role === 'FIELD_EXECUTIVE' || role === 'EXECUTIVE') && lead.assignedManagerId) {
       await LeadActivityModel.create({
         leadId: id,
         userId,
@@ -391,8 +391,8 @@ export class LeadService {
       assignedManagerId = new Types.ObjectId(targetUser.managerId.toString());
     } else if (actorUser?.role === 'LEAD_EXECUTIVE_MANAGER') {
       assignedManagerId = new Types.ObjectId(actorUser._id.toString());
-    } else if ((lead as any).assignedManagerId) {
-      assignedManagerId = new Types.ObjectId((lead as any).assignedManagerId.toString());
+    } else if (lead.assignedManagerId) {
+      assignedManagerId = new Types.ObjectId(lead.assignedManagerId.toString());
     }
 
     const updateSet: Record<string, unknown> = {
@@ -472,7 +472,7 @@ export class LeadService {
       const subExecutives = await UserModel.find({ managerId: new Types.ObjectId(managerUserId) }).select('_id').lean().exec();
       const subExecIds = new Set(subExecutives.map((e) => e._id.toString()));
       const isLeadManager =
-        (lead as any).assignedManagerId?.toString() === managerUserId ||
+        lead.assignedManagerId?.toString() === managerUserId ||
         lead.assignedToUserId?.toString() === managerUserId ||
         (lead.assignedToUserId && subExecIds.has(lead.assignedToUserId.toString()));
       if (!isLeadManager) {
@@ -700,7 +700,7 @@ export class LeadService {
       longitude: visit.longitude ?? null,
       contactPerson: visit.contactPerson ?? null,
       purpose: visit.purpose,
-      outcome: visit.outcome as LeadVisit['outcome'],
+      outcome: visit.outcome,
       notes: visit.notes,
       nextAction: visit.nextAction ?? null,
       nextFollowUpAt: visit.nextFollowUpAt?.toISOString() ?? null,
@@ -780,7 +780,7 @@ export class LeadService {
         userId: act.userId.toString(),
         userName: user?.displayName ?? 'User',
         userEmail: user?.email ?? '',
-        activityType: act.activityType as LeadActivity['activityType'],
+        activityType: act.activityType,
         title: act.title,
         description: act.description ?? '',
         outcome: act.outcome ?? null,
@@ -869,7 +869,7 @@ export class LeadService {
         longitude: v.longitude ?? null,
         contactPerson: v.contactPerson ?? null,
         purpose: v.purpose,
-        outcome: v.outcome as LeadVisit['outcome'],
+        outcome: v.outcome,
         notes: v.notes ?? '',
         nextAction: v.nextAction ?? null,
         nextFollowUpAt: v.nextFollowUpAt?.toISOString() ?? null,
@@ -912,12 +912,12 @@ export class LeadService {
         assignedToEmail: assignedTo?.email ?? '',
         assignedByUserId: a.assignedByUserId.toString(),
         assignedByName: assignedBy?.displayName ?? 'Admin',
-        assignmentType: a.assignmentType as LeadAssignment['assignmentType'],
+        assignmentType: a.assignmentType,
         reason: a.reason ?? null,
         note: a.note ?? null,
         assignedAt: a.assignedAt.toISOString(),
         endedAt: a.endedAt?.toISOString() ?? null,
-        status: a.status as LeadAssignment['status'],
+        status: a.status,
       };
     });
   }
@@ -999,8 +999,8 @@ export class LeadService {
         assignedToUserId: f.assignedToUserId.toString(),
         assignedToName: user?.displayName ?? 'Executive',
         dueAt: f.dueAt.toISOString(),
-        priority: f.priority as LeadFollowUp['priority'],
-        status: (isOverdue ? 'OVERDUE' : f.status) as LeadFollowUp['status'],
+        priority: f.priority,
+        status: (isOverdue ? 'OVERDUE' : f.status),
         reason: f.reason ?? '',
         sourceActivityId: f.sourceActivityId?.toString() ?? null,
         completedAt: f.completedAt?.toISOString() ?? null,
@@ -1061,7 +1061,7 @@ export class LeadService {
       assignedToUserId,
       assignedToName: assignedUser?.displayName ?? 'Executive',
       dueAt: followUp.dueAt.toISOString(),
-      priority: followUp.priority as LeadFollowUp['priority'],
+      priority: followUp.priority,
       status: 'PENDING',
       reason: followUp.reason ?? '',
       sourceActivityId: null,
@@ -1131,8 +1131,8 @@ export class LeadService {
       assignedToUserId: followUp.assignedToUserId.toString(),
       assignedToName: user?.displayName ?? 'Executive',
       dueAt: followUp.dueAt.toISOString(),
-      priority: followUp.priority as LeadFollowUp['priority'],
-      status: followUp.status as LeadFollowUp['status'],
+      priority: followUp.priority,
+      status: followUp.status,
       reason: followUp.reason ?? '',
       sourceActivityId: followUp.sourceActivityId?.toString() ?? null,
       completedAt: followUp.completedAt?.toISOString() ?? null,
@@ -1251,11 +1251,11 @@ export class LeadService {
         status: 'PENDING',
         dueAt: { $lt: startOfToday },
       }).exec(),
-      SavedLeadModel.aggregate([
+      SavedLeadModel.aggregate<{ _id: string; count: number }>([
         { $match: scopeQuery },
         { $group: { _id: '$stage', count: { $sum: 1 } } },
       ]).exec(),
-      SavedLeadModel.aggregate([
+      SavedLeadModel.aggregate<{ _id: string; count: number }>([
         { $match: scopeQuery },
         { $group: { _id: '$priority', count: { $sum: 1 } } },
       ]).exec(),
@@ -1397,7 +1397,7 @@ export class LeadService {
       .exec();
 
     const counts = users.length
-      ? await SavedLeadModel.aggregate([
+      ? await SavedLeadModel.aggregate<{ _id: Types.ObjectId; count: number }>([
           {
             $match: {
               assignedToUserId: mongoose.trusted({ $in: users.map((u) => u._id) }),
@@ -1423,36 +1423,40 @@ export class LeadService {
     await this.assertLead(userId, id);
     await LeadNoteModel.create({ savedLeadId: id, userId, body });
     await LeadActivityModel.create({
-      leadId: id,
+      savedLeadId: id,
       userId,
       activityType: 'NOTE',
-      title: 'Note added',
+      title: 'Added a note',
       description: body,
       occurredAt: new Date(),
     });
-    await SavedLeadModel.findByIdAndUpdate(id, { $set: { lastActivityAt: new Date() } }).exec();
+    await SavedLeadModel.updateOne({ _id: id }, { $set: { lastActivityAt: new Date() } });
   }
 
   public async addTag(userId: string, id: string, name: string): Promise<void> {
     await this.assertLead(userId, id);
     await LeadTagModel.findOneAndUpdate(
-      { savedLeadId: id, userId, normalizedName: name.toLowerCase() },
-      { $setOnInsert: { name } },
+      { savedLeadId: id, name },
+      { $setOnInsert: { savedLeadId: id, userId, name } },
       { upsert: true },
-    ).exec();
+    );
+    await SavedLeadModel.updateOne({ _id: id }, { $set: { lastActivityAt: new Date() } });
   }
 
   public async delete(userId: string, id: string): Promise<void> {
-    this.assertValidId(id);
-    const lead = await SavedLeadModel.findOneAndDelete({ _id: id, userId }).lean().exec();
+    const lead = await SavedLeadModel.findOne({ _id: id }).lean().exec();
     if (!lead) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Saved lead not found.');
+    if (lead.userId.toString() !== userId)
+      throw new AppError(403, 'INSUFFICIENT_PERMISSIONS', 'Cannot delete this lead.');
+
     await Promise.all([
-      LeadNoteModel.deleteMany({ savedLeadId: id }).exec(),
-      LeadTagModel.deleteMany({ savedLeadId: id }).exec(),
-      LeadActivityModel.deleteMany({ leadId: id }).exec(),
-      LeadVisitModel.deleteMany({ leadId: id }).exec(),
-      LeadAssignmentModel.deleteMany({ leadId: id }).exec(),
-      LeadFollowUpModel.deleteMany({ leadId: id }).exec(),
+      SavedLeadModel.deleteOne({ _id: id }),
+      LeadNoteModel.deleteMany({ savedLeadId: id }),
+      LeadTagModel.deleteMany({ savedLeadId: id }),
+      LeadActivityModel.deleteMany({ savedLeadId: id }),
+      LeadVisitModel.deleteMany({ savedLeadId: id }),
+      LeadAssignmentModel.deleteMany({ savedLeadId: id }),
+      LeadFollowUpModel.deleteMany({ savedLeadId: id }),
     ]);
   }
 
@@ -1465,8 +1469,9 @@ export class LeadService {
       if (
         !lead.assignedToUserId ||
         lead.userId.toString() === userId ||
-        lead.assignedToUserId?.toString() === userId ||
-        lead.assignedByUserId?.toString() === userId
+        lead.assignedToUserId.toString() === userId ||
+        lead.assignedByUserId?.toString() === userId ||
+        lead.assignedManagerId?.toString() === userId
       ) {
         return lead;
       }
@@ -1493,10 +1498,16 @@ export class LeadService {
     return lead;
   }
 
-  private async assertLead(_userId: string, id: string) {
+  private async assertLead(userId: string, id: string): Promise<void> {
     this.assertValidId(id);
-    if (!(await SavedLeadModel.exists({ _id: id })))
-      throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Saved lead not found.');
+    const lead = await SavedLeadModel.findOne({ _id: id }).lean().exec();
+    if (!lead) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Saved lead not found.');
+    const user = await UserModel.findById(userId).lean().exec();
+    if (user?.role === 'ADMIN') return;
+    if (lead.userId.toString() === userId) return;
+    if (lead.assignedToUserId && lead.assignedToUserId.toString() === userId) return;
+    if (lead.assignedManagerId && lead.assignedManagerId.toString() === userId) return;
+    throw new AppError(403, 'INSUFFICIENT_PERMISSIONS', 'Access denied.');
   }
 
   private assertValidId(id: string): void {
@@ -1544,13 +1555,13 @@ export class LeadService {
       assignedToUserId: lead.assignedToUserId?.toString() ?? null,
       assignedToName: lead.assignedToName ?? null,
       assignedToEmail: lead.assignedToEmail ?? null,
-      assignedManagerId: (lead as any).assignedManagerId?.toString() ?? null,
-      assignedManagerName: (lead as any).assignedManagerName ?? null,
-      approvalStatus: ((lead as any).approvalStatus ?? 'NONE') as SavedLead['approvalStatus'],
-      approvedAt: (lead as any).approvedAt?.toISOString() ?? null,
-      approvedByUserId: (lead as any).approvedByUserId?.toString() ?? null,
-      approvedByName: (lead as any).approvedByName ?? null,
-      managerReviewNotes: (lead as any).managerReviewNotes ?? null,
+      assignedManagerId: lead.assignedManagerId?.toString() ?? null,
+      assignedManagerName: lead.assignedManagerName ?? null,
+      approvalStatus: (lead.approvalStatus ?? 'NONE') as SavedLead['approvalStatus'],
+      approvedAt: lead.approvedAt?.toISOString() ?? null,
+      approvedByUserId: lead.approvedByUserId?.toString() ?? null,
+      approvedByName: lead.approvedByName ?? null,
+      managerReviewNotes: lead.managerReviewNotes ?? null,
       assignedByUserId: lead.assignedByUserId?.toString() ?? null,
       assignedByName: lead.assignedByName ?? null,
       assignedAt: lead.assignedAt?.toISOString() ?? null,

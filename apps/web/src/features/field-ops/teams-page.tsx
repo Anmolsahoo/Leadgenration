@@ -251,7 +251,7 @@ export function TeamsPage() {
 
             {createMutation.error && (
               <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-xs text-red-300">
-                {(createMutation.error as Error).message}
+                {(createMutation.error).message}
               </div>
             )}
 
@@ -451,7 +451,7 @@ export function TeamsPage() {
 
             {addExecMutation.error && (
               <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-xs text-red-300">
-                {(addExecMutation.error as Error).message}
+                {(addExecMutation.error).message}
               </div>
             )}
 

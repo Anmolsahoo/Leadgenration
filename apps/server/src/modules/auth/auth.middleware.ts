@@ -26,7 +26,7 @@ export function requireRole(...roles: Array<'USER' | 'ADMIN' | 'EXECUTIVE' | 'LE
       return;
     }
 
-    if (!roles.includes(request.authUser.role as 'USER' | 'ADMIN' | 'EXECUTIVE' | 'LEAD_EXECUTIVE_MANAGER' | 'FIELD_EXECUTIVE')) {
+    if (!roles.includes(request.authUser.role)) {
       next(new AppError(403, 'INSUFFICIENT_PERMISSIONS', 'You do not have permission to do that.'));
       return;
     }

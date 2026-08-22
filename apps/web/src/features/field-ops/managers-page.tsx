@@ -225,7 +225,7 @@ function CreateManagerModal({ onClose, onCreated }: { onClose: () => void; onCre
 
         {mutation.error && (
           <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-xs text-red-300">
-            {(mutation.error as Error).message}
+            {(mutation.error).message}
           </div>
         )}
 
@@ -377,7 +377,7 @@ export function ManagersPage() {
             </div>
 
             {resetPasswordMutation.error && (
-              <p className="text-xs text-red-400">{(resetPasswordMutation.error as Error).message}</p>
+              <p className="text-xs text-red-400">{(resetPasswordMutation.error).message}</p>
             )}
             {resetSuccessMessage && (
               <p className="text-xs text-emerald-400 font-medium">{resetSuccessMessage}</p>

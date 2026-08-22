@@ -222,7 +222,7 @@ export function AccessCodesPage() {
               </div>
             </div>
             {setCodeMutation.error && (
-              <p className="text-xs text-red-400">{(setCodeMutation.error as Error).message}</p>
+              <p className="text-xs text-red-400">{(setCodeMutation.error).message}</p>
             )}
             <div className="flex gap-3 pt-2">
               <button

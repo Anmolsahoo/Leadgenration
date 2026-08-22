@@ -50,7 +50,7 @@ export function createFieldOpsRouter(authService: AuthService): Router {
     requireRole("ADMIN"),
     validateBody(createManagerRequestSchema),
     async (request, response) => {
-      const result = await service.createManager(request.validatedBody as any, request.authUser!.id);
+      const result = await service.createManager(createManagerRequestSchema.parse(request.body), request.authUser!.id);
       response.status(201).json({ manager: result, rawCode: result.rawCode });
     },
   );
@@ -84,7 +84,7 @@ export function createFieldOpsRouter(authService: AuthService): Router {
     requireRole("ADMIN", "LEAD_EXECUTIVE_MANAGER"),
     validateBody(createTeamRequestSchema),
     async (request, response) => {
-      const team = await service.createTeam(request.validatedBody as any, request.authUser!.id, request.authUser!.role);
+      const team = await service.createTeam(createTeamRequestSchema.parse(request.body), request.authUser!.id, request.authUser!.role);
       response.status(201).json({ team });
     },
   );
@@ -106,7 +106,7 @@ export function createFieldOpsRouter(authService: AuthService): Router {
     requireRole("ADMIN", "LEAD_EXECUTIVE_MANAGER"),
     validateBody(updateTeamRequestSchema),
     async (request, response) => {
-      const team = await service.updateTeam(String(request.params.id), request.validatedBody as any, request.authUser!.id, request.authUser!.role);
+      const team = await service.updateTeam(String(request.params.id), updateTeamRequestSchema.parse(request.body), request.authUser!.id, request.authUser!.role);
       response.json({ team });
     },
   );
@@ -118,7 +118,7 @@ export function createFieldOpsRouter(authService: AuthService): Router {
     requireRole("ADMIN", "LEAD_EXECUTIVE_MANAGER"),
     validateBody(createFieldExecutiveRequestSchema),
     async (request, response) => {
-      const result = await service.addExecutiveToTeam(String(request.params.id), request.validatedBody as any, request.authUser!.id, request.authUser!.role);
+      const result = await service.addExecutiveToTeam(String(request.params.id), createFieldExecutiveRequestSchema.parse(request.body), request.authUser!.id, request.authUser!.role);
       response.status(201).json(result);
     },
   );
@@ -153,7 +153,7 @@ export function createFieldOpsRouter(authService: AuthService): Router {
     requireRole("ADMIN"),
     validateBody(createAccessCodeRequestSchema),
     async (request, response) => {
-      const result = await service.createAccessCode(request.validatedBody as any, request.authUser!.id);
+      const result = await service.createAccessCode(createAccessCodeRequestSchema.parse(request.body), request.authUser!.id);
       response.status(201).json({ accessCode: result });
     },
   );
@@ -222,7 +222,7 @@ export function createFieldOpsRouter(authService: AuthService): Router {
     requireRole("ADMIN", "LEAD_EXECUTIVE_MANAGER"),
     validateBody(createFieldVisitRequestSchema),
     async (request, response) => {
-      const visit = await service.createFieldVisit(request.validatedBody as any, request.authUser!.id, request.authUser!.role);
+      const visit = await service.createFieldVisit(createFieldVisitRequestSchema.parse(request.body), request.authUser!.id, request.authUser!.role);
       response.status(201).json({ visit });
     },
   );
@@ -261,7 +261,7 @@ export function createFieldOpsRouter(authService: AuthService): Router {
     requireRole("FIELD_EXECUTIVE"),
     validateBody(completeFieldVisitRequestSchema),
     async (request, response) => {
-      const visit = await service.completeFieldVisit(String(request.params.id), request.validatedBody as any, request.authUser!.id);
+      const visit = await service.completeFieldVisit(String(request.params.id), completeFieldVisitRequestSchema.parse(request.body), request.authUser!.id);
       response.json({ visit });
     },
   );

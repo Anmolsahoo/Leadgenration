@@ -1,4 +1,19 @@
-import type { SaveLeadRequest, SavedLead, UpdateLeadRequest } from '@leadsphere/contracts';
+import type {
+  AssignLeadRequest,
+  CreateLeadActivityRequest,
+  CreateLeadFollowUpRequest,
+  LeadActivity,
+  LeadAssignment,
+  LeadFollowUp,
+  LeadOverviewStats,
+  LeadPerformanceStats,
+  LeadVisit,
+  RecordLeadVisitRequest,
+  SaveLeadRequest,
+  SavedLead,
+  UpdateLeadFollowUpRequest,
+  UpdateLeadRequest,
+} from '@leadsphere/contracts';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
@@ -28,9 +43,10 @@ class InMemoryLeadService implements LeadOperations {
       scope?: 'all' | 'assigned' | 'unassigned' | 'mine' | undefined;
     },
   ): Promise<SavedLead[]> {
-    return Promise.resolve(
-      [...this.leads.values()].filter((item) => item.ownerId === userId).map((item) => item.lead),
-    );
+    const list = Array.from(this.leads.values())
+      .filter((record) => record.ownerId === userId)
+      .map((record) => record.lead);
+    return Promise.resolve(list);
   }
 
   public get(userId: string, _role: string, id: string): Promise<SavedLead> {
@@ -61,7 +77,7 @@ class InMemoryLeadService implements LeadOperations {
       assignedAt: null,
       followUpAt: null,
       nextFollowUpAt: null,
-      lastActivityAt: null,
+      lastActivityAt: new Date().toISOString(),
       lastContactedAt: null,
       estimatedValue: null,
       notes: [],
@@ -84,8 +100,11 @@ class InMemoryLeadService implements LeadOperations {
       stage: input.stage ?? record.lead.stage,
       priority: input.priority ?? record.lead.priority,
       assignedPerson:
-        input.assignedPerson === undefined ? record.lead.assignedPerson : input.assignedPerson,
-      followUpAt: input.followUpAt === undefined ? record.lead.followUpAt : input.followUpAt,
+        input.assignedPerson === undefined
+          ? record.lead.assignedPerson
+          : input.assignedPerson,
+      followUpAt:
+        input.followUpAt === undefined ? record.lead.followUpAt : input.followUpAt,
       estimatedValue:
         input.estimatedValue === undefined ? record.lead.estimatedValue : input.estimatedValue,
     };
@@ -95,7 +114,7 @@ class InMemoryLeadService implements LeadOperations {
   public assign(
     adminUserId: string,
     leadId: string,
-    input: { executiveUserId: string; priority?: any; note?: string; reason?: string },
+    input: AssignLeadRequest,
   ): Promise<SavedLead> {
     const record = this.leads.get(leadId);
     if (!record) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Saved lead not found.');
@@ -134,36 +153,116 @@ class InMemoryLeadService implements LeadOperations {
     return Promise.resolve(record.lead);
   }
 
-  public recordActivity(): Promise<any> {
-    return Promise.resolve({ id: 'act-1' });
+  public recordActivity(
+    userId: string,
+    _role: string,
+    leadId: string,
+    input: CreateLeadActivityRequest,
+  ): Promise<LeadActivity> {
+    return Promise.resolve({
+      id: 'act-1',
+      leadId,
+      userId,
+      userName: 'Test User',
+      activityType: input.activityType,
+      title: input.title,
+      description: input.description ?? '',
+      outcome: input.outcome ?? null,
+      oldValue: null,
+      newValue: null,
+      location: input.location ?? null,
+      occurredAt: new Date().toISOString(),
+      createdAt: new Date().toISOString(),
+    });
   }
 
-  public recordVisit(): Promise<any> {
-    return Promise.resolve({ id: 'visit-1' });
+  public recordVisit(
+    userId: string,
+    _role: string,
+    leadId: string,
+    input: RecordLeadVisitRequest,
+  ): Promise<LeadVisit> {
+    return Promise.resolve({
+      id: 'visit-1',
+      leadId,
+      executiveUserId: userId,
+      executiveName: 'Test User',
+      visitDate: input.visitDate,
+      visitType: input.visitType,
+      address: input.address ?? null,
+      latitude: null,
+      longitude: null,
+      contactPerson: input.contactPerson ?? null,
+      purpose: input.purpose ?? 'Client Visit',
+      outcome: input.outcome ?? 'FOLLOW_UP_REQUIRED',
+      notes: input.notes ?? '',
+      nextAction: input.nextAction ?? null,
+      checkInAt: input.checkInAt ?? null,
+      checkOutAt: input.checkOutAt ?? null,
+      nextFollowUpAt: input.nextFollowUpAt ?? null,
+      createdAt: new Date().toISOString(),
+    });
   }
 
-  public getActivities(): Promise<any[]> {
+  public getActivities(): Promise<LeadActivity[]> {
     return Promise.resolve([]);
   }
 
-  public getVisits(): Promise<any[]> {
+  public getVisits(): Promise<LeadVisit[]> {
     return Promise.resolve([]);
   }
 
-  public getAssignments(): Promise<any[]> {
+  public getAssignments(): Promise<LeadAssignment[]> {
     return Promise.resolve([]);
   }
 
-  public getFollowUps(): Promise<any[]> {
+  public getFollowUps(): Promise<LeadFollowUp[]> {
     return Promise.resolve([]);
   }
 
-  public createFollowUp(): Promise<any> {
-    return Promise.resolve({ id: 'fu-1', title: 'Test Follow-Up' });
+  public createFollowUp(
+    userId: string,
+    _role: string,
+    input: CreateLeadFollowUpRequest,
+  ): Promise<LeadFollowUp> {
+    return Promise.resolve({
+      id: 'fu-1',
+      leadId: input.leadId,
+      leadName: 'Test Business',
+      companyName: 'Test Business',
+      assignedToUserId: input.assignedToUserId ?? userId,
+      assignedToName: 'Test Exec',
+      dueAt: input.dueAt,
+      priority: input.priority ?? 'MEDIUM',
+      reason: input.reason ?? 'Initial follow-up',
+      sourceActivityId: null,
+      status: 'PENDING',
+      completedAt: null,
+      createdAt: new Date().toISOString(),
+    });
   }
 
-  public updateFollowUp(): Promise<any> {
-    return Promise.resolve({ id: 'fu-1', title: 'Updated Follow-Up' });
+  public updateFollowUp(
+    _userId: string,
+    _role: string,
+    followUpId: string,
+    input: UpdateLeadFollowUpRequest,
+  ): Promise<LeadFollowUp> {
+    return Promise.resolve({
+      id: followUpId,
+      leadId: 'lead-1',
+      leadName: 'Test Business',
+      companyName: 'Test Business',
+      assignedToUserId: input.assignedToUserId ?? 'user-1',
+      assignedToName: 'Test Exec',
+      dueAt: input.dueAt ?? new Date().toISOString(),
+      priority: input.priority ?? 'MEDIUM',
+      reason: input.reason ?? 'FOLLOW_UP',
+      sourceActivityId: null,
+      status: input.status ?? 'PENDING',
+      completedAt: null,
+      createdAt: new Date().toISOString(),
+    });
   }
 
   public cancelFollowUp(): Promise<void> {
@@ -174,7 +273,7 @@ class InMemoryLeadService implements LeadOperations {
     return Promise.resolve();
   }
 
-  public getOverviewStats(): Promise<any> {
+  public getOverviewStats(): Promise<LeadOverviewStats> {
     return Promise.resolve({
       totalLeads: this.leads.size,
       unassignedLeads: 0,
@@ -189,11 +288,13 @@ class InMemoryLeadService implements LeadOperations {
     });
   }
 
-  public getPerformance(): Promise<any[]> {
+  public getPerformance(): Promise<LeadPerformanceStats[]> {
     return Promise.resolve([]);
   }
 
-  public getExecutives(): Promise<any[]> {
+  public getExecutives(): Promise<
+    Array<{ id: string; displayName: string; email: string; role: string; activeLeads: number }>
+  > {
     return Promise.resolve([]);
   }
 
