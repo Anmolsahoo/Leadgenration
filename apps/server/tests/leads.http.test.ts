@@ -1,7 +1,10 @@
 import type {
   AssignLeadRequest,
+  CheckLeadDuplicateRequest,
+  CheckLeadDuplicateResponse,
   CreateLeadActivityRequest,
   CreateLeadFollowUpRequest,
+  CreateManualLeadRequest,
   LeadActivity,
   LeadAssignment,
   LeadFollowUp,
@@ -43,24 +46,85 @@ class InMemoryLeadService implements LeadOperations {
       scope?: 'all' | 'assigned' | 'unassigned' | 'mine' | undefined;
     },
   ): Promise<SavedLead[]> {
-    const list = Array.from(this.leads.values())
-      .filter((record) => record.ownerId === userId)
-      .map((record) => record.lead);
-    return Promise.resolve(list);
+    return Promise.resolve(
+      Array.from(this.leads.values())
+        .filter((entry) => entry.ownerId === userId)
+        .map((entry) => entry.lead),
+    );
   }
 
   public get(userId: string, _role: string, id: string): Promise<SavedLead> {
     return Promise.resolve(this.owned(userId, id).lead);
   }
 
-  public create(userId: string, input: SaveLeadRequest): Promise<SavedLead> {
+  public checkDuplicates(input: CheckLeadDuplicateRequest): Promise<CheckLeadDuplicateResponse> {
+    const rawName = input.businessName.toLowerCase().trim();
+    const matches = Array.from(this.leads.values())
+      .filter((entry) => entry.lead.business.name.toLowerCase().includes(rawName))
+      .map((entry) => ({
+        id: entry.lead.id,
+        businessName: entry.lead.business.name,
+        phone: entry.lead.business.phone,
+        address: entry.lead.business.address.fullAddress,
+        city: entry.lead.business.address.city,
+        distanceMeters: 0,
+        matchReason: 'Identical business name',
+        similarityScore: 90,
+        status: entry.lead.status,
+        assignedToName: entry.lead.assignedToName,
+        createdAt: new Date().toISOString(),
+      }));
+
+    return Promise.resolve({
+      hasDuplicate: matches.length > 0,
+      matches,
+    });
+  }
+
+  public createManual(userId: string, _role: string, input: CreateManualLeadRequest): Promise<SavedLead> {
     const id = `lead-${this.nextId++}`;
     const lead: SavedLead = {
       id,
-      business: input.business,
-      status: 'NEW',
-      stage: 'NEW',
-      priority: 'MEDIUM',
+      business: {
+        id: `place_manual_${id}`,
+        provider: 'MANUAL',
+        providerId: `manual_${id}`,
+        name: input.businessName,
+        category: input.category || 'Other',
+        type: input.type || 'Business',
+        scale: 'Unknown',
+        phone: input.phoneNumber || input.mobile || null,
+        mobile: input.mobile || null,
+        website: input.website || null,
+        email: input.email || null,
+        openingHours: null,
+        address: {
+          fullAddress: input.fullAddress || null,
+          locality: input.locality || null,
+          city: input.city,
+          district: input.district || null,
+          state: input.state || null,
+          pincode: input.pincode || null,
+          country: input.country || 'India',
+        },
+        latitude: input.latitude,
+        longitude: input.longitude,
+        distanceMeters: 0,
+        leadScore: 60,
+        dataQuality: 85,
+        crmStatus: input.status || 'NEW',
+        notes: input.notes || '',
+        tags: [],
+        source: input.source || 'manual',
+        searchLocation: input.city,
+        searchRadiusMeters: 0,
+        searchDate: new Date().toISOString(),
+      },
+      status: input.status || 'NEW',
+      stage: input.stage || 'NEW',
+      priority: input.priority || 'MEDIUM',
+      source: input.source || 'manual',
+      locationSource: input.locationSource || 'manual_pin',
       assignedPerson: null,
       assignedToUserId: null,
       assignedToName: null,
@@ -75,6 +139,46 @@ class InMemoryLeadService implements LeadOperations {
       assignedByUserId: null,
       assignedByName: null,
       assignedAt: null,
+      createdByUserId: userId,
+      createdByName: null,
+      followUpAt: null,
+      nextFollowUpAt: null,
+      lastActivityAt: new Date().toISOString(),
+      lastContactedAt: null,
+      estimatedValue: input.estimatedValue ?? null,
+      notes: input.notes ? [{ id: 'note-1', body: input.notes, createdAt: new Date().toISOString() }] : [],
+      tags: [],
+    };
+    this.leads.set(id, { ownerId: userId, lead });
+    return Promise.resolve(lead);
+  }
+
+  public create(userId: string, input: SaveLeadRequest): Promise<SavedLead> {
+    const id = `lead-${this.nextId++}`;
+    const lead: SavedLead = {
+      id,
+      business: input.business,
+      status: 'NEW',
+      stage: 'NEW',
+      priority: 'MEDIUM',
+      source: 'google_maps',
+      locationSource: 'google_places',
+      assignedPerson: null,
+      assignedToUserId: null,
+      assignedToName: null,
+      assignedToEmail: null,
+      assignedManagerId: null,
+      assignedManagerName: null,
+      approvalStatus: 'NONE',
+      approvedAt: null,
+      approvedByUserId: null,
+      approvedByName: null,
+      managerReviewNotes: null,
+      assignedByUserId: null,
+      assignedByName: null,
+      assignedAt: null,
+      createdByUserId: userId,
+      createdByName: null,
       followUpAt: null,
       nextFollowUpAt: null,
       lastActivityAt: new Date().toISOString(),
@@ -449,6 +553,8 @@ describe('saved-lead HTTP ownership and persistence', () => {
       .send({ email: 'owner@example.com', password: 'StrongPassword123' })
       .expect(200);
 
+    ownerCsrf = await csrf(owner);
+
     const restored = await owner.get(`/api/v1/leads/${leadId}`).expect(200);
     expect((restored.body as { lead: SavedLead }).lead).toMatchObject({
       status: 'FOLLOW_UP',
@@ -457,5 +563,48 @@ describe('saved-lead HTTP ownership and persistence', () => {
       notes: [{ body: 'Call tomorrow' }],
       tags: [{ name: 'priority' }],
     });
+
+    // Test Manual Lead Capture
+    const manualRes = await owner
+      .post('/api/v1/leads/manual')
+      .set('x-csrf-token', ownerCsrf)
+      .send({
+        businessName: 'Oditech Technologies',
+        category: 'Software & IT',
+        city: 'Bhubaneswar',
+        latitude: 20.2961,
+        longitude: 85.8245,
+        phoneNumber: '+919876543210',
+        email: 'info@oditech.com',
+        source: 'manual',
+        locationSource: 'manual_pin',
+      })
+      .expect(201);
+
+    expect((manualRes.body as { lead: SavedLead }).lead).toMatchObject({
+      business: {
+        name: 'Oditech Technologies',
+        category: 'Software & IT',
+        phone: '+919876543210',
+        email: 'info@oditech.com',
+        latitude: 20.2961,
+        longitude: 85.8245,
+      },
+      source: 'manual',
+      locationSource: 'manual_pin',
+    });
+
+    // Test Duplicate Detection endpoint
+    const dupRes = await owner
+      .post('/api/v1/leads/check-duplicate')
+      .set('x-csrf-token', ownerCsrf)
+      .send({
+        businessName: 'Oditech Technologies',
+        city: 'Bhubaneswar',
+      })
+      .expect(200);
+
+    expect((dupRes.body as { hasDuplicate: boolean; matches: unknown[] }).hasDuplicate).toBe(true);
+    expect((dupRes.body as { hasDuplicate: boolean; matches: unknown[] }).matches.length).toBeGreaterThan(0);
   });
 });

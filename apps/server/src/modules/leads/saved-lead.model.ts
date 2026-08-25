@@ -29,18 +29,34 @@ export const leadStatuses = [
 export const leadPriorities = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL', 'URGENT'] as const;
 export const leadApprovalStatuses = ['NONE', 'PENDING_APPROVAL', 'APPROVED', 'REJECTED'] as const;
 
+export const leadSources = [
+  'manual',
+  'google_maps',
+  'field_visit',
+  'import',
+  'other',
+] as const;
+
+export const leadLocationSources = [
+  'manual_pin',
+  'google_places',
+  'geocoded',
+] as const;
+
 const savedLeadSchema = new Schema(
   {
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     provider: {
       type: String,
       required: true,
-      enum: ['GOOGLE', 'OPENSTREETMAP'],
+      enum: ['GOOGLE', 'OPENSTREETMAP', 'MANUAL'],
       default: 'OPENSTREETMAP',
     },
     providerPlaceId: { type: String, required: true, trim: true },
     businessSnapshot: { type: Schema.Types.Mixed, required: true },
     sourceSearchId: { type: Schema.Types.ObjectId, ref: 'Search' },
+    source: { type: String, enum: leadSources, default: 'manual' },
+    locationSource: { type: String, enum: leadLocationSources, default: 'manual_pin' },
     status: { type: String, required: true, enum: leadStatuses, default: 'NEW' },
     stage: { type: String, required: true, enum: leadStages, default: 'NEW' },
     priority: { type: String, required: true, enum: leadPriorities, default: 'MEDIUM' },
@@ -64,6 +80,7 @@ const savedLeadSchema = new Schema(
 );
 
 savedLeadSchema.index({ userId: 1 });
+savedLeadSchema.index({ source: 1 });
 savedLeadSchema.index({ assignedToUserId: 1 });
 savedLeadSchema.index({ assignedManagerId: 1 });
 savedLeadSchema.index({ approvalStatus: 1 });
@@ -75,5 +92,8 @@ savedLeadSchema.index({ userId: 1, assignedToUserId: 1 });
 savedLeadSchema.index({ userId: 1, followUpAt: 1 });
 savedLeadSchema.index({ userId: 1, nextFollowUpAt: 1 });
 savedLeadSchema.index({ userId: 1, lastActivityAt: -1 });
+savedLeadSchema.index({ 'businessSnapshot.name': 1, 'businessSnapshot.phone': 1 });
+savedLeadSchema.index({ 'businessSnapshot.name': 1, 'businessSnapshot.address.city': 1 });
+savedLeadSchema.index({ 'businessSnapshot.latitude': 1, 'businessSnapshot.longitude': 1 });
 
 export const SavedLeadModel = model('SavedLead', savedLeadSchema);

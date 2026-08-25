@@ -46,6 +46,7 @@ import { LeadDetailDrawer } from './lead-detail-drawer';
 import { LeadFollowUpModal } from './lead-followup-modal';
 import { LeadReviewModal } from './lead-review-modal';
 import { LeadVisitModal } from './lead-visit-modal';
+import { ManualLeadModal } from './manual-lead-modal';
 
 const stages: LeadStage[] = [
   'NEW',
@@ -106,6 +107,7 @@ export function SavedLeadsPage() {
   const [followUpLead, setFollowUpLead] = useState<SavedLead | null>(null);
   const [editingFollowUp, setEditingFollowUp] = useState<LeadFollowUp | null>(null);
   const [isSchedulingFollowUp, setIsSchedulingFollowUp] = useState<boolean>(false);
+  const [isAddingManualLead, setIsAddingManualLead] = useState<boolean>(false);
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
 
   // Queries
@@ -254,6 +256,13 @@ export function SavedLeadsPage() {
           </div>
 
           <div className="flex items-center gap-2">
+            <Button
+              className="h-8 text-xs bg-emerald-600 hover:bg-emerald-500 text-white gap-1.5"
+              onClick={() => setIsAddingManualLead(true)}
+            >
+              <UserPlus className="h-3.5 w-3.5" />
+              + Add Lead
+            </Button>
             <Button
               variant="outline"
               className="h-8 text-xs"
@@ -1083,6 +1092,18 @@ export function SavedLeadsPage() {
             void followUpsQuery.refetch();
             void overviewQuery.refetch();
             void leadsQuery.refetch();
+          }}
+        />
+      )}
+
+      {/* Manual Lead Capture Modal */}
+      {isAddingManualLead && (
+        <ManualLeadModal
+          onClose={() => setIsAddingManualLead(false)}
+          onSuccess={() => {
+            void leadsQuery.refetch();
+            void overviewQuery.refetch();
+            toast.success('Lead Captured', 'The lead has been saved to your pipeline.');
           }}
         />
       )}

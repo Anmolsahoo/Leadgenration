@@ -4,6 +4,7 @@ import { useState } from "react";
 import { approveFieldVisit, cancelFieldVisit, completeFieldVisit, createFieldVisit, listExecutives, listFieldVisits, listManagers } from "../../lib/api";
 import type { CreateFieldVisitRequest, FieldVisit } from "@leadsphere/contracts";
 import { useCurrentUser } from "../auth/auth-hooks";
+import { ManualLeadModal } from "../leads/manual-lead-modal";
 
 const statusConfig: Record<FieldVisit["status"], { label: string; icon: React.ElementType; color: string; bg: string }> = {
   SCHEDULED: { label: "Scheduled", icon: Calendar, color: "text-blue-400", bg: "bg-blue-500/15" },
@@ -20,6 +21,7 @@ export function FieldVisitsPage() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [managerFilter, setManagerFilter] = useState("all");
   const [showCreate, setShowCreate] = useState(false);
+  const [showManualLead, setShowManualLead] = useState(false);
   const [completeVisitId, setCompleteVisitId] = useState<string | null>(null);
   const [completionNotes, setCompletionNotes] = useState("");
   const queryClient = useQueryClient();
@@ -95,14 +97,22 @@ export function FieldVisitsPage() {
           <h1 className="text-2xl font-bold text-white">Field Visits</h1>
           <p className="text-sm text-slate-400">Track and manage client visits assigned to field executives.</p>
         </div>
-        {(role === "ADMIN" || role === "LEAD_EXECUTIVE_MANAGER") && (
+        <div className="flex items-center gap-2 flex-wrap">
           <button
-            onClick={handleOpenCreate}
-            className="flex items-center gap-2 rounded-xl bg-sky-500 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-400 transition shadow-lg shadow-sky-500/20"
+            onClick={() => setShowManualLead(true)}
+            className="flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500 transition shadow-lg shadow-emerald-600/20"
           >
-            <Plus className="h-4 w-4" /> Schedule Visit
+            <Plus className="h-4 w-4" /> Capture On-Site Lead
           </button>
-        )}
+          {(role === "ADMIN" || role === "LEAD_EXECUTIVE_MANAGER") && (
+            <button
+              onClick={handleOpenCreate}
+              className="flex items-center gap-2 rounded-xl bg-sky-500 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-400 transition shadow-lg shadow-sky-500/20"
+            >
+              <Plus className="h-4 w-4" /> Schedule Visit
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
@@ -436,6 +446,17 @@ export function FieldVisitsPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {showManualLead && (
+        <ManualLeadModal
+          defaultSource="field_visit"
+          onClose={() => setShowManualLead(false)}
+          onSuccess={() => {
+            void queryClient.invalidateQueries({ queryKey: ["field-visits"] });
+            void queryClient.invalidateQueries({ queryKey: ["saved-leads"] });
+          }}
+        />
       )}
     </div>
   );

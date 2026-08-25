@@ -1,16 +1,21 @@
 import {
   approveLeadWorkRequestSchema,
   assignLeadRequestSchema,
+  checkLeadDuplicateRequestSchema,
   createLeadActivityRequestSchema,
   createLeadFollowUpRequestSchema,
+  createManualLeadRequestSchema,
   recordLeadVisitRequestSchema,
   rejectLeadWorkRequestSchema,
   saveLeadRequestSchema,
   updateLeadFollowUpRequestSchema,
   updateLeadRequestSchema,
   type AssignLeadRequest,
+  type CheckLeadDuplicateRequest,
+  type CheckLeadDuplicateResponse,
   type CreateLeadActivityRequest,
   type CreateLeadFollowUpRequest,
+  type CreateManualLeadRequest,
   type LeadActivity,
   type LeadAssignment,
   type LeadFollowUp,
@@ -50,6 +55,8 @@ export interface LeadOperations {
   ): Promise<SavedLead[]>;
   get(userId: string, role: string, id: string): Promise<SavedLead>;
   create(userId: string, input: SaveLeadRequest): Promise<SavedLead>;
+  createManual(userId: string, role: string, input: CreateManualLeadRequest): Promise<SavedLead>;
+  checkDuplicates(input: CheckLeadDuplicateRequest): Promise<CheckLeadDuplicateResponse>;
   update(userId: string, role: string, id: string, input: UpdateLeadRequest): Promise<SavedLead>;
   assign(adminUserId: string, leadId: string, input: AssignLeadRequest): Promise<SavedLead>;
   approveWork(managerUserId: string, role: string, leadId: string, note?: string): Promise<SavedLead>;
@@ -257,6 +264,30 @@ export function createLeadRouter(
         idSchema.parse(request.params.id),
       ),
     }),
+  );
+
+  router.post(
+    '/check-duplicate',
+    requireCsrf,
+    validateBody(checkLeadDuplicateRequestSchema),
+    async (request, response) =>
+      response.json(
+        await service.checkDuplicates(checkLeadDuplicateRequestSchema.parse(request.validatedBody)),
+      ),
+  );
+
+  router.post(
+    '/manual',
+    requireCsrf,
+    validateBody(createManualLeadRequestSchema),
+    async (request, response) =>
+      response.status(201).json({
+        lead: await service.createManual(
+          request.authUser!.id,
+          request.authUser!.role,
+          createManualLeadRequestSchema.parse(request.validatedBody),
+        ),
+      }),
   );
 
   router.post('/', requireCsrf, validateBody(saveLeadRequestSchema), async (request, response) =>

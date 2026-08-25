@@ -7,6 +7,7 @@ import {
   LogOut,
   MapPin,
   Menu,
+  Plus,
   Search,
   ShieldCheck,
   Users,
@@ -15,6 +16,7 @@ import {
 import { useCallback, useEffect, useRef, useState, type PropsWithChildren } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useCurrentUser, useLogout } from '../features/auth/auth-hooks';
+import { ManualLeadModal } from '../features/leads/manual-lead-modal';
 import { BrandLogo } from './brand-logo';
 import { Button } from './ui/button';
 
@@ -105,6 +107,7 @@ function NavigationLinks({
 
 export function AppShell({ children }: PropsWithChildren) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [showGlobalManualLead, setShowGlobalManualLead] = useState(false);
   const currentUser = useCurrentUser();
   const logout = useLogout();
   const navigate = useNavigate();
@@ -183,6 +186,15 @@ export function AppShell({ children }: PropsWithChildren) {
 
   const profile = (
     <div className="rounded-2xl border border-white/10 bg-white/[.03] p-3">
+      <div className="mb-3">
+        <Button
+          onClick={() => setShowGlobalManualLead(true)}
+          className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-xs h-9 gap-2 shadow-lg shadow-emerald-950/40"
+        >
+          <Plus className="h-4 w-4" />
+          Capture Lead
+        </Button>
+      </div>
       <p className="truncate text-sm font-semibold text-white">{user?.displayName}</p>
       <p className="mt-0.5 truncate text-xs text-slate-500">{user?.email}</p>
       <Button
@@ -224,15 +236,25 @@ export function AppShell({ children }: PropsWithChildren) {
         <NavLink aria-label="LeadSphere dashboard" to="/dashboard">
           <BrandLogo />
         </NavLink>
-        <Button
-          aria-expanded={mobileOpen}
-          aria-label="Toggle navigation"
-          onClick={() => setMobileOpen((open) => !open)}
-          size="icon"
-          variant="outline"
-        >
-          {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            onClick={() => setShowGlobalManualLead(true)}
+            className="h-8 text-xs bg-emerald-600 hover:bg-emerald-500 text-white gap-1"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Add Lead
+          </Button>
+          <Button
+            aria-expanded={mobileOpen}
+            aria-label="Toggle navigation"
+            onClick={() => setMobileOpen((open) => !open)}
+            size="icon"
+            variant="outline"
+          >
+            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </Button>
+        </div>
       </header>
 
       {mobileOpen ? (
@@ -247,6 +269,12 @@ export function AppShell({ children }: PropsWithChildren) {
       ) : null}
 
       <div className="relative z-10 min-h-screen pt-16 lg:pl-64 lg:pt-0">{children}</div>
+
+      {showGlobalManualLead && (
+        <ManualLeadModal
+          onClose={() => setShowGlobalManualLead(false)}
+        />
+      )}
     </div>
   );
 }

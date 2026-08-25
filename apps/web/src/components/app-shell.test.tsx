@@ -1,8 +1,13 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppShell } from './app-shell';
 import { AppSplash } from './app-splash';
+
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: false } },
+});
 
 const logout = vi.fn().mockResolvedValue(undefined);
 
@@ -40,11 +45,13 @@ describe('application navigation and splash', () => {
 
   it('provides primary routes and an accessible mobile menu', () => {
     render(
-      <MemoryRouter initialEntries={['/dashboard']}>
-        <AppShell>
-          <p>Dashboard content</p>
-        </AppShell>
-      </MemoryRouter>,
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/dashboard']}>
+          <AppShell>
+            <p>Dashboard content</p>
+          </AppShell>
+        </MemoryRouter>
+      </QueryClientProvider>,
     );
 
     expect(screen.getAllByRole('link', { name: 'Find Leads' })).not.toHaveLength(0);
@@ -64,11 +71,13 @@ describe('application navigation and splash', () => {
       String(new Date('2026-08-12T10:00:00.000Z').getTime()),
     );
     render(
-      <MemoryRouter initialEntries={['/dashboard']}>
-        <AppShell>
-          <p>Dashboard content</p>
-        </AppShell>
-      </MemoryRouter>,
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/dashboard']}>
+          <AppShell>
+            <p>Dashboard content</p>
+          </AppShell>
+        </MemoryRouter>
+      </QueryClientProvider>,
     );
     await act(async () => Promise.resolve());
     expect(logout).toHaveBeenCalledTimes(1);

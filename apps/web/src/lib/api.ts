@@ -41,6 +41,10 @@ import {
   type LeadFollowUp,
   leadFollowUpSchema,
   type CreateLeadFollowUpRequest,
+  type CreateManualLeadRequest,
+  type CheckLeadDuplicateRequest,
+  type CheckLeadDuplicateResponse,
+  checkLeadDuplicateResponseSchema,
   type UpdateLeadFollowUpRequest,
   type LeadOverviewStats,
   leadOverviewStatsSchema,
@@ -410,6 +414,34 @@ export async function saveLead(searchId: string, business: BusinessResult): Prom
   if (!response.ok) throw await parseError(response);
   const payload: unknown = await response.json();
   return savedLeadSchema.parse((payload as { lead: unknown }).lead);
+}
+
+export async function createManualLead(input: CreateManualLeadRequest): Promise<SavedLead> {
+  const response = await request(
+    '/leads/manual',
+    { method: 'POST', body: JSON.stringify(input) },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  const payload: unknown = await response.json();
+  return savedLeadSchema.parse((payload as { lead: unknown }).lead);
+}
+
+export async function checkLeadDuplicate(
+  input: CheckLeadDuplicateRequest,
+  signal?: AbortSignal,
+): Promise<CheckLeadDuplicateResponse> {
+  const response = await request(
+    '/leads/check-duplicate',
+    {
+      method: 'POST',
+      body: JSON.stringify(input),
+      ...(signal ? { signal } : {}),
+    },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  return checkLeadDuplicateResponseSchema.parse(await response.json());
 }
 
 async function downloadXlsxResponse(response: Response): Promise<void> {

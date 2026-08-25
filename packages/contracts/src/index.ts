@@ -86,7 +86,7 @@ export const locationSearchResponseSchema = z.object({
 });
 export type LocationSearchResponse = z.infer<typeof locationSearchResponseSchema>;
 
-export const businessProviderSchema = z.enum(['OPENSTREETMAP', 'GOOGLE']);
+export const businessProviderSchema = z.enum(['OPENSTREETMAP', 'GOOGLE', 'MANUAL']);
 export type BusinessProvider = z.infer<typeof businessProviderSchema>;
 
 export const businessAddressSchema = z.preprocess(
@@ -158,11 +158,23 @@ export const businessResultSchema = z.object({
   leadScore: z.number().int().min(0).max(100),
   dataQuality: z.number().int().min(0).max(100).default(0),
   crmStatus: z
-    .enum(['NEW', 'CONTACTED', 'INTERESTED', 'FOLLOW_UP', 'PROPOSAL', 'WON', 'LOST'])
+    .enum([
+      'NEW',
+      'CONTACTED',
+      'INTERESTED',
+      'FOLLOW_UP',
+      'PROPOSAL',
+      'WON',
+      'LOST',
+      'OPEN',
+      'ACTIVE',
+      'CLOSED',
+      'ARCHIVED',
+    ])
     .default('NEW'),
   notes: z.string().default(''),
   tags: z.array(z.string()).default([]),
-  source: z.string(),
+  source: z.string().default('search'),
   searchLocation: z.string().default(''),
   searchRadiusMeters: z.number().int().nonnegative().default(0),
   searchDate: z.string().datetime().default('1970-01-01T00:00:00.000Z'),
@@ -488,6 +500,82 @@ export const leadOverviewStatsSchema = z.object({
 });
 export type LeadOverviewStats = z.infer<typeof leadOverviewStatsSchema>;
 
+export const leadSourceSchema = z.enum([
+  'manual',
+  'google_maps',
+  'field_visit',
+  'import',
+  'other',
+]);
+export type LeadSource = z.infer<typeof leadSourceSchema>;
+
+export const leadLocationSourceSchema = z.enum([
+  'manual_pin',
+  'google_places',
+  'geocoded',
+]);
+export type LeadLocationSource = z.infer<typeof leadLocationSourceSchema>;
+
+export const createManualLeadRequestSchema = z.object({
+  businessName: z.string().trim().min(1, 'Business name is required').max(200),
+  category: z.string().trim().max(120).default('Other'),
+  type: z.string().trim().max(120).default('Business'),
+  phoneNumber: z.string().trim().max(30).nullable().optional(),
+  mobile: z.string().trim().max(30).nullable().optional(),
+  email: z.string().trim().email().nullable().optional().or(z.literal('')),
+  website: z.string().trim().max(500).nullable().optional().or(z.literal('')),
+  fullAddress: z.string().trim().max(500).nullable().optional(),
+  locality: z.string().trim().max(120).nullable().optional(),
+  city: z.string().trim().min(1, 'City is required').max(120),
+  district: z.string().trim().max(120).nullable().optional(),
+  state: z.string().trim().max(120).nullable().optional(),
+  pincode: z.string().trim().max(20).nullable().optional(),
+  country: z.string().trim().max(120).default('India'),
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+  locationSource: leadLocationSourceSchema.default('manual_pin'),
+  source: leadSourceSchema.default('manual'),
+  status: leadStatusSchema.default('NEW'),
+  stage: leadStageSchema.default('NEW'),
+  priority: leadPrioritySchema.default('MEDIUM'),
+  estimatedValue: z.number().nonnegative().nullable().optional(),
+  notes: z.string().trim().max(5000).optional(),
+  assignedToUserId: z.string().trim().optional(),
+  assignedManagerId: z.string().trim().optional(),
+});
+export type CreateManualLeadRequest = z.infer<typeof createManualLeadRequestSchema>;
+
+export const checkLeadDuplicateRequestSchema = z.object({
+  businessName: z.string().trim().min(1).max(200),
+  phoneNumber: z.string().trim().max(30).optional().nullable(),
+  address: z.string().trim().max(500).optional().nullable(),
+  city: z.string().trim().max(120).optional().nullable(),
+  latitude: z.number().min(-90).max(90).optional().nullable(),
+  longitude: z.number().min(-180).max(180).optional().nullable(),
+});
+export type CheckLeadDuplicateRequest = z.infer<typeof checkLeadDuplicateRequestSchema>;
+
+export const duplicateLeadMatchSchema = z.object({
+  id: z.string(),
+  businessName: z.string(),
+  phone: z.string().nullable(),
+  address: z.string().nullable(),
+  city: z.string().nullable(),
+  distanceMeters: z.number().nullable(),
+  matchReason: z.string(),
+  similarityScore: z.number().min(0).max(100),
+  status: leadStatusSchema,
+  assignedToName: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type DuplicateLeadMatch = z.infer<typeof duplicateLeadMatchSchema>;
+
+export const checkLeadDuplicateResponseSchema = z.object({
+  hasDuplicate: z.boolean(),
+  matches: z.array(duplicateLeadMatchSchema),
+});
+export type CheckLeadDuplicateResponse = z.infer<typeof checkLeadDuplicateResponseSchema>;
+
 export const saveLeadRequestSchema = z.object({
   business: businessResultSchema,
   searchId: z.string().min(1),
@@ -523,6 +611,8 @@ export const savedLeadSchema = z.object({
   status: leadStatusSchema,
   stage: leadStageSchema.default('NEW'),
   priority: leadPrioritySchema,
+  source: leadSourceSchema.default('manual'),
+  locationSource: leadLocationSourceSchema.default('manual_pin'),
   assignedPerson: z.string().nullable().default(null),
   assignedToUserId: z.string().nullable().default(null),
   assignedToName: z.string().nullable().default(null),
@@ -537,6 +627,8 @@ export const savedLeadSchema = z.object({
   assignedByUserId: z.string().nullable().default(null),
   assignedByName: z.string().nullable().default(null),
   assignedAt: z.string().nullable().default(null),
+  createdByUserId: z.string().nullable().default(null),
+  createdByName: z.string().nullable().default(null),
   followUpAt: z.string().nullable().default(null),
   nextFollowUpAt: z.string().nullable().default(null),
   lastActivityAt: z.string().nullable().default(null),
@@ -544,6 +636,7 @@ export const savedLeadSchema = z.object({
   estimatedValue: z.number().nullable().default(null),
   notes: z.array(z.object({ id: z.string(), body: z.string(), createdAt: z.string() })),
   tags: z.array(z.object({ id: z.string(), name: z.string() })),
+  createdAt: z.string().optional(),
 });
 export type SavedLead = z.infer<typeof savedLeadSchema>;
 

@@ -1,8 +1,12 @@
 import {
   businessResultSchema,
   type AssignLeadRequest,
+  type BusinessResult,
+  type CheckLeadDuplicateRequest,
+  type CheckLeadDuplicateResponse,
   type CreateLeadActivityRequest,
   type CreateLeadFollowUpRequest,
+  type CreateManualLeadRequest,
   type LeadActivity,
   type LeadAssignment,
   type LeadFollowUp,
@@ -19,6 +23,7 @@ import mongoose, { Types } from 'mongoose';
 import { AppError } from '../../shared/errors/app-error.js';
 import { SearchModel } from '../searches/search.model.js';
 import { UserModel } from '../users/user.model.js';
+import { DuplicateDetectionService } from './duplicate-detection.service.js';
 import { LeadActivityModel } from './lead-activity.model.js';
 import { LeadAssignmentModel } from './lead-assignment.model.js';
 import { LeadFollowUpModel } from './lead-follow-up.model.js';
@@ -28,6 +33,146 @@ import { LeadVisitModel } from './lead-visit.model.js';
 import { SavedLeadModel } from './saved-lead.model.js';
 
 export class LeadService {
+  private duplicateService = new DuplicateDetectionService();
+
+  public async checkDuplicates(
+    input: CheckLeadDuplicateRequest,
+  ): Promise<CheckLeadDuplicateResponse> {
+    return this.duplicateService.checkDuplicates(input);
+  }
+
+  public async createManual(
+    userId: string,
+    role: string,
+    input: CreateManualLeadRequest,
+  ): Promise<SavedLead> {
+    const creator = await UserModel.findById(userId).lean().exec();
+    if (!creator) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'User not found.');
+
+    const placeObjectId = new Types.ObjectId();
+    const providerPlaceId = `manual_${placeObjectId.toString()}`;
+
+    const businessSnapshot: BusinessResult = {
+      id: `place_${providerPlaceId}`,
+      provider: 'MANUAL',
+      providerId: providerPlaceId,
+      name: input.businessName,
+      category: input.category || 'Other',
+      type: input.type || 'Business',
+      scale: 'Unknown',
+      phone: input.phoneNumber || input.mobile || null,
+      mobile: input.mobile || null,
+      website: input.website || null,
+      email: input.email || null,
+      openingHours: null,
+      address: {
+        fullAddress: input.fullAddress || `${input.city}${input.state ? `, ${input.state}` : ''}`,
+        locality: input.locality || null,
+        city: input.city,
+        district: input.district || null,
+        state: input.state || null,
+        pincode: input.pincode || null,
+        country: input.country || 'India',
+      },
+      latitude: input.latitude,
+      longitude: input.longitude,
+      distanceMeters: 0,
+      leadScore: 60,
+      dataQuality: 85,
+      crmStatus: input.status || 'NEW',
+      notes: input.notes || '',
+      tags: [],
+      source: input.source || 'manual',
+      searchLocation: input.city,
+      searchRadiusMeters: 0,
+      searchDate: new Date().toISOString(),
+    };
+
+    let assignedToUserId: Types.ObjectId | null = null;
+    let assignedPerson: string | null = null;
+    let assignedManagerId: Types.ObjectId | null = null;
+
+    if (role === 'FIELD_EXECUTIVE' || role === 'EXECUTIVE') {
+      assignedToUserId = new Types.ObjectId(userId);
+      assignedPerson = creator.displayName;
+      if (creator.managerId) {
+        assignedManagerId = new Types.ObjectId(creator.managerId.toString());
+      }
+    } else if (role === 'LEAD_EXECUTIVE_MANAGER') {
+      assignedManagerId = new Types.ObjectId(userId);
+      if (input.assignedToUserId && Types.ObjectId.isValid(input.assignedToUserId)) {
+        const subExec = await UserModel.findOne({
+          _id: input.assignedToUserId,
+          managerId: new Types.ObjectId(userId),
+          status: 'ACTIVE',
+        }).lean().exec();
+        if (subExec) {
+          assignedToUserId = new Types.ObjectId(subExec._id.toString());
+          assignedPerson = subExec.displayName;
+        } else {
+          assignedToUserId = new Types.ObjectId(userId);
+          assignedPerson = creator.displayName;
+        }
+      } else {
+        assignedToUserId = new Types.ObjectId(userId);
+        assignedPerson = creator.displayName;
+      }
+    } else if (role === 'ADMIN') {
+      if (input.assignedToUserId && Types.ObjectId.isValid(input.assignedToUserId)) {
+        const target = await UserModel.findById(input.assignedToUserId).lean().exec();
+        if (target) {
+          assignedToUserId = new Types.ObjectId(target._id.toString());
+          assignedPerson = target.displayName;
+          if (target.role === 'LEAD_EXECUTIVE_MANAGER') {
+            assignedManagerId = new Types.ObjectId(target._id.toString());
+          } else if (target.managerId) {
+            assignedManagerId = new Types.ObjectId(target.managerId.toString());
+          }
+        }
+      }
+      if (input.assignedManagerId && Types.ObjectId.isValid(input.assignedManagerId)) {
+        assignedManagerId = new Types.ObjectId(input.assignedManagerId);
+      }
+    }
+
+    const doc = await SavedLeadModel.create({
+      userId: new Types.ObjectId(userId),
+      provider: 'MANUAL',
+      providerPlaceId,
+      businessSnapshot,
+      source: input.source || 'manual',
+      locationSource: input.locationSource || 'manual_pin',
+      status: input.status || 'NEW',
+      stage: input.stage || 'NEW',
+      priority: input.priority || 'MEDIUM',
+      estimatedValue: input.estimatedValue ?? null,
+      assignedPerson,
+      assignedToUserId,
+      assignedManagerId,
+      assignedByUserId: new Types.ObjectId(userId),
+      assignedAt: new Date(),
+      lastActivityAt: new Date(),
+    });
+
+    if (input.notes?.trim()) {
+      await LeadNoteModel.create({
+        savedLeadId: doc._id.toString(),
+        userId,
+        body: input.notes.trim(),
+      });
+    }
+
+    await LeadActivityModel.create({
+      leadId: doc._id.toString(),
+      userId,
+      activityType: 'ASSIGNED',
+      title: `Manual lead captured: ${input.businessName}`,
+      description: `Captured via ${input.locationSource || 'manual pin'} by ${creator.displayName} (${role})`,
+      occurredAt: new Date(),
+    });
+
+    return this.get(userId, role, doc._id.toString());
+  }
   public async create(userId: string, input: SaveLeadRequest): Promise<SavedLead> {
     if (!Types.ObjectId.isValid(input.searchId))
       throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Search not found.');
@@ -1522,6 +1667,8 @@ export class LeadService {
       status: string;
       stage?: string;
       priority: string;
+      source?: string;
+      locationSource?: string;
       assignedPerson?: string | null;
       assignedToUserId?: Types.ObjectId | null;
       assignedToName?: string | null;
@@ -1536,11 +1683,14 @@ export class LeadService {
       assignedByUserId?: Types.ObjectId | null;
       assignedByName?: string | null;
       assignedAt?: Date | null;
+      createdByUserId?: Types.ObjectId | null;
+      createdByName?: string | null;
       followUpAt?: Date | null;
       nextFollowUpAt?: Date | null;
       lastActivityAt?: Date | null;
       lastContactedAt?: Date | null;
       estimatedValue?: number | null;
+      createdAt?: Date;
     },
     notes: Array<{ _id: Types.ObjectId; body: string; createdAt: Date }>,
     tags: Array<{ _id: Types.ObjectId; name: string }>,
@@ -1551,6 +1701,8 @@ export class LeadService {
       status: (lead.status ?? 'NEW') as SavedLead['status'],
       stage: (lead.stage ?? 'NEW') as SavedLead['stage'],
       priority: (lead.priority ?? 'MEDIUM') as SavedLead['priority'],
+      source: (lead.source ?? 'manual') as SavedLead['source'],
+      locationSource: (lead.locationSource ?? 'manual_pin') as SavedLead['locationSource'],
       assignedPerson: lead.assignedPerson ?? lead.assignedToName ?? null,
       assignedToUserId: lead.assignedToUserId?.toString() ?? null,
       assignedToName: lead.assignedToName ?? null,
@@ -1565,6 +1717,8 @@ export class LeadService {
       assignedByUserId: lead.assignedByUserId?.toString() ?? null,
       assignedByName: lead.assignedByName ?? null,
       assignedAt: lead.assignedAt?.toISOString() ?? null,
+      createdByUserId: lead.createdByUserId?.toString() ?? null,
+      createdByName: lead.createdByName ?? null,
       followUpAt: lead.followUpAt?.toISOString() ?? null,
       nextFollowUpAt: lead.nextFollowUpAt?.toISOString() ?? null,
       lastActivityAt: lead.lastActivityAt?.toISOString() ?? null,
@@ -1576,6 +1730,7 @@ export class LeadService {
         createdAt: note.createdAt.toISOString(),
       })),
       tags: tags.map((tag) => ({ id: tag._id.toString(), name: tag.name })),
+      createdAt: lead.createdAt instanceof Date ? lead.createdAt.toISOString() : undefined,
     };
   }
 }
