@@ -5,11 +5,13 @@ import {
   BarChart3,
   Briefcase,
   Calendar,
+  CalendarDays,
   CalendarPlus,
   CheckCircle2,
   ChevronRight,
   Clock,
   Edit3,
+  Filter,
   Layers,
   MapPin,
   Navigation,
@@ -23,7 +25,7 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { LeadFollowUp, LeadPriority, LeadStage, LeadStatus, SavedLead } from '@leadsphere/contracts';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -76,6 +78,93 @@ const statuses: LeadStatus[] = [
 
 const priorities: LeadPriority[] = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL', 'URGENT'];
 
+function toDayKey(dateStr?: string | null): string {
+  if (!dateStr) return 'unknown';
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return 'unknown';
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function getDayHeaderInfo(dayKey: string): { title: string; subtitle: string; isToday: boolean; isYesterday: boolean } {
+  if (dayKey === 'unknown') {
+    return { title: 'Other Dates', subtitle: '', isToday: false, isYesterday: false };
+  }
+  const [y, m, d] = dayKey.split('-');
+  const targetDate = new Date(Number(y), Number(m) - 1, Number(d));
+
+  const now = new Date();
+  const todayKey = toDayKey(now.toISOString());
+
+  const yest = new Date();
+  yest.setDate(now.getDate() - 1);
+  const yestKey = toDayKey(yest.toISOString());
+
+  const weekday = targetDate.toLocaleDateString('en-US', { weekday: 'long' });
+  const formatted = targetDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+
+  if (dayKey === todayKey) {
+    return { title: 'Today', subtitle: `${weekday}, ${formatted}`, isToday: true, isYesterday: false };
+  }
+  if (dayKey === yestKey) {
+    return { title: 'Yesterday', subtitle: `${weekday}, ${formatted}`, isToday: false, isYesterday: true };
+  }
+  return { title: `${weekday}, ${formatted}`, subtitle: formatted, isToday: false, isYesterday: false };
+}
+
+function filterByDay<T>(
+  items: T[],
+  filter: 'all' | 'today' | 'yesterday' | 'week' | 'custom',
+  customDate: string,
+  dateGetter: (item: T) => string | undefined,
+): T[] {
+  if (filter === 'all') return items;
+
+  const now = new Date();
+  const todayKey = toDayKey(now.toISOString());
+
+  const yest = new Date();
+  yest.setDate(now.getDate() - 1);
+  const yestKey = toDayKey(yest.toISOString());
+
+  const sevenDaysAgo = new Date();
+  sevenDaysAgo.setDate(now.getDate() - 7);
+  sevenDaysAgo.setHours(0, 0, 0, 0);
+
+  return items.filter((item) => {
+    const raw = dateGetter(item);
+    if (!raw) return false;
+    const itemDay = toDayKey(raw);
+
+    if (filter === 'today') return itemDay === todayKey;
+    if (filter === 'yesterday') return itemDay === yestKey;
+    if (filter === 'custom') return customDate ? itemDay === customDate : true;
+    if (filter === 'week') {
+      const itemDate = new Date(raw);
+      return itemDate >= sevenDaysAgo && itemDate <= now;
+    }
+    return true;
+  });
+}
+
+function groupItemsByDay<T>(
+  items: T[],
+  dateGetter: (item: T) => string | undefined,
+): Array<{ dayKey: string; items: T[] }> {
+  const map: Record<string, T[]> = {};
+  for (const item of items) {
+    const key = toDayKey(dateGetter(item));
+    if (!map[key]) map[key] = [];
+    map[key].push(item);
+  }
+
+  return Object.keys(map)
+    .sort((a, b) => b.localeCompare(a))
+    .map((dayKey) => ({ dayKey, items: map[dayKey]! }));
+}
+
 export function SavedLeadsPage() {
   const queryClient = useQueryClient();
   const authQuery = useCurrentUser();
@@ -97,6 +186,12 @@ export function SavedLeadsPage() {
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [selectedPriority, setSelectedPriority] = useState<string>('all');
   const [followUpFilter, setFollowUpFilter] = useState<'today' | 'upcoming' | 'overdue' | 'completed' | 'all'>('today');
+
+  // Day-wise Filters for Activities and Visits
+  const [activityDayFilter, setActivityDayFilter] = useState<'all' | 'today' | 'yesterday' | 'week' | 'custom'>('all');
+  const [activityCustomDate, setActivityCustomDate] = useState<string>('');
+  const [visitDayFilter, setVisitDayFilter] = useState<'all' | 'today' | 'yesterday' | 'week' | 'custom'>('all');
+  const [visitCustomDate, setVisitCustomDate] = useState<string>('');
 
   // Modal / Drawer state
   const [selectedLeadForDetail, setSelectedLeadForDetail] = useState<string | null>(null);
@@ -190,6 +285,24 @@ export function SavedLeadsPage() {
   });
 
   const stats = overviewQuery.data;
+
+  // Activities day filtering and grouping
+  const filteredActivities = useMemo(() => {
+    return filterByDay(activitiesQuery.data ?? [], activityDayFilter, activityCustomDate, (a) => a.occurredAt);
+  }, [activitiesQuery.data, activityDayFilter, activityCustomDate]);
+
+  const activityDayGroups = useMemo(() => {
+    return groupItemsByDay(filteredActivities, (a) => a.occurredAt);
+  }, [filteredActivities]);
+
+  // Visits day filtering and grouping
+  const filteredVisits = useMemo(() => {
+    return filterByDay(visitsQuery.data ?? [], visitDayFilter, visitCustomDate, (v) => v.visitDate || v.createdAt);
+  }, [visitsQuery.data, visitDayFilter, visitCustomDate]);
+
+  const visitDayGroups = useMemo(() => {
+    return groupItemsByDay(filteredVisits, (v) => v.visitDate || v.createdAt);
+  }, [filteredVisits]);
 
   const handleCompleteFollowUp = async (id: string) => {
     try {
@@ -689,74 +802,234 @@ export function SavedLeadsPage() {
 
         {/* Tab Content 3: Executive Activity Log */}
         {activeTab === 'activities' && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold text-white">Executive Interactions & Activity Stream</h2>
+          <div className="space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-white flex items-center gap-2">
+                  <span>Executive Interactions & Daily Coverage Stream</span>
+                  <span className="rounded-full bg-sky-500/10 border border-sky-500/20 px-2.5 py-0.5 text-xs text-sky-400 font-medium">
+                    {filteredActivities.length} {filteredActivities.length === 1 ? 'record' : 'records'}
+                  </span>
+                </h2>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Chronological day-by-day logs of executive client calls, visits, notes, and pipeline actions.
+                </p>
+              </div>
+
+              {canAssign && (
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-slate-400 font-medium">Executive:</span>
+                  <select
+                    value={selectedExecutiveId}
+                    onChange={(e) => setSelectedExecutiveId(e.target.value)}
+                    className="rounded-xl border border-white/10 bg-slate-900 px-3 py-1.5 text-xs text-white focus:border-sky-500 focus:outline-none"
+                  >
+                    <option value="all">All Executives</option>
+                    {executivesQuery.data?.map((exec) => (
+                      <option key={exec.id} value={exec.id}>
+                        {exec.displayName} ({exec.role})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
             </div>
+
+            {/* Date Filter Toolbar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900/60 p-3 rounded-2xl border border-white/10">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-xs font-semibold text-slate-400 mr-1 flex items-center gap-1">
+                  <Filter className="h-3.5 w-3.5 text-sky-400" /> Filter Day:
+                </span>
+                {(['all', 'today', 'yesterday', 'week'] as const).map((filterKey) => (
+                  <Button
+                    key={filterKey}
+                    variant={activityDayFilter === filterKey ? 'primary' : 'outline'}
+                    onClick={() => {
+                      setActivityDayFilter(filterKey);
+                      setActivityCustomDate('');
+                    }}
+                    className="h-7 text-xs px-2.5 rounded-lg capitalize"
+                  >
+                    {filterKey === 'all'
+                      ? 'All Days'
+                      : filterKey === 'week'
+                      ? 'This Week'
+                      : filterKey}
+                  </Button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-slate-400">Specific Date:</span>
+                <input
+                  type="date"
+                  value={activityCustomDate}
+                  onChange={(e) => {
+                    setActivityCustomDate(e.target.value);
+                    if (e.target.value) {
+                      setActivityDayFilter('custom');
+                    } else {
+                      setActivityDayFilter('all');
+                    }
+                  }}
+                  className="rounded-lg border border-white/10 bg-slate-950 px-2 py-1 text-xs text-white focus:border-sky-500 focus:outline-none"
+                />
+                {(activityDayFilter !== 'all' || activityCustomDate) && (
+                  <button
+                    onClick={() => {
+                      setActivityDayFilter('all');
+                      setActivityCustomDate('');
+                    }}
+                    className="text-xs text-sky-400 hover:underline ml-1"
+                  >
+                    Clear Filter
+                  </button>
+                )}
+              </div>
+            </div>
+
             {activitiesQuery.isPending ? (
               <p className="py-10 text-center text-sm text-slate-500">Loading activities…</p>
-            ) : activitiesQuery.data?.length === 0 ? (
-              <div className="rounded-2xl border border-white/10 bg-slate-900/50 p-8 text-center text-slate-400 text-sm">
-                No activity records found.
+            ) : activityDayGroups.length === 0 ? (
+              <div className="rounded-2xl border border-white/10 bg-slate-900/50 p-8 text-center text-slate-400 text-sm space-y-2">
+                <Calendar className="h-8 w-8 text-slate-500 mx-auto opacity-50" />
+                <p className="font-semibold text-white">No activities recorded for this date range.</p>
+                <p className="text-xs text-slate-500">
+                  {activityDayFilter !== 'all'
+                    ? 'Try selecting "All Days" or choosing a different date.'
+                    : 'Activities recorded by field executives or managers will appear here day-by-day.'}
+                </p>
               </div>
             ) : (
-              <div className="space-y-3">
-                {activitiesQuery.data?.map((act) => (
-                  <div
-                    key={act.id}
-                    className="rounded-2xl border border-white/10 bg-slate-900/70 p-4 space-y-2.5"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <div className="flex items-center gap-2">
-                        <span className="rounded bg-sky-500/10 px-2 py-0.5 text-[11px] text-sky-400 font-bold">
-                          {act.activityType}
-                        </span>
-                        <span className="font-semibold text-white text-sm">{act.title}</span>
-                      </div>
-                      <span className="text-slate-500 text-[11px]">
-                        {new Date(act.occurredAt).toLocaleString([], {
-                          dateStyle: 'medium',
-                          timeStyle: 'short',
-                        })}
-                      </span>
-                    </div>
+              <div className="space-y-6">
+                {activityDayGroups.map(({ dayKey, items }) => {
+                  const dayInfo = getDayHeaderInfo(dayKey);
+                  const visitsCount = items.filter((a) => a.activityType === 'VISIT').length;
+                  const callsCount = items.filter((a) => a.activityType === 'CALL').length;
+                  const assignedCount = items.filter((a) => a.activityType === 'ASSIGNED').length;
 
-                    {act.leadName && (
-                      <div className="flex items-center gap-2 text-xs text-slate-300">
-                        <span className="font-medium text-white">{act.leadName}</span>
-                        {act.leadCity && <span className="text-slate-400">· {act.leadCity}</span>}
-                        {act.location && <span className="text-slate-500">({act.location})</span>}
-                      </div>
-                    )}
+                  return (
+                    <div key={dayKey} className="space-y-3">
+                      {/* Day Group Sticky Header */}
+                      <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-slate-950/95 px-4 py-2.5 backdrop-blur-md shadow-lg">
+                        <div className="flex items-center gap-2.5">
+                          <div
+                            className={`flex h-7 w-7 items-center justify-center rounded-lg ${
+                              dayInfo.isToday
+                                ? 'bg-sky-500/20 text-sky-300'
+                                : dayInfo.isYesterday
+                                ? 'bg-indigo-500/20 text-indigo-300'
+                                : 'bg-white/10 text-slate-300'
+                            }`}
+                          >
+                            <CalendarDays className="h-4 w-4" />
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm font-bold text-white">{dayInfo.title}</span>
+                              {dayInfo.isToday && (
+                                <span className="rounded bg-sky-500/20 border border-sky-400/30 px-1.5 py-0.5 text-[10px] font-bold text-sky-300 uppercase tracking-wider">
+                                  Today
+                                </span>
+                              )}
+                              {dayInfo.isYesterday && (
+                                <span className="rounded bg-indigo-500/20 border border-indigo-400/30 px-1.5 py-0.5 text-[10px] font-bold text-indigo-300 uppercase tracking-wider">
+                                  Yesterday
+                                </span>
+                              )}
+                            </div>
+                            {dayInfo.subtitle && !dayInfo.isToday && !dayInfo.isYesterday && (
+                              <p className="text-[11px] text-slate-400">{dayInfo.subtitle}</p>
+                            )}
+                          </div>
+                        </div>
 
-                    {act.description && (
-                      <p className="text-xs text-slate-300 whitespace-pre-wrap bg-slate-950/40 rounded-xl p-3 border border-white/5">
-                        {act.description}
-                      </p>
-                    )}
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-2 text-[11px] text-slate-400">
-                      <div className="flex items-center gap-3">
-                        <span className="flex items-center gap-1 font-medium text-slate-300">
-                          <User className="h-3 w-3 text-sky-400" />
-                          {act.userName} {act.userEmail ? `(${act.userEmail})` : ''}
-                        </span>
-                        {act.outcome && (
-                          <span className="rounded-md bg-emerald-500/10 px-2 py-0.5 text-emerald-400 font-medium">
-                            {act.outcome}
+                        {/* Daily Summary Badges */}
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                          <span className="rounded-md bg-white/5 border border-white/10 px-2 py-0.5 text-slate-300 font-medium">
+                            {items.length} {items.length === 1 ? 'Activity' : 'Activities'}
                           </span>
-                        )}
+                          {visitsCount > 0 && (
+                            <span className="rounded-md bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 text-emerald-400 font-medium">
+                              {visitsCount} {visitsCount === 1 ? 'Visit' : 'Visits'}
+                            </span>
+                          )}
+                          {callsCount > 0 && (
+                            <span className="rounded-md bg-sky-500/10 border border-sky-500/20 px-2 py-0.5 text-sky-400 font-medium">
+                              {callsCount} {callsCount === 1 ? 'Call' : 'Calls'}
+                            </span>
+                          )}
+                          {assignedCount > 0 && (
+                            <span className="rounded-md bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 text-amber-400 font-medium">
+                              {assignedCount} Assigned
+                            </span>
+                          )}
+                        </div>
                       </div>
-                      <Button
-                        variant="ghost"
-                        className="h-7 text-xs text-slate-400 hover:text-white px-2"
-                        onClick={() => setSelectedLeadForDetail(act.leadId)}
-                      >
-                        View Lead <ChevronRight className="ml-1 h-3 w-3" />
-                      </Button>
+
+                      {/* Day Activities List */}
+                      <div className="space-y-3 pl-2 sm:pl-3">
+                        {items.map((act) => (
+                          <div
+                            key={act.id}
+                            className="rounded-2xl border border-white/10 bg-slate-900/70 p-4 space-y-2.5 transition hover:border-white/20"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                              <div className="flex items-center gap-2">
+                                <span className="rounded bg-sky-500/10 px-2 py-0.5 text-[11px] text-sky-400 font-bold">
+                                  {act.activityType}
+                                </span>
+                                <span className="font-semibold text-white text-sm">{act.title}</span>
+                              </div>
+                              <span className="text-slate-400 text-xs font-mono">
+                                {new Date(act.occurredAt).toLocaleTimeString([], {
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })}
+                              </span>
+                            </div>
+
+                            {act.leadName && (
+                              <div className="flex items-center gap-2 text-xs text-slate-300">
+                                <span className="font-semibold text-white">{act.leadName}</span>
+                                {act.leadCity && <span className="text-slate-400">· {act.leadCity}</span>}
+                                {act.location && <span className="text-slate-500">({act.location})</span>}
+                              </div>
+                            )}
+
+                            {act.description && (
+                              <p className="text-xs text-slate-300 whitespace-pre-wrap bg-slate-950/40 rounded-xl p-3 border border-white/5">
+                                {act.description}
+                              </p>
+                            )}
+
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-2 text-[11px] text-slate-400">
+                              <div className="flex items-center gap-3">
+                                <span className="flex items-center gap-1 font-medium text-slate-300">
+                                  <User className="h-3 w-3 text-sky-400" />
+                                  {act.userName} {act.userEmail ? `(${act.userEmail})` : ''}
+                                </span>
+                                {act.outcome && (
+                                  <span className="rounded-md bg-emerald-500/10 px-2 py-0.5 text-emerald-400 font-medium">
+                                    {act.outcome}
+                                  </span>
+                                )}
+                              </div>
+                              <Button
+                                variant="ghost"
+                                className="h-7 text-xs text-slate-400 hover:text-white px-2"
+                                onClick={() => setSelectedLeadForDetail(act.leadId)}
+                              >
+                                View Lead <ChevronRight className="ml-1 h-3 w-3" />
+                              </Button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -764,93 +1037,233 @@ export function SavedLeadsPage() {
 
         {/* Tab Content 4: Field Visits */}
         {activeTab === 'visits' && (
-          <div className="space-y-4">
-            <h2 className="text-base font-semibold text-white">Recorded Field Visits & Detailed Logs</h2>
+          <div className="space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-white flex items-center gap-2">
+                  <span>Recorded Field Visits & Detailed Logs</span>
+                  <span className="rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 text-xs text-emerald-400 font-medium">
+                    {filteredVisits.length} {filteredVisits.length === 1 ? 'visit' : 'visits'}
+                  </span>
+                </h2>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Day-by-day recorded on-site client interactions, GPS pins, meeting notes, and follow-ups.
+                </p>
+              </div>
+
+              {canAssign && (
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-slate-400 font-medium">Executive:</span>
+                  <select
+                    value={selectedExecutiveId}
+                    onChange={(e) => setSelectedExecutiveId(e.target.value)}
+                    className="rounded-xl border border-white/10 bg-slate-900 px-3 py-1.5 text-xs text-white focus:border-sky-500 focus:outline-none"
+                  >
+                    <option value="all">All Executives</option>
+                    {executivesQuery.data?.map((exec) => (
+                      <option key={exec.id} value={exec.id}>
+                        {exec.displayName} ({exec.role})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
+
+            {/* Date Filter Toolbar for Visits */}
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900/60 p-3 rounded-2xl border border-white/10">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-xs font-semibold text-slate-400 mr-1 flex items-center gap-1">
+                  <Filter className="h-3.5 w-3.5 text-emerald-400" /> Filter Day:
+                </span>
+                {(['all', 'today', 'yesterday', 'week'] as const).map((filterKey) => (
+                  <Button
+                    key={filterKey}
+                    variant={visitDayFilter === filterKey ? 'primary' : 'outline'}
+                    onClick={() => {
+                      setVisitDayFilter(filterKey);
+                      setVisitCustomDate('');
+                    }}
+                    className="h-7 text-xs px-2.5 rounded-lg capitalize"
+                  >
+                    {filterKey === 'all'
+                      ? 'All Days'
+                      : filterKey === 'week'
+                      ? 'This Week'
+                      : filterKey}
+                  </Button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-slate-400">Specific Date:</span>
+                <input
+                  type="date"
+                  value={visitCustomDate}
+                  onChange={(e) => {
+                    setVisitCustomDate(e.target.value);
+                    if (e.target.value) {
+                      setVisitDayFilter('custom');
+                    } else {
+                      setVisitDayFilter('all');
+                    }
+                  }}
+                  className="rounded-lg border border-white/10 bg-slate-950 px-2 py-1 text-xs text-white focus:border-sky-500 focus:outline-none"
+                />
+                {(visitDayFilter !== 'all' || visitCustomDate) && (
+                  <button
+                    onClick={() => {
+                      setVisitDayFilter('all');
+                      setVisitCustomDate('');
+                    }}
+                    className="text-xs text-sky-400 hover:underline ml-1"
+                  >
+                    Clear Filter
+                  </button>
+                )}
+              </div>
+            </div>
+
             {visitsQuery.isPending ? (
               <p className="py-10 text-center text-sm text-slate-500">Loading visits…</p>
-            ) : visitsQuery.data?.length === 0 ? (
-              <div className="rounded-2xl border border-white/10 bg-slate-900/50 p-8 text-center text-slate-400 text-sm">
-                No field visits recorded yet.
+            ) : visitDayGroups.length === 0 ? (
+              <div className="rounded-2xl border border-white/10 bg-slate-900/50 p-8 text-center text-slate-400 text-sm space-y-2">
+                <Navigation className="h-8 w-8 text-slate-500 mx-auto opacity-50" />
+                <p className="font-semibold text-white">No field visits recorded for this date range.</p>
+                <p className="text-xs text-slate-500">
+                  {visitDayFilter !== 'all'
+                    ? 'Try selecting "All Days" or choosing a different date.'
+                    : 'Field visits recorded by executives will appear here day-by-day.'}
+                </p>
               </div>
             ) : (
-              <div className="grid gap-3 md:grid-cols-2">
-                {visitsQuery.data?.map((v) => (
-                  <div
-                    key={v.id}
-                    className="rounded-2xl border border-white/10 bg-slate-900/70 p-4 space-y-2.5 flex flex-col justify-between"
-                  >
-                    <div className="space-y-2">
-                      <div className="flex items-start justify-between gap-2 text-xs">
-                        <div>
-                          <span className="font-bold text-white text-sm flex items-center gap-1.5">
-                            <Navigation className="h-4 w-4 text-emerald-400 shrink-0" />
-                            {v.leadName || v.purpose || 'Field Visit'}
-                          </span>
-                          {v.leadName && (
-                            <p className="text-xs text-slate-400 mt-0.5 font-medium">{v.purpose}</p>
-                          )}
+              <div className="space-y-6">
+                {visitDayGroups.map(({ dayKey, items }) => {
+                  const dayInfo = getDayHeaderInfo(dayKey);
+
+                  return (
+                    <div key={dayKey} className="space-y-3">
+                      {/* Day Group Sticky Header */}
+                      <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-slate-950/95 px-4 py-2.5 backdrop-blur-md shadow-lg">
+                        <div className="flex items-center gap-2.5">
+                          <div
+                            className={`flex h-7 w-7 items-center justify-center rounded-lg ${
+                              dayInfo.isToday
+                                ? 'bg-emerald-500/20 text-emerald-300'
+                                : dayInfo.isYesterday
+                                ? 'bg-indigo-500/20 text-indigo-300'
+                                : 'bg-white/10 text-slate-300'
+                            }`}
+                          >
+                            <CalendarDays className="h-4 w-4" />
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm font-bold text-white">{dayInfo.title}</span>
+                              {dayInfo.isToday && (
+                                <span className="rounded bg-emerald-500/20 border border-emerald-400/30 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300 uppercase tracking-wider">
+                                  Today
+                                </span>
+                              )}
+                              {dayInfo.isYesterday && (
+                                <span className="rounded bg-indigo-500/20 border border-indigo-400/30 px-1.5 py-0.5 text-[10px] font-bold text-indigo-300 uppercase tracking-wider">
+                                  Yesterday
+                                </span>
+                              )}
+                            </div>
+                            {dayInfo.subtitle && !dayInfo.isToday && !dayInfo.isYesterday && (
+                              <p className="text-[11px] text-slate-400">{dayInfo.subtitle}</p>
+                            )}
+                          </div>
                         </div>
-                        <span className="rounded-md bg-emerald-500/10 px-2 py-0.5 text-xs font-semibold text-emerald-400 shrink-0">
-                          {v.outcome}
+
+                        <span className="rounded-md bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 text-xs text-emerald-400 font-medium">
+                          {items.length} {items.length === 1 ? 'Visit' : 'Visits'}
                         </span>
                       </div>
 
-                      {v.address && (
-                        <p className="text-xs text-slate-400 flex items-center gap-1">
-                          <MapPin className="h-3.5 w-3.5 text-slate-500 shrink-0" /> {v.address}
-                        </p>
-                      )}
+                      {/* Day Visits Cards Grid */}
+                      <div className="grid gap-3 md:grid-cols-2 pl-2 sm:pl-3">
+                        {items.map((v) => (
+                          <div
+                            key={v.id}
+                            className="rounded-2xl border border-white/10 bg-slate-900/70 p-4 space-y-2.5 flex flex-col justify-between transition hover:border-white/20"
+                          >
+                            <div className="space-y-2">
+                              <div className="flex items-start justify-between gap-2 text-xs">
+                                <div>
+                                  <span className="font-bold text-white text-sm flex items-center gap-1.5">
+                                    <Navigation className="h-4 w-4 text-emerald-400 shrink-0" />
+                                    {v.leadName || v.purpose || 'Field Visit'}
+                                  </span>
+                                  {v.leadName && (
+                                    <p className="text-xs text-slate-400 mt-0.5 font-medium">{v.purpose}</p>
+                                  )}
+                                </div>
+                                <span className="rounded-md bg-emerald-500/10 px-2 py-0.5 text-xs font-semibold text-emerald-400 shrink-0">
+                                  {v.outcome}
+                                </span>
+                              </div>
 
-                      {v.contactPerson && (
-                        <p className="text-xs text-slate-300">
-                          <span className="text-slate-500">Person Met:</span> {v.contactPerson}
-                        </p>
-                      )}
+                              {v.address && (
+                                <p className="text-xs text-slate-400 flex items-center gap-1">
+                                  <MapPin className="h-3.5 w-3.5 text-slate-500 shrink-0" /> {v.address}
+                                </p>
+                              )}
 
-                      {(v.checkInAt || v.checkOutAt) && (
-                        <p className="text-[11px] text-slate-400">
-                          {v.checkInAt ? `In: ${new Date(v.checkInAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}
-                          {v.checkOutAt ? ` · Out: ${new Date(v.checkOutAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}
-                        </p>
-                      )}
+                              {v.contactPerson && (
+                                <p className="text-xs text-slate-300">
+                                  <span className="text-slate-500">Person Met:</span> {v.contactPerson}
+                                </p>
+                              )}
 
-                      {v.notes && (
-                        <div className="bg-slate-950/40 rounded-xl p-3 border border-white/5">
-                          <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Field Notes</p>
-                          <p className="text-xs text-slate-300 whitespace-pre-wrap">{v.notes}</p>
-                        </div>
-                      )}
+                              {(v.checkInAt || v.checkOutAt) && (
+                                <p className="text-[11px] text-slate-400">
+                                  {v.checkInAt ? `In: ${new Date(v.checkInAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}
+                                  {v.checkOutAt ? ` · Out: ${new Date(v.checkOutAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}
+                                </p>
+                              )}
 
-                      {v.nextAction && (
-                        <p className="text-xs text-amber-300">
-                          <span className="text-amber-500 font-semibold">Next Action:</span> {v.nextAction}
-                        </p>
-                      )}
+                              {v.notes && (
+                                <div className="bg-slate-950/40 rounded-xl p-3 border border-white/5">
+                                  <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Field Notes</p>
+                                  <p className="text-xs text-slate-300 whitespace-pre-wrap">{v.notes}</p>
+                                </div>
+                              )}
 
-                      {v.nextFollowUpAt && (
-                        <p className="text-xs text-sky-300">
-                          <span className="text-sky-500 font-semibold">Next Follow-up:</span>{' '}
-                          {new Date(v.nextFollowUpAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
-                        </p>
-                      )}
-                    </div>
+                              {v.nextAction && (
+                                <p className="text-xs text-amber-300">
+                                  <span className="text-amber-500 font-semibold">Next Action:</span> {v.nextAction}
+                                </p>
+                              )}
 
-                    <div className="flex items-center justify-between border-t border-white/5 pt-2.5 text-[11px] text-slate-400">
-                      <div>
-                        <span className="font-medium text-slate-200">{v.executiveName}</span>
-                        {v.executiveEmail && <span className="text-slate-500"> ({v.executiveEmail})</span>}
-                        <span className="text-slate-500"> · {v.visitDate}</span>
+                              {v.nextFollowUpAt && (
+                                <p className="text-xs text-sky-300">
+                                  <span className="text-sky-500 font-semibold">Next Follow-up:</span>{' '}
+                                  {new Date(v.nextFollowUpAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+                                </p>
+                              )}
+                            </div>
+
+                            <div className="flex items-center justify-between border-t border-white/5 pt-2.5 text-[11px] text-slate-400">
+                              <div>
+                                <span className="font-medium text-slate-200">{v.executiveName}</span>
+                                {v.executiveEmail && <span className="text-slate-500"> ({v.executiveEmail})</span>}
+                              </div>
+                              <Button
+                                variant="ghost"
+                                className="h-7 text-xs text-slate-400 hover:text-white px-2"
+                                onClick={() => setSelectedLeadForDetail(v.leadId)}
+                              >
+                                Details <ChevronRight className="ml-1 h-3 w-3" />
+                              </Button>
+                            </div>
+                          </div>
+                        ))}
                       </div>
-                      <Button
-                        variant="ghost"
-                        className="h-7 text-xs text-slate-400 hover:text-white px-2"
-                        onClick={() => setSelectedLeadForDetail(v.leadId)}
-                      >
-                        Details <ChevronRight className="ml-1 h-3 w-3" />
-                      </Button>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

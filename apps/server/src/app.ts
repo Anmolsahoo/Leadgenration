@@ -61,7 +61,11 @@ export function createApp(dependencies: AppDependencies = {}): Express {
   app.use(
     cors({
       origin(origin, callback) {
-        if (origin === undefined || env.corsAllowedOrigins.includes(origin)) {
+        if (
+          origin === undefined ||
+          env.corsAllowedOrigins.includes(origin) ||
+          (env.NODE_ENV === 'development' && /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|172\.\d+\.\d+\.\d+)(:\d+)?$/.test(origin))
+        ) {
           callback(null, true);
           return;
         }

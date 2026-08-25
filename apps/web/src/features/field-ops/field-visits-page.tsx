@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Calendar, CheckCircle2, Clock, MapPin, Plus, UserCheck, XCircle } from "lucide-react";
-import { useState } from "react";
+import { Calendar, CalendarDays, CheckCircle2, Clock, MapPin, Plus, UserCheck, XCircle } from "lucide-react";
+import { useMemo, useState } from "react";
 import { approveFieldVisit, cancelFieldVisit, completeFieldVisit, createFieldVisit, listExecutives, listFieldVisits, listManagers } from "../../lib/api";
 import type { CreateFieldVisitRequest, FieldVisit } from "@leadsphere/contracts";
 import { useCurrentUser } from "../auth/auth-hooks";
@@ -14,12 +14,50 @@ const statusConfig: Record<FieldVisit["status"], { label: string; icon: React.El
   CANCELLED: { label: "Cancelled", icon: XCircle, color: "text-red-400", bg: "bg-red-500/15" },
 };
 
+function toDayKey(dateStr?: string | null): string {
+  if (!dateStr) return 'unknown';
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return 'unknown';
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function getDayHeaderInfo(dayKey: string): { title: string; subtitle: string; isToday: boolean; isYesterday: boolean } {
+  if (dayKey === 'unknown') {
+    return { title: 'Other Dates', subtitle: '', isToday: false, isYesterday: false };
+  }
+  const [y, m, d] = dayKey.split('-');
+  const targetDate = new Date(Number(y), Number(m) - 1, Number(d));
+
+  const now = new Date();
+  const todayKey = toDayKey(now.toISOString());
+
+  const yest = new Date();
+  yest.setDate(now.getDate() - 1);
+  const yestKey = toDayKey(yest.toISOString());
+
+  const weekday = targetDate.toLocaleDateString('en-US', { weekday: 'long' });
+  const formatted = targetDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+
+  if (dayKey === todayKey) {
+    return { title: 'Today', subtitle: `${weekday}, ${formatted}`, isToday: true, isYesterday: false };
+  }
+  if (dayKey === yestKey) {
+    return { title: 'Yesterday', subtitle: `${weekday}, ${formatted}`, isToday: false, isYesterday: true };
+  }
+  return { title: `${weekday}, ${formatted}`, subtitle: formatted, isToday: false, isYesterday: false };
+}
+
 export function FieldVisitsPage() {
   const currentUser = useCurrentUser();
   const role = currentUser.data?.user?.role;
   const userId = currentUser.data?.user?.id;
   const [statusFilter, setStatusFilter] = useState("all");
   const [managerFilter, setManagerFilter] = useState("all");
+  const [dayFilter, setDayFilter] = useState<'all' | 'today' | 'yesterday' | 'week' | 'custom'>('all');
+  const [customDate, setCustomDate] = useState('');
   const [showCreate, setShowCreate] = useState(false);
   const [showManualLead, setShowManualLead] = useState(false);
   const [completeVisitId, setCompleteVisitId] = useState<string | null>(null);
@@ -90,12 +128,50 @@ export function FieldVisitsPage() {
     }
   };
 
+  const filteredVisits = useMemo(() => {
+    if (dayFilter === 'all') return visits;
+    const now = new Date();
+    const todayKey = toDayKey(now.toISOString());
+    const yest = new Date();
+    yest.setDate(now.getDate() - 1);
+    const yestKey = toDayKey(yest.toISOString());
+    const sevenDaysAgo = new Date();
+    sevenDaysAgo.setDate(now.getDate() - 7);
+    sevenDaysAgo.setHours(0, 0, 0, 0);
+
+    return visits.filter((v) => {
+      const raw = v.scheduledDate || v.createdAt;
+      if (!raw) return false;
+      const itemDay = toDayKey(raw);
+      if (dayFilter === 'today') return itemDay === todayKey;
+      if (dayFilter === 'yesterday') return itemDay === yestKey;
+      if (dayFilter === 'custom') return customDate ? itemDay === customDate : true;
+      if (dayFilter === 'week') {
+        const itemDate = new Date(raw);
+        return itemDate >= sevenDaysAgo && itemDate <= now;
+      }
+      return true;
+    });
+  }, [visits, dayFilter, customDate]);
+
+  const visitDayGroups = useMemo(() => {
+    const map: Record<string, FieldVisit[]> = {};
+    for (const v of filteredVisits) {
+      const key = toDayKey(v.scheduledDate || v.createdAt);
+      if (!map[key]) map[key] = [];
+      map[key].push(v);
+    }
+    return Object.keys(map)
+      .sort((a, b) => b.localeCompare(a))
+      .map((dayKey) => ({ dayKey, items: map[dayKey]! }));
+  }, [filteredVisits]);
+
   return (
     <div className="p-6 lg:p-8 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-white">Field Visits</h1>
-          <p className="text-sm text-slate-400">Track and manage client visits assigned to field executives.</p>
+          <p className="text-sm text-slate-400">Track and manage client visits assigned to field executives day-by-day.</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <button
@@ -115,94 +191,202 @@ export function FieldVisitsPage() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex items-center gap-1 rounded-xl bg-white/[.04] p-1 border border-white/5">
-          {["all", "SCHEDULED", "PENDING_APPROVAL", "COMPLETED", "CANCELLED"].map((st) => (
-            <button
-              key={st}
-              onClick={() => setStatusFilter(st)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                statusFilter === st ? "bg-white/10 text-white" : "text-slate-400 hover:text-white"
-              }`}
-            >
-              {st === "all" ? "All" : st === "PENDING_APPROVAL" ? "Pending Review" : st.charAt(0) + st.slice(1).toLowerCase()}
-            </button>
-          ))}
+      {/* Filter Row: Statuses, Day Filter, and Manager selector */}
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900/60 p-3 rounded-2xl border border-white/10">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1 rounded-xl bg-white/[.04] p-1 border border-white/5">
+            {["all", "SCHEDULED", "PENDING_APPROVAL", "COMPLETED", "CANCELLED"].map((st) => (
+              <button
+                key={st}
+                onClick={() => setStatusFilter(st)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                  statusFilter === st ? "bg-white/10 text-white" : "text-slate-400 hover:text-white"
+                }`}
+              >
+                {st === "all" ? "All Status" : st === "PENDING_APPROVAL" ? "Pending Review" : st.charAt(0) + st.slice(1).toLowerCase()}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-1 rounded-xl bg-white/[.04] p-1 border border-white/5">
+            {(['all', 'today', 'yesterday', 'week'] as const).map((filterKey) => (
+              <button
+                key={filterKey}
+                onClick={() => {
+                  setDayFilter(filterKey);
+                  setCustomDate('');
+                }}
+                className={`rounded-lg px-2.5 py-1.5 text-xs font-medium capitalize transition ${
+                  dayFilter === filterKey ? "bg-emerald-500/20 text-emerald-300 font-semibold" : "text-slate-400 hover:text-white"
+                }`}
+              >
+                {filterKey === 'all'
+                  ? 'All Days'
+                  : filterKey === 'week'
+                  ? 'This Week'
+                  : filterKey}
+              </button>
+            ))}
+          </div>
         </div>
 
-        {role === "ADMIN" && managers.length > 0 && (
-          <select
-            value={managerFilter}
-            onChange={(e) => setManagerFilter(e.target.value)}
-            className="rounded-xl border border-white/10 bg-white/[.05] px-3 py-1.5 text-xs text-white focus:outline-none"
-          >
-            <option value="all">All Managers</option>
-            {managers.map((m) => (
-              <option key={m.id} value={m.id}>{m.displayName}</option>
-            ))}
-          </select>
-        )}
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-slate-400">Specific Date:</span>
+            <input
+              type="date"
+              value={customDate}
+              onChange={(e) => {
+                setCustomDate(e.target.value);
+                if (e.target.value) {
+                  setDayFilter('custom');
+                } else {
+                  setDayFilter('all');
+                }
+              }}
+              className="rounded-lg border border-white/10 bg-slate-950 px-2 py-1 text-xs text-white focus:border-sky-500 focus:outline-none"
+            />
+            {(dayFilter !== 'all' || customDate) && (
+              <button
+                onClick={() => {
+                  setDayFilter('all');
+                  setCustomDate('');
+                }}
+                className="text-xs text-sky-400 hover:underline"
+              >
+                Reset
+              </button>
+            )}
+          </div>
+
+          {role === "ADMIN" && managers.length > 0 && (
+            <select
+              value={managerFilter}
+              onChange={(e) => setManagerFilter(e.target.value)}
+              className="rounded-xl border border-white/10 bg-white/[.05] px-3 py-1.5 text-xs text-white focus:outline-none"
+            >
+              <option value="all">All Managers</option>
+              {managers.map((m) => (
+                <option key={m.id} value={m.id}>{m.displayName}</option>
+              ))}
+            </select>
+          )}
+        </div>
       </div>
 
       {isLoading ? (
         <div className="p-8 text-center text-slate-500">Loading visits...</div>
+      ) : visitDayGroups.length === 0 ? (
+        <div className="rounded-2xl border border-white/10 bg-white/[.03] p-12 text-center space-y-2">
+          <Calendar className="h-8 w-8 text-slate-500 mx-auto opacity-50" />
+          <p className="text-slate-400 text-sm font-semibold">No visits found for the selected day or status.</p>
+        </div>
       ) : (
-        <div className="space-y-3">
-          {visits.map((visit) => {
-            const cfg = statusConfig[visit.status] ?? statusConfig.SCHEDULED;
-            const Icon = cfg.icon;
+        <div className="space-y-6">
+          {visitDayGroups.map(({ dayKey, items }) => {
+            const dayInfo = getDayHeaderInfo(dayKey);
+
             return (
-              <div key={visit.id} className="rounded-2xl border border-white/10 bg-white/[.03] p-4 hover:border-white/20 transition">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex items-start gap-3 min-w-0">
-                    <div className={`mt-0.5 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg ${cfg.bg}`}>
-                      <Icon className={`h-4 w-4 ${cfg.color}`} />
+              <div key={dayKey} className="space-y-3">
+                {/* Day Section Header */}
+                <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-slate-950/95 px-4 py-2.5 backdrop-blur-md shadow-lg">
+                  <div className="flex items-center gap-2.5">
+                    <div
+                      className={`flex h-7 w-7 items-center justify-center rounded-lg ${
+                        dayInfo.isToday
+                          ? 'bg-emerald-500/20 text-emerald-300'
+                          : dayInfo.isYesterday
+                          ? 'bg-indigo-500/20 text-indigo-300'
+                          : 'bg-white/10 text-slate-300'
+                      }`}
+                    >
+                      <CalendarDays className="h-4 w-4" />
                     </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-semibold text-white text-sm">{visit.purpose || "Client Visit"}</span>
-                        {visit.executiveName && <span className="text-xs text-slate-400">· Assigned: {visit.executiveName}</span>}
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-bold text-white">{dayInfo.title}</span>
+                        {dayInfo.isToday && (
+                          <span className="rounded bg-emerald-500/20 border border-emerald-400/30 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300 uppercase tracking-wider">
+                            Today
+                          </span>
+                        )}
+                        {dayInfo.isYesterday && (
+                          <span className="rounded bg-indigo-500/20 border border-indigo-400/30 px-1.5 py-0.5 text-[10px] font-bold text-indigo-300 uppercase tracking-wider">
+                            Yesterday
+                          </span>
+                        )}
                       </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-400">
-                        <span className="flex items-center gap-1"><Calendar className="h-3 w-3" />{visit.scheduledDate} {visit.scheduledTime ?? ""}</span>
-                        {visit.visitAddress && <span className="flex items-center gap-1"><MapPin className="h-3 w-3" />{visit.visitAddress}</span>}
-                        {visit.teamName && <span>Team: {visit.teamName}</span>}
-                        {visit.managerName && <span className="rounded bg-white/[.06] px-1.5 py-0.5 text-[11px] text-slate-300">Manager: {visit.managerName}</span>}
-                      </div>
+                      {dayInfo.subtitle && !dayInfo.isToday && !dayInfo.isYesterday && (
+                        <p className="text-[11px] text-slate-400">{dayInfo.subtitle}</p>
+                      )}
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 flex-shrink-0">
-                    <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${cfg.bg} ${cfg.color}`}>{cfg.label}</span>
-                    {visit.status === "PENDING_APPROVAL" && (role === "ADMIN" || role === "LEAD_EXECUTIVE_MANAGER") && (
-                      <button
-                        onClick={() => approveMutation.mutate(visit.id)}
-                        disabled={approveMutation.isPending}
-                        className="rounded-lg bg-emerald-500/20 border border-emerald-500/30 px-3 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/30 flex items-center gap-1"
-                      >
-                        <CheckCircle2 className="h-3.5 w-3.5" /> Approve Visit
-                      </button>
-                    )}
-                    {visit.status !== "COMPLETED" && visit.status !== "CANCELLED" && visit.status !== "PENDING_APPROVAL" && role === "FIELD_EXECUTIVE" && visit.executiveId === userId && (
-                      <button onClick={() => setCompleteVisitId(visit.id)} className="rounded-lg bg-emerald-500/15 px-3 py-1.5 text-xs font-medium text-emerald-400 hover:bg-emerald-500/25">
-                        Mark Complete
-                      </button>
-                    )}
-                    {visit.status !== "COMPLETED" && visit.status !== "CANCELLED" && (role === "ADMIN" || role === "LEAD_EXECUTIVE_MANAGER") && (
-                      <button onClick={() => cancelMutation.mutate(visit.id)} className="rounded-lg bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-400 hover:bg-red-500/20">Cancel</button>
-                    )}
-                  </div>
+
+                  <span className="rounded-md bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 text-xs text-emerald-400 font-medium">
+                    {items.length} {items.length === 1 ? 'Visit' : 'Visits'}
+                  </span>
                 </div>
-                {visit.notes && <p className="mt-2 text-sm text-slate-500 border-t border-white/5 pt-2">{visit.notes}</p>}
-                {(visit.status === "COMPLETED" || visit.status === "PENDING_APPROVAL") && visit.completionNotes && (
-                  <p className="mt-2 text-sm text-emerald-400/80 border-t border-white/5 pt-2">
-                    {visit.status === "COMPLETED" ? "✓ Approved Outcome: " : "Submitted Notes: "}
-                    {visit.completionNotes}
-                  </p>
-                )}
+
+                {/* Day Visits List */}
+                <div className="space-y-3 pl-2 sm:pl-3">
+                  {items.map((visit) => {
+                    const cfg = statusConfig[visit.status] ?? statusConfig.SCHEDULED;
+                    const Icon = cfg.icon;
+                    return (
+                      <div key={visit.id} className="rounded-2xl border border-white/10 bg-white/[.03] p-4 hover:border-white/20 transition">
+                        <div className="flex items-start justify-between gap-4">
+                          <div className="flex items-start gap-3 min-w-0">
+                            <div className={`mt-0.5 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg ${cfg.bg}`}>
+                              <Icon className={`h-4 w-4 ${cfg.color}`} />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-semibold text-white text-sm">{visit.purpose || "Client Visit"}</span>
+                                {visit.executiveName && <span className="text-xs text-slate-400">· Assigned: {visit.executiveName}</span>}
+                              </div>
+                              <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-400">
+                                <span className="flex items-center gap-1"><Calendar className="h-3 w-3" />{visit.scheduledDate} {visit.scheduledTime ?? ""}</span>
+                                {visit.visitAddress && <span className="flex items-center gap-1"><MapPin className="h-3 w-3" />{visit.visitAddress}</span>}
+                                {visit.teamName && <span>Team: {visit.teamName}</span>}
+                                {visit.managerName && <span className="rounded bg-white/[.06] px-1.5 py-0.5 text-[11px] text-slate-300">Manager: {visit.managerName}</span>}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 flex-shrink-0">
+                            <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${cfg.bg} ${cfg.color}`}>{cfg.label}</span>
+                            {visit.status === "PENDING_APPROVAL" && (role === "ADMIN" || role === "LEAD_EXECUTIVE_MANAGER") && (
+                              <button
+                                onClick={() => approveMutation.mutate(visit.id)}
+                                disabled={approveMutation.isPending}
+                                className="rounded-lg bg-emerald-500/20 border border-emerald-500/30 px-3 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/30 flex items-center gap-1"
+                              >
+                                <CheckCircle2 className="h-3.5 w-3.5" /> Approve Visit
+                              </button>
+                            )}
+                            {visit.status !== "COMPLETED" && visit.status !== "CANCELLED" && visit.status !== "PENDING_APPROVAL" && role === "FIELD_EXECUTIVE" && visit.executiveId === userId && (
+                              <button onClick={() => setCompleteVisitId(visit.id)} className="rounded-lg bg-emerald-500/15 px-3 py-1.5 text-xs font-medium text-emerald-400 hover:bg-emerald-500/25">
+                                Mark Complete
+                              </button>
+                            )}
+                            {visit.status !== "COMPLETED" && visit.status !== "CANCELLED" && (role === "ADMIN" || role === "LEAD_EXECUTIVE_MANAGER") && (
+                              <button onClick={() => cancelMutation.mutate(visit.id)} className="rounded-lg bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-400 hover:bg-red-500/20">Cancel</button>
+                            )}
+                          </div>
+                        </div>
+                        {visit.notes && <p className="mt-2 text-sm text-slate-500 border-t border-white/5 pt-2">{visit.notes}</p>}
+                        {(visit.status === "COMPLETED" || visit.status === "PENDING_APPROVAL") && visit.completionNotes && (
+                          <p className="mt-2 text-sm text-emerald-400/80 border-t border-white/5 pt-2">
+                            {visit.status === "COMPLETED" ? "✓ Approved Outcome: " : "Submitted Notes: "}
+                            {visit.completionNotes}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             );
           })}
-          {visits.length === 0 && <div className="rounded-2xl border border-white/10 bg-white/[.03] p-12 text-center"><p className="text-slate-500">No visits found.</p></div>}
         </div>
       )}
 

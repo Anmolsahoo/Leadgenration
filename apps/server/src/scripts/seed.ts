@@ -21,6 +21,20 @@ const usersToSeed = [
     status: 'ACTIVE' as const,
   },
   {
+    email: 'senpa@gmail.com',
+    password: DEFAULT_PASSWORD,
+    displayName: 'Ranjan Sharma',
+    role: 'LEAD_EXECUTIVE_MANAGER' as const,
+    status: 'ACTIVE' as const,
+  },
+  {
+    email: 'manager@leadsphere.com',
+    password: DEFAULT_PASSWORD,
+    displayName: 'Lead Executive Manager',
+    role: 'LEAD_EXECUTIVE_MANAGER' as const,
+    status: 'ACTIVE' as const,
+  },
+  {
     email: 'executive@leadsphere.com',
     password: DEFAULT_PASSWORD,
     displayName: 'Alex Executive',
@@ -31,7 +45,7 @@ const usersToSeed = [
     email: 'executive2@leadsphere.com',
     password: DEFAULT_PASSWORD,
     displayName: 'Sarah Field Lead',
-    role: 'EXECUTIVE' as const,
+    role: 'FIELD_EXECUTIVE' as const,
     status: 'ACTIVE' as const,
   },
   {

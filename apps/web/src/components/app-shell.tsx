@@ -185,25 +185,23 @@ export function AppShell({ children }: PropsWithChildren) {
   }
 
   const profile = (
-    <div className="rounded-2xl border border-white/10 bg-white/[.03] p-3">
-      <div className="mb-3">
-        <Button
-          onClick={() => setShowGlobalManualLead(true)}
-          className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-xs h-9 gap-2 shadow-lg shadow-emerald-950/40"
-        >
-          <Plus className="h-4 w-4" />
-          Capture Lead
-        </Button>
+    <div className="rounded-2xl border border-white/10 bg-white/[.03] p-3 flex-shrink-0">
+      <div className="flex items-center gap-2.5">
+        <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-sky-500/20 text-sky-300 font-bold text-xs border border-sky-400/30">
+          {(user?.displayName || user?.email || 'U').charAt(0).toUpperCase()}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-xs font-semibold text-white">{user?.displayName || 'User'}</p>
+          <p className="truncate text-[11px] text-slate-400">{user?.email}</p>
+        </div>
       </div>
-      <p className="truncate text-sm font-semibold text-white">{user?.displayName}</p>
-      <p className="mt-0.5 truncate text-xs text-slate-500">{user?.email}</p>
       <Button
-        className="mt-3 w-full justify-start"
+        className="mt-2.5 w-full justify-start text-xs h-7 px-2.5 text-slate-400 hover:text-white"
         disabled={logout.isPending}
         onClick={() => void handleLogout()}
         variant="ghost"
       >
-        <LogOut className="h-4 w-4" />
+        <LogOut className="h-3.5 w-3.5 mr-1.5" />
         {logout.isPending ? 'Logging out…' : 'Logout'}
       </Button>
     </div>
@@ -219,17 +217,32 @@ export function AppShell({ children }: PropsWithChildren) {
       </div>
 
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 border-r border-white/10 bg-slate-950/80 p-4 backdrop-blur-2xl lg:flex lg:flex-col shadow-2xl">
-        <NavLink aria-label="LeadSphere dashboard" className="px-2 py-2" to="/dashboard">
-          <BrandLogo />
-        </NavLink>
-        <div className="my-5 h-px bg-white/10" />
-        <div className="flex-1">
-          <p className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[.24em] text-slate-500">
+        <div className="flex-shrink-0">
+          <NavLink aria-label="LeadSphere dashboard" className="block px-2 py-1" to="/dashboard">
+            <BrandLogo />
+          </NavLink>
+          <div className="mt-3 mb-3">
+            <Button
+              onClick={() => setShowGlobalManualLead(true)}
+              className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs h-9 gap-2 shadow-lg shadow-emerald-950/40 rounded-xl transition"
+            >
+              <Plus className="h-4 w-4" />
+              Capture Lead
+            </Button>
+          </div>
+          <div className="h-px bg-white/10 mb-3" />
+        </div>
+
+        <div className="flex-1 overflow-y-auto min-h-0 pr-1 space-y-3 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.15)_transparent]">
+          <p className="px-3 text-[10px] font-semibold uppercase tracking-[.24em] text-slate-500">
             Workspace
           </p>
           <NavigationLinks userRole={user?.role} />
         </div>
-        {profile}
+
+        <div className="flex-shrink-0 pt-3 border-t border-white/10 mt-2">
+          {profile}
+        </div>
       </aside>
 
       <header className="fixed inset-x-0 top-0 z-40 flex h-16 items-center justify-between border-b border-white/10 bg-slate-950/75 px-4 backdrop-blur-2xl lg:hidden shadow-lg">
@@ -259,11 +272,25 @@ export function AppShell({ children }: PropsWithChildren) {
 
       {mobileOpen ? (
         <div className="fixed inset-0 z-30 bg-slate-950/80 pt-16 backdrop-blur-md lg:hidden">
-          <aside className="ml-auto flex h-full w-[min(86vw,320px)] flex-col border-l border-white/10 bg-slate-950/95 p-5 shadow-2xl backdrop-blur-2xl">
-            <div className="flex-1">
+          <aside className="ml-auto flex h-full w-[min(86vw,320px)] flex-col border-l border-white/10 bg-slate-950/95 p-4 shadow-2xl backdrop-blur-2xl">
+            <div className="mb-3 flex-shrink-0">
+              <Button
+                onClick={() => {
+                  setMobileOpen(false);
+                  setShowGlobalManualLead(true);
+                }}
+                className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs h-9 gap-2 shadow-lg shadow-emerald-950/40 rounded-xl"
+              >
+                <Plus className="h-4 w-4" />
+                Capture Lead
+              </Button>
+            </div>
+            <div className="flex-1 overflow-y-auto min-h-0 pr-1 space-y-3 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.15)_transparent]">
               <NavigationLinks onNavigate={() => setMobileOpen(false)} userRole={user?.role} />
             </div>
-            {profile}
+            <div className="flex-shrink-0 pt-3 border-t border-white/10 mt-2">
+              {profile}
+            </div>
           </aside>
         </div>
       ) : null}

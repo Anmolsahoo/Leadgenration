@@ -92,13 +92,14 @@ export class DuplicateDetectionService {
 
     for (const doc of candidateDocs) {
       const snap = (doc.businessSnapshot ?? {}) as Record<string, unknown>;
-      const existingName = String(snap.name ?? '');
+      const existingName = typeof snap.name === 'string' ? snap.name : '';
       const existingNormName = normalizeBusinessName(existingName);
-      const existingPhone = String(snap.phone ?? snap.mobile ?? '');
+      const rawPhone = typeof snap.phone === 'string' ? snap.phone : typeof snap.mobile === 'string' ? snap.mobile : '';
+      const existingPhone = rawPhone;
       const existingNormPhone = normalizePhoneNumber(existingPhone);
-      const existingAddressObj = (snap.address ?? {}) as Record<string, unknown>;
-      const existingAddress = String(existingAddressObj.fullAddress ?? snap.address ?? '');
-      const existingCity = String(existingAddressObj.city ?? '');
+      const existingAddressObj = (typeof snap.address === 'object' && snap.address !== null ? snap.address : {}) as Record<string, unknown>;
+      const existingAddress = typeof existingAddressObj.fullAddress === 'string' ? existingAddressObj.fullAddress : typeof snap.address === 'string' ? snap.address : '';
+      const existingCity = typeof existingAddressObj.city === 'string' ? existingAddressObj.city : '';
       const existingNormCity = normalizeCityName(existingCity);
       const existingLat = typeof snap.latitude === 'number' ? snap.latitude : null;
       const existingLon = typeof snap.longitude === 'number' ? snap.longitude : null;
@@ -157,8 +158,8 @@ export class DuplicateDetectionService {
           distanceMeters,
           matchReason,
           similarityScore,
-          status: (doc.status as DuplicateLeadMatch['status']) ?? 'NEW',
-          assignedToName: (doc.assignedPerson as string) || null,
+          status: doc.status,
+          assignedToName: typeof doc.assignedPerson === 'string' ? doc.assignedPerson : null,
           createdAt: doc.createdAt instanceof Date ? doc.createdAt.toISOString() : new Date().toISOString(),
         });
       }

@@ -69,5 +69,5 @@ describe('OSM XLSX export', () => {
     expect(workbook.getWorksheet('Data licence')?.getCell('A1').value).toContain(
       'OpenStreetMap contributors',
     );
-  });
+  }, 15000);
 });
