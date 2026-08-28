@@ -59,7 +59,7 @@ export function SearchPage() {
     },
   });
   const radiusMeters = watch('radiusMeters');
-  const selectedCategory = watch('category') as string;
+  const selectedCategory = watch('category');
 
   function handleLocationChange(value: SelectedLocation | undefined) {
     setLocation(value);
@@ -167,13 +167,14 @@ export function SearchPage() {
                     id="businessType"
                     {...register('businessType')}
                   >
-                    {(CATEGORY_TYPES[selectedCategory as keyof typeof CATEGORY_TYPES] ?? CATEGORY_TYPES['Food & Hospitality']).map(
-                      (type: string) => (
-                        <option key={type} value={type}>
-                          {formatBusinessType(type)}
-                        </option>
-                      ),
-                    )}
+                    {(
+                      CATEGORY_TYPES[selectedCategory as keyof typeof CATEGORY_TYPES] ??
+                      CATEGORY_TYPES['Food & Hospitality']
+                    ).map((type: string) => (
+                      <option key={type} value={type}>
+                        {formatBusinessType(type)}
+                      </option>
+                    ))}
                   </select>
                 )}
                 {errors.businessType ? (

@@ -617,7 +617,10 @@ export function SearchResultsPage() {
                         void saveLead(search.id, business)
                           .then(() => {
                             setActionMessage(`${business.name} saved to your CRM.`);
-                            toast.success('Lead Saved', `${business.name} has been added to your CRM.`);
+                            toast.success(
+                              'Lead Saved',
+                              `${business.name} has been added to your CRM.`,
+                            );
                             void queryClient.invalidateQueries({ queryKey: ['saved-leads'] });
                             void queryClient.invalidateQueries({ queryKey: ['lead-overview'] });
                           })

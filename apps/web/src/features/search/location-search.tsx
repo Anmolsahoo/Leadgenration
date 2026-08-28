@@ -18,7 +18,10 @@ export function LocationSearch({ onChange }: LocationSearchProps) {
 
   async function submit() {
     const trimmedQuery = query.trim();
-    if (selectedQuery && (trimmedQuery === selectedQuery || selectedQuery.startsWith(trimmedQuery))) {
+    if (
+      selectedQuery &&
+      (trimmedQuery === selectedQuery || selectedQuery.startsWith(trimmedQuery))
+    ) {
       setError(undefined);
       setResults([]);
       return;
@@ -35,11 +38,16 @@ export function LocationSearch({ onChange }: LocationSearchProps) {
       if (nextResults.length === 0)
         setError('No matching locations were found. Try a nearby landmark, postal code, or city.');
     } catch (requestError) {
-      const message = requestError instanceof ApiClientError ? requestError.message : String(requestError);
+      const message =
+        requestError instanceof ApiClientError ? requestError.message : String(requestError);
       if (message.includes('429') || message.includes('Rate limit')) {
         setError('Too many search requests. Please wait a few seconds and try again.');
       } else {
-        setError(message && message !== 'Location search failed.' ? message : 'Could not find location. Try typing a city or landmark name.');
+        setError(
+          message && message !== 'Location search failed.'
+            ? message
+            : 'Could not find location. Try typing a city or landmark name.',
+        );
       }
     } finally {
       setLoading(false);
@@ -122,7 +130,9 @@ export function LocationSearch({ onChange }: LocationSearchProps) {
             </button>
           ))}
           <p className="px-4 py-2 text-xs text-slate-500">
-            {results[0]?.type === 'google_geocode' ? 'Powered by Google Maps' : '© OpenStreetMap contributors'}
+            {results[0]?.type === 'google_geocode'
+              ? 'Powered by Google Maps'
+              : '© OpenStreetMap contributors'}
           </p>
         </div>
       ) : null}

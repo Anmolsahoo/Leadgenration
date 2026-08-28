@@ -291,10 +291,20 @@ export type LeadStatus = z.infer<typeof leadStatusSchema>;
 export const leadPrioritySchema = z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL', 'URGENT']);
 export type LeadPriority = z.infer<typeof leadPrioritySchema>;
 
-export const leadAssignmentStatusSchema = z.enum(['ACTIVE', 'REASSIGNED', 'COMPLETED', 'CANCELLED']);
+export const leadAssignmentStatusSchema = z.enum([
+  'ACTIVE',
+  'REASSIGNED',
+  'COMPLETED',
+  'CANCELLED',
+]);
 export type LeadAssignmentStatus = z.infer<typeof leadAssignmentStatusSchema>;
 
-export const leadApprovalStatusSchema = z.enum(['NONE', 'PENDING_APPROVAL', 'APPROVED', 'REJECTED']);
+export const leadApprovalStatusSchema = z.enum([
+  'NONE',
+  'PENDING_APPROVAL',
+  'APPROVED',
+  'REJECTED',
+]);
 export type LeadApprovalStatus = z.infer<typeof leadApprovalStatusSchema>;
 
 export const leadAssignmentSchema = z.object({
@@ -500,20 +510,10 @@ export const leadOverviewStatsSchema = z.object({
 });
 export type LeadOverviewStats = z.infer<typeof leadOverviewStatsSchema>;
 
-export const leadSourceSchema = z.enum([
-  'manual',
-  'google_maps',
-  'field_visit',
-  'import',
-  'other',
-]);
+export const leadSourceSchema = z.enum(['manual', 'google_maps', 'field_visit', 'import', 'other']);
 export type LeadSource = z.infer<typeof leadSourceSchema>;
 
-export const leadLocationSourceSchema = z.enum([
-  'manual_pin',
-  'google_places',
-  'geocoded',
-]);
+export const leadLocationSourceSchema = z.enum(['manual_pin', 'google_places', 'geocoded']);
 export type LeadLocationSource = z.infer<typeof leadLocationSourceSchema>;
 
 export const createManualLeadRequestSchema = z.object({
@@ -703,7 +703,13 @@ export const exportHistoryItemSchema = z.object({
 });
 export type ExportHistoryItem = z.infer<typeof exportHistoryItemSchema>;
 
-export const userRoleSchema = z.enum(['USER', 'ADMIN', 'EXECUTIVE', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE']);
+export const userRoleSchema = z.enum([
+  'USER',
+  'ADMIN',
+  'EXECUTIVE',
+  'LEAD_EXECUTIVE_MANAGER',
+  'FIELD_EXECUTIVE',
+]);
 export type UserRole = z.infer<typeof userRoleSchema>;
 
 export const authUserSchema = z.object({
@@ -863,7 +869,13 @@ export type AccessCodeCreated = z.infer<typeof accessCodeCreatedSchema>;
 
 // ─── Field Visit ─────────────────────────────────────────────────────────────
 
-export const fieldVisitStatusSchema = z.enum(['SCHEDULED', 'PENDING', 'PENDING_APPROVAL', 'COMPLETED', 'CANCELLED']);
+export const fieldVisitStatusSchema = z.enum([
+  'SCHEDULED',
+  'PENDING',
+  'PENDING_APPROVAL',
+  'COMPLETED',
+  'CANCELLED',
+]);
 export type FieldVisitStatus = z.infer<typeof fieldVisitStatusSchema>;
 
 export const fieldVisitSchema = z.object({

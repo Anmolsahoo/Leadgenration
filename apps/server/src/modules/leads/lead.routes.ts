@@ -59,8 +59,18 @@ export interface LeadOperations {
   checkDuplicates(input: CheckLeadDuplicateRequest): Promise<CheckLeadDuplicateResponse>;
   update(userId: string, role: string, id: string, input: UpdateLeadRequest): Promise<SavedLead>;
   assign(adminUserId: string, leadId: string, input: AssignLeadRequest): Promise<SavedLead>;
-  approveWork(managerUserId: string, role: string, leadId: string, note?: string): Promise<SavedLead>;
-  rejectWork(managerUserId: string, role: string, leadId: string, reason: string): Promise<SavedLead>;
+  approveWork(
+    managerUserId: string,
+    role: string,
+    leadId: string,
+    note?: string,
+  ): Promise<SavedLead>;
+  rejectWork(
+    managerUserId: string,
+    role: string,
+    leadId: string,
+    reason: string,
+  ): Promise<SavedLead>;
   recordActivity(
     userId: string,
     role: string,
@@ -77,7 +87,11 @@ export interface LeadOperations {
     userId: string,
     role: string,
     leadId?: string,
-    filters?: { executiveId?: string | undefined; type?: string | undefined; limit?: number | undefined },
+    filters?: {
+      executiveId?: string | undefined;
+      type?: string | undefined;
+      limit?: number | undefined;
+    },
   ): Promise<LeadActivity[]>;
   getVisits(
     userId: string,
@@ -136,14 +150,18 @@ export function createLeadRouter(
   );
 
   router.get('/executives', async (request, response) =>
-    response.json({ executives: await service.getExecutives(request.authUser?.id, request.authUser?.role) }),
+    response.json({
+      executives: await service.getExecutives(request.authUser?.id, request.authUser?.role),
+    }),
   );
 
   router.get('/activity', async (request, response) => {
     const filters = {
-      executiveId: typeof request.query.executiveId === 'string' ? request.query.executiveId : undefined,
+      executiveId:
+        typeof request.query.executiveId === 'string' ? request.query.executiveId : undefined,
       type: typeof request.query.type === 'string' ? request.query.type : undefined,
-      limit: typeof request.query.limit === 'string' ? parseInt(request.query.limit, 10) : undefined,
+      limit:
+        typeof request.query.limit === 'string' ? parseInt(request.query.limit, 10) : undefined,
     };
     response.json({
       activities: await service.getActivities(
@@ -157,7 +175,8 @@ export function createLeadRouter(
 
   router.get('/visits', async (request, response) => {
     const filters = {
-      executiveId: typeof request.query.executiveId === 'string' ? request.query.executiveId : undefined,
+      executiveId:
+        typeof request.query.executiveId === 'string' ? request.query.executiveId : undefined,
       outcome: typeof request.query.outcome === 'string' ? request.query.outcome : undefined,
     };
     response.json({
@@ -240,7 +259,8 @@ export function createLeadRouter(
   // Base list & CRUD
   router.get('/', async (request, response) => {
     const filters = {
-      executiveId: typeof request.query.executiveId === 'string' ? request.query.executiveId : undefined,
+      executiveId:
+        typeof request.query.executiveId === 'string' ? request.query.executiveId : undefined,
       status: typeof request.query.status === 'string' ? request.query.status : undefined,
       stage: typeof request.query.stage === 'string' ? request.query.stage : undefined,
       priority: typeof request.query.priority === 'string' ? request.query.priority : undefined,

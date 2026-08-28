@@ -6,7 +6,11 @@ import { logger } from './infrastructure/logging/logger.js';
 import { closeQueues } from './infrastructure/queues/queues.js';
 import { connectRedis, disconnectRedis } from './infrastructure/redis/redis.js';
 
-function listenWithPortFallback(httpServer: Server, initialPort: number, maxRetries = 10): Promise<number> {
+function listenWithPortFallback(
+  httpServer: Server,
+  initialPort: number,
+  maxRetries = 10,
+): Promise<number> {
   return new Promise((resolve, reject) => {
     let currentPort = initialPort;
     let attempts = 0;
@@ -17,7 +21,10 @@ function listenWithPortFallback(httpServer: Server, initialPort: number, maxRetr
         if (err.code === 'EADDRINUSE' && attempts < maxRetries) {
           attempts++;
           currentPort++;
-          logger.warn({ occupiedPort: currentPort - 1, nextPort: currentPort }, `Port ${currentPort - 1} in use. Automatically falling back to port ${currentPort}...`);
+          logger.warn(
+            { occupiedPort: currentPort - 1, nextPort: currentPort },
+            `Port ${currentPort - 1} in use. Automatically falling back to port ${currentPort}...`,
+          );
           tryListen();
         } else {
           reject(err);

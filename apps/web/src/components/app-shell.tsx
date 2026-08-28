@@ -40,8 +40,6 @@ const adminFieldOpsNavigation = [
 ] as const;
 
 const activityStorageKey = 'leadsphere:last-activity-at';
-const idleTimeoutMinutes = Number(import.meta.env.VITE_SESSION_IDLE_TIMEOUT_MINUTES ?? 25);
-const idleTimeoutMilliseconds = idleTimeoutMinutes * 60 * 1_000;
 const activityWriteThrottleMilliseconds = 30_000;
 
 function NavItem({
@@ -83,7 +81,8 @@ function NavigationLinks({
   onNavigate?: (() => void) | undefined;
   userRole?: string | undefined;
 }) {
-  const isFieldOps = userRole === 'FIELD_EXECUTIVE' || userRole === 'LEAD_EXECUTIVE_MANAGER' || userRole === 'ADMIN';
+  const isFieldOps =
+    userRole === 'FIELD_EXECUTIVE' || userRole === 'LEAD_EXECUTIVE_MANAGER' || userRole === 'ADMIN';
 
   return (
     <nav aria-label="Application navigation" className="space-y-1.5">
@@ -92,13 +91,25 @@ function NavigationLinks({
       ))}
       {isFieldOps && (
         <>
-          <div className="mt-4 mb-1.5 px-3"><p className="text-[10px] font-semibold uppercase tracking-widest text-slate-600">Field Operations</p></div>
+          <div className="mt-4 mb-1.5 px-3">
+            <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-600">
+              Field Operations
+            </p>
+          </div>
           {fieldOpsNavigation.map(({ label, to, icon, end }) => (
             <NavItem key={to} label={label} to={to} icon={icon} end={end} onNavigate={onNavigate} />
           ))}
-          {userRole === 'ADMIN' && adminFieldOpsNavigation.map(({ label, to, icon, end }) => (
-            <NavItem key={to} label={label} to={to} icon={icon} end={end} onNavigate={onNavigate} />
-          ))}
+          {userRole === 'ADMIN' &&
+            adminFieldOpsNavigation.map(({ label, to, icon, end }) => (
+              <NavItem
+                key={to}
+                label={label}
+                to={to}
+                icon={icon}
+                end={end}
+                onNavigate={onNavigate}
+              />
+            ))}
         </>
       )}
     </nav>
@@ -113,6 +124,10 @@ export function AppShell({ children }: PropsWithChildren) {
   const navigate = useNavigate();
   const user = currentUser.data?.user;
   const logoutInProgress = useRef(false);
+
+  // Admin sessions remain valid for 24 hours; Manager and Field Executive sessions for 1 hour
+  const idleTimeoutMilliseconds =
+    user?.role === 'ADMIN' ? 24 * 60 * 60 * 1_000 : 1 * 60 * 60 * 1_000;
 
   const endSession = useCallback(
     async (expired: boolean) => {
@@ -240,9 +255,7 @@ export function AppShell({ children }: PropsWithChildren) {
           <NavigationLinks userRole={user?.role} />
         </div>
 
-        <div className="flex-shrink-0 pt-3 border-t border-white/10 mt-2">
-          {profile}
-        </div>
+        <div className="flex-shrink-0 pt-3 border-t border-white/10 mt-2">{profile}</div>
       </aside>
 
       <header className="fixed inset-x-0 top-0 z-40 flex h-16 items-center justify-between border-b border-white/10 bg-slate-950/75 px-4 backdrop-blur-2xl lg:hidden shadow-lg">
@@ -288,20 +301,14 @@ export function AppShell({ children }: PropsWithChildren) {
             <div className="flex-1 overflow-y-auto min-h-0 pr-1 space-y-3 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.15)_transparent]">
               <NavigationLinks onNavigate={() => setMobileOpen(false)} userRole={user?.role} />
             </div>
-            <div className="flex-shrink-0 pt-3 border-t border-white/10 mt-2">
-              {profile}
-            </div>
+            <div className="flex-shrink-0 pt-3 border-t border-white/10 mt-2">{profile}</div>
           </aside>
         </div>
       ) : null}
 
       <div className="relative z-10 min-h-screen pt-16 lg:pl-64 lg:pt-0">{children}</div>
 
-      {showGlobalManualLead && (
-        <ManualLeadModal
-          onClose={() => setShowGlobalManualLead(false)}
-        />
-      )}
+      {showGlobalManualLead && <ManualLeadModal onClose={() => setShowGlobalManualLead(false)} />}
     </div>
   );
 }

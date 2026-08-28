@@ -26,9 +26,16 @@ import {
   Users,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import type { LeadFollowUp, LeadPriority, LeadStage, LeadStatus, SavedLead } from '@leadsphere/contracts';
+import type {
+  LeadFollowUp,
+  LeadPriority,
+  LeadStage,
+  LeadStatus,
+  SavedLead,
+} from '@leadsphere/contracts';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
+import { SelectDropdown } from '../../components/ui/select-dropdown';
 import { toast } from '../../components/ui/toast';
 import { useCurrentUser } from '../auth/auth-hooks';
 import {
@@ -88,7 +95,12 @@ function toDayKey(dateStr?: string | null): string {
   return `${y}-${m}-${day}`;
 }
 
-function getDayHeaderInfo(dayKey: string): { title: string; subtitle: string; isToday: boolean; isYesterday: boolean } {
+function getDayHeaderInfo(dayKey: string): {
+  title: string;
+  subtitle: string;
+  isToday: boolean;
+  isYesterday: boolean;
+} {
   if (dayKey === 'unknown') {
     return { title: 'Other Dates', subtitle: '', isToday: false, isYesterday: false };
   }
@@ -103,15 +115,34 @@ function getDayHeaderInfo(dayKey: string): { title: string; subtitle: string; is
   const yestKey = toDayKey(yest.toISOString());
 
   const weekday = targetDate.toLocaleDateString('en-US', { weekday: 'long' });
-  const formatted = targetDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  const formatted = targetDate.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
 
   if (dayKey === todayKey) {
-    return { title: 'Today', subtitle: `${weekday}, ${formatted}`, isToday: true, isYesterday: false };
+    return {
+      title: 'Today',
+      subtitle: `${weekday}, ${formatted}`,
+      isToday: true,
+      isYesterday: false,
+    };
   }
   if (dayKey === yestKey) {
-    return { title: 'Yesterday', subtitle: `${weekday}, ${formatted}`, isToday: false, isYesterday: true };
+    return {
+      title: 'Yesterday',
+      subtitle: `${weekday}, ${formatted}`,
+      isToday: false,
+      isYesterday: true,
+    };
   }
-  return { title: `${weekday}, ${formatted}`, subtitle: formatted, isToday: false, isYesterday: false };
+  return {
+    title: `${weekday}, ${formatted}`,
+    subtitle: formatted,
+    isToday: false,
+    isYesterday: false,
+  };
 }
 
 function filterByDay<T>(
@@ -185,12 +216,18 @@ export function SavedLeadsPage() {
   const [selectedStage, setSelectedStage] = useState<string>('all');
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [selectedPriority, setSelectedPriority] = useState<string>('all');
-  const [followUpFilter, setFollowUpFilter] = useState<'today' | 'upcoming' | 'overdue' | 'completed' | 'all'>('today');
+  const [followUpFilter, setFollowUpFilter] = useState<
+    'today' | 'upcoming' | 'overdue' | 'completed' | 'all'
+  >('today');
 
   // Day-wise Filters for Activities and Visits
-  const [activityDayFilter, setActivityDayFilter] = useState<'all' | 'today' | 'yesterday' | 'week' | 'custom'>('all');
+  const [activityDayFilter, setActivityDayFilter] = useState<
+    'all' | 'today' | 'yesterday' | 'week' | 'custom'
+  >('all');
   const [activityCustomDate, setActivityCustomDate] = useState<string>('');
-  const [visitDayFilter, setVisitDayFilter] = useState<'all' | 'today' | 'yesterday' | 'week' | 'custom'>('all');
+  const [visitDayFilter, setVisitDayFilter] = useState<
+    'all' | 'today' | 'yesterday' | 'week' | 'custom'
+  >('all');
   const [visitCustomDate, setVisitCustomDate] = useState<string>('');
 
   // Modal / Drawer state
@@ -244,7 +281,10 @@ export function SavedLeadsPage() {
   });
 
   const activitiesQuery = useQuery({
-    queryKey: ['lead-activities', { executiveId: selectedExecutiveId !== 'all' ? selectedExecutiveId : undefined }],
+    queryKey: [
+      'lead-activities',
+      { executiveId: selectedExecutiveId !== 'all' ? selectedExecutiveId : undefined },
+    ],
     queryFn: ({ signal }) =>
       getLeadActivities(
         undefined,
@@ -255,7 +295,10 @@ export function SavedLeadsPage() {
   });
 
   const visitsQuery = useQuery({
-    queryKey: ['lead-visits', { executiveId: selectedExecutiveId !== 'all' ? selectedExecutiveId : undefined }],
+    queryKey: [
+      'lead-visits',
+      { executiveId: selectedExecutiveId !== 'all' ? selectedExecutiveId : undefined },
+    ],
     queryFn: ({ signal }) =>
       getLeadVisits(
         undefined,
@@ -288,7 +331,12 @@ export function SavedLeadsPage() {
 
   // Activities day filtering and grouping
   const filteredActivities = useMemo(() => {
-    return filterByDay(activitiesQuery.data ?? [], activityDayFilter, activityCustomDate, (a) => a.occurredAt);
+    return filterByDay(
+      activitiesQuery.data ?? [],
+      activityDayFilter,
+      activityCustomDate,
+      (a) => a.occurredAt,
+    );
   }, [activitiesQuery.data, activityDayFilter, activityCustomDate]);
 
   const activityDayGroups = useMemo(() => {
@@ -297,7 +345,12 @@ export function SavedLeadsPage() {
 
   // Visits day filtering and grouping
   const filteredVisits = useMemo(() => {
-    return filterByDay(visitsQuery.data ?? [], visitDayFilter, visitCustomDate, (v) => v.visitDate || v.createdAt);
+    return filterByDay(
+      visitsQuery.data ?? [],
+      visitDayFilter,
+      visitCustomDate,
+      (v) => v.visitDate || v.createdAt,
+    );
   }, [visitsQuery.data, visitDayFilter, visitCustomDate]);
 
   const visitDayGroups = useMemo(() => {
@@ -357,14 +410,18 @@ export function SavedLeadsPage() {
               )}
             </div>
             <h1 className="mt-1 text-3xl font-bold tracking-tight text-white">
-              {isExecutive ? 'My Assigned Leads & Activities' : isManager ? 'Team Leads & Assignment Hub' : 'Lead Assignment & Operations Hub'}
+              {isExecutive
+                ? 'My Assigned Leads & Activities'
+                : isManager
+                  ? 'Team Leads & Assignment Hub'
+                  : 'Lead Assignment & Operations Hub'}
             </h1>
             <p className="mt-1 text-sm text-slate-400">
               {isExecutive
                 ? 'Manage your field visits, client calls, follow-up schedule, and stage progression.'
                 : isManager
-                ? 'Assign discovered leads to sub-executives, oversee team visits, and audit timeline progress.'
-                : 'Centralized executive allocation, visit logs, timeline auditing, and team performance.'}
+                  ? 'Assign discovered leads to sub-executives, oversee team visits, and audit timeline progress.'
+                  : 'Centralized executive allocation, visit logs, timeline auditing, and team performance.'}
             </p>
           </div>
 
@@ -373,8 +430,7 @@ export function SavedLeadsPage() {
               className="h-8 text-xs bg-emerald-600 hover:bg-emerald-500 text-white gap-1.5"
               onClick={() => setIsAddingManualLead(true)}
             >
-              <UserPlus className="h-3.5 w-3.5" />
-              + Add Lead
+              <UserPlus className="h-3.5 w-3.5" />+ Add Lead
             </Button>
             <Button
               variant="outline"
@@ -659,13 +715,17 @@ export function SavedLeadsPage() {
                             {lead.priority}
                           </span>
                         </div>
-                        <h2 className="mt-1 text-base font-bold text-white hover:text-sky-300 cursor-pointer"
-                            onClick={() => setSelectedLeadForDetail(lead.id)}>
+                        <h2
+                          className="mt-1 text-base font-bold text-white hover:text-sky-300 cursor-pointer"
+                          onClick={() => setSelectedLeadForDetail(lead.id)}
+                        >
                           {lead.business.name}
                         </h2>
                         <p className="text-xs text-slate-400">
                           {lead.business.category} · {lead.business.type} ·{' '}
-                          {lead.business.address.city || lead.business.address.state || 'Local area'}
+                          {lead.business.address.city ||
+                            lead.business.address.state ||
+                            'Local area'}
                         </p>
                       </div>
                       <span className="font-bold text-sky-400 text-sm">
@@ -711,7 +771,9 @@ export function SavedLeadsPage() {
                             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
                             <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
                           </span>
-                          <span className="font-medium">Work Completed — Awaiting Manager Review</span>
+                          <span className="font-medium">
+                            Work Completed — Awaiting Manager Review
+                          </span>
                         </div>
                         {canAssign && (
                           <Button
@@ -728,14 +790,20 @@ export function SavedLeadsPage() {
                     {lead.approvalStatus === 'APPROVED' && (
                       <div className="flex items-center gap-1.5 text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-lg px-2.5 py-1.5">
                         <CheckCircle2 className="h-3.5 w-3.5" />
-                        <span>Completed & Approved {lead.approvedByName ? `by ${lead.approvedByName}` : ''}</span>
+                        <span>
+                          Completed & Approved{' '}
+                          {lead.approvedByName ? `by ${lead.approvedByName}` : ''}
+                        </span>
                       </div>
                     )}
 
                     {lead.approvalStatus === 'REJECTED' && (
                       <div className="flex items-center gap-1.5 text-xs text-rose-300 bg-rose-500/10 border border-rose-500/20 rounded-lg px-2.5 py-1.5">
                         <AlertCircle className="h-3.5 w-3.5 text-rose-400" />
-                        <span>Revision Requested: {lead.managerReviewNotes || 'Please revise work details.'}</span>
+                        <span>
+                          Revision Requested:{' '}
+                          {lead.managerReviewNotes || 'Please revise work details.'}
+                        </span>
                       </div>
                     )}
 
@@ -808,30 +876,32 @@ export function SavedLeadsPage() {
                 <h2 className="text-base font-semibold text-white flex items-center gap-2">
                   <span>Executive Interactions & Daily Coverage Stream</span>
                   <span className="rounded-full bg-sky-500/10 border border-sky-500/20 px-2.5 py-0.5 text-xs text-sky-400 font-medium">
-                    {filteredActivities.length} {filteredActivities.length === 1 ? 'record' : 'records'}
+                    {filteredActivities.length}{' '}
+                    {filteredActivities.length === 1 ? 'record' : 'records'}
                   </span>
                 </h2>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Chronological day-by-day logs of executive client calls, visits, notes, and pipeline actions.
+                  Chronological day-by-day logs of executive client calls, visits, notes, and
+                  pipeline actions.
                 </p>
               </div>
 
               {canAssign && (
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-slate-400 font-medium">Executive:</span>
-                  <select
-                    value={selectedExecutiveId}
-                    onChange={(e) => setSelectedExecutiveId(e.target.value)}
-                    className="rounded-xl border border-white/10 bg-slate-900 px-3 py-1.5 text-xs text-white focus:border-sky-500 focus:outline-none"
-                  >
-                    <option value="all">All Executives</option>
-                    {executivesQuery.data?.map((exec) => (
-                      <option key={exec.id} value={exec.id}>
-                        {exec.displayName} ({exec.role})
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <SelectDropdown
+                  value={selectedExecutiveId}
+                  onChange={setSelectedExecutiveId}
+                  placeholder="All Executives"
+                  labelPrefix="Executive:"
+                  options={[
+                    { value: 'all', label: 'All Executives' },
+                    ...(executivesQuery.data ?? []).map((exec) => ({
+                      value: exec.id,
+                      label: exec.displayName,
+                      subtitle: exec.email,
+                      badge: exec.role,
+                    })),
+                  ]}
+                />
               )}
             </div>
 
@@ -854,8 +924,8 @@ export function SavedLeadsPage() {
                     {filterKey === 'all'
                       ? 'All Days'
                       : filterKey === 'week'
-                      ? 'This Week'
-                      : filterKey}
+                        ? 'This Week'
+                        : filterKey}
                   </Button>
                 ))}
               </div>
@@ -894,7 +964,9 @@ export function SavedLeadsPage() {
             ) : activityDayGroups.length === 0 ? (
               <div className="rounded-2xl border border-white/10 bg-slate-900/50 p-8 text-center text-slate-400 text-sm space-y-2">
                 <Calendar className="h-8 w-8 text-slate-500 mx-auto opacity-50" />
-                <p className="font-semibold text-white">No activities recorded for this date range.</p>
+                <p className="font-semibold text-white">
+                  No activities recorded for this date range.
+                </p>
                 <p className="text-xs text-slate-500">
                   {activityDayFilter !== 'all'
                     ? 'Try selecting "All Days" or choosing a different date.'
@@ -919,8 +991,8 @@ export function SavedLeadsPage() {
                               dayInfo.isToday
                                 ? 'bg-sky-500/20 text-sky-300'
                                 : dayInfo.isYesterday
-                                ? 'bg-indigo-500/20 text-indigo-300'
-                                : 'bg-white/10 text-slate-300'
+                                  ? 'bg-indigo-500/20 text-indigo-300'
+                                  : 'bg-white/10 text-slate-300'
                             }`}
                           >
                             <CalendarDays className="h-4 w-4" />
@@ -980,7 +1052,9 @@ export function SavedLeadsPage() {
                                 <span className="rounded bg-sky-500/10 px-2 py-0.5 text-[11px] text-sky-400 font-bold">
                                   {act.activityType}
                                 </span>
-                                <span className="font-semibold text-white text-sm">{act.title}</span>
+                                <span className="font-semibold text-white text-sm">
+                                  {act.title}
+                                </span>
                               </div>
                               <span className="text-slate-400 text-xs font-mono">
                                 {new Date(act.occurredAt).toLocaleTimeString([], {
@@ -993,8 +1067,12 @@ export function SavedLeadsPage() {
                             {act.leadName && (
                               <div className="flex items-center gap-2 text-xs text-slate-300">
                                 <span className="font-semibold text-white">{act.leadName}</span>
-                                {act.leadCity && <span className="text-slate-400">· {act.leadCity}</span>}
-                                {act.location && <span className="text-slate-500">({act.location})</span>}
+                                {act.leadCity && (
+                                  <span className="text-slate-400">· {act.leadCity}</span>
+                                )}
+                                {act.location && (
+                                  <span className="text-slate-500">({act.location})</span>
+                                )}
                               </div>
                             )}
 
@@ -1047,26 +1125,27 @@ export function SavedLeadsPage() {
                   </span>
                 </h2>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Day-by-day recorded on-site client interactions, GPS pins, meeting notes, and follow-ups.
+                  Day-by-day recorded on-site client interactions, GPS pins, meeting notes, and
+                  follow-ups.
                 </p>
               </div>
 
               {canAssign && (
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-slate-400 font-medium">Executive:</span>
-                  <select
-                    value={selectedExecutiveId}
-                    onChange={(e) => setSelectedExecutiveId(e.target.value)}
-                    className="rounded-xl border border-white/10 bg-slate-900 px-3 py-1.5 text-xs text-white focus:border-sky-500 focus:outline-none"
-                  >
-                    <option value="all">All Executives</option>
-                    {executivesQuery.data?.map((exec) => (
-                      <option key={exec.id} value={exec.id}>
-                        {exec.displayName} ({exec.role})
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <SelectDropdown
+                  value={selectedExecutiveId}
+                  onChange={setSelectedExecutiveId}
+                  placeholder="All Executives"
+                  labelPrefix="Executive:"
+                  options={[
+                    { value: 'all', label: 'All Executives' },
+                    ...(executivesQuery.data ?? []).map((exec) => ({
+                      value: exec.id,
+                      label: exec.displayName,
+                      subtitle: exec.email,
+                      badge: exec.role,
+                    })),
+                  ]}
+                />
               )}
             </div>
 
@@ -1089,8 +1168,8 @@ export function SavedLeadsPage() {
                     {filterKey === 'all'
                       ? 'All Days'
                       : filterKey === 'week'
-                      ? 'This Week'
-                      : filterKey}
+                        ? 'This Week'
+                        : filterKey}
                   </Button>
                 ))}
               </div>
@@ -1129,7 +1208,9 @@ export function SavedLeadsPage() {
             ) : visitDayGroups.length === 0 ? (
               <div className="rounded-2xl border border-white/10 bg-slate-900/50 p-8 text-center text-slate-400 text-sm space-y-2">
                 <Navigation className="h-8 w-8 text-slate-500 mx-auto opacity-50" />
-                <p className="font-semibold text-white">No field visits recorded for this date range.</p>
+                <p className="font-semibold text-white">
+                  No field visits recorded for this date range.
+                </p>
                 <p className="text-xs text-slate-500">
                   {visitDayFilter !== 'all'
                     ? 'Try selecting "All Days" or choosing a different date.'
@@ -1151,8 +1232,8 @@ export function SavedLeadsPage() {
                               dayInfo.isToday
                                 ? 'bg-emerald-500/20 text-emerald-300'
                                 : dayInfo.isYesterday
-                                ? 'bg-indigo-500/20 text-indigo-300'
-                                : 'bg-white/10 text-slate-300'
+                                  ? 'bg-indigo-500/20 text-indigo-300'
+                                  : 'bg-white/10 text-slate-300'
                             }`}
                           >
                             <CalendarDays className="h-4 w-4" />
@@ -1197,7 +1278,9 @@ export function SavedLeadsPage() {
                                     {v.leadName || v.purpose || 'Field Visit'}
                                   </span>
                                   {v.leadName && (
-                                    <p className="text-xs text-slate-400 mt-0.5 font-medium">{v.purpose}</p>
+                                    <p className="text-xs text-slate-400 mt-0.5 font-medium">
+                                      {v.purpose}
+                                    </p>
                                   )}
                                 </div>
                                 <span className="rounded-md bg-emerald-500/10 px-2 py-0.5 text-xs font-semibold text-emerald-400 shrink-0">
@@ -1207,48 +1290,68 @@ export function SavedLeadsPage() {
 
                               {v.address && (
                                 <p className="text-xs text-slate-400 flex items-center gap-1">
-                                  <MapPin className="h-3.5 w-3.5 text-slate-500 shrink-0" /> {v.address}
+                                  <MapPin className="h-3.5 w-3.5 text-slate-500 shrink-0" />{' '}
+                                  {v.address}
                                 </p>
                               )}
 
                               {v.contactPerson && (
                                 <p className="text-xs text-slate-300">
-                                  <span className="text-slate-500">Person Met:</span> {v.contactPerson}
+                                  <span className="text-slate-500">Person Met:</span>{' '}
+                                  {v.contactPerson}
                                 </p>
                               )}
 
                               {(v.checkInAt || v.checkOutAt) && (
                                 <p className="text-[11px] text-slate-400">
-                                  {v.checkInAt ? `In: ${new Date(v.checkInAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}
-                                  {v.checkOutAt ? ` · Out: ${new Date(v.checkOutAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}
+                                  {v.checkInAt
+                                    ? `In: ${new Date(v.checkInAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                                    : ''}
+                                  {v.checkOutAt
+                                    ? ` · Out: ${new Date(v.checkOutAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                                    : ''}
                                 </p>
                               )}
 
                               {v.notes && (
                                 <div className="bg-slate-950/40 rounded-xl p-3 border border-white/5">
-                                  <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Field Notes</p>
-                                  <p className="text-xs text-slate-300 whitespace-pre-wrap">{v.notes}</p>
+                                  <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">
+                                    Field Notes
+                                  </p>
+                                  <p className="text-xs text-slate-300 whitespace-pre-wrap">
+                                    {v.notes}
+                                  </p>
                                 </div>
                               )}
 
                               {v.nextAction && (
                                 <p className="text-xs text-amber-300">
-                                  <span className="text-amber-500 font-semibold">Next Action:</span> {v.nextAction}
+                                  <span className="text-amber-500 font-semibold">Next Action:</span>{' '}
+                                  {v.nextAction}
                                 </p>
                               )}
 
                               {v.nextFollowUpAt && (
                                 <p className="text-xs text-sky-300">
-                                  <span className="text-sky-500 font-semibold">Next Follow-up:</span>{' '}
-                                  {new Date(v.nextFollowUpAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+                                  <span className="text-sky-500 font-semibold">
+                                    Next Follow-up:
+                                  </span>{' '}
+                                  {new Date(v.nextFollowUpAt).toLocaleString([], {
+                                    dateStyle: 'medium',
+                                    timeStyle: 'short',
+                                  })}
                                 </p>
                               )}
                             </div>
 
                             <div className="flex items-center justify-between border-t border-white/5 pt-2.5 text-[11px] text-slate-400">
                               <div>
-                                <span className="font-medium text-slate-200">{v.executiveName}</span>
-                                {v.executiveEmail && <span className="text-slate-500"> ({v.executiveEmail})</span>}
+                                <span className="font-medium text-slate-200">
+                                  {v.executiveName}
+                                </span>
+                                {v.executiveEmail && (
+                                  <span className="text-slate-500"> ({v.executiveEmail})</span>
+                                )}
                               </div>
                               <Button
                                 variant="ghost"
@@ -1365,7 +1468,11 @@ export function SavedLeadsPage() {
                       <div className="flex flex-wrap items-center gap-4 text-[11px] text-slate-400">
                         <span className="flex items-center gap-1 text-amber-300 font-medium">
                           <Clock className="h-3 w-3" />
-                          Due: {new Date(item.dueAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+                          Due:{' '}
+                          {new Date(item.dueAt).toLocaleString([], {
+                            dateStyle: 'medium',
+                            timeStyle: 'short',
+                          })}
                         </span>
                         <span className="flex items-center gap-1">
                           <User className="h-3 w-3 text-sky-400" />

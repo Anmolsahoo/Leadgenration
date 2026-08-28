@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { LeadPriority, SavedLead } from '@leadsphere/contracts';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
+import { SelectDropdown } from '../../components/ui/select-dropdown';
 import { assignLead, getExecutives } from '../../lib/api';
 import { useCurrentUser } from '../auth/auth-hooks';
 
@@ -53,29 +54,33 @@ export function LeadAssignmentModal({ lead, onClose, onSuccess }: LeadAssignment
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
-      <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-slate-900 p-6 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-white/10 pb-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-6 overflow-hidden">
+      <div className="relative w-full max-w-lg rounded-2xl border border-white/10 bg-slate-900 shadow-2xl flex flex-col max-h-[90vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div className="flex items-center justify-between border-b border-white/10 p-4 sm:p-5 shrink-0 bg-slate-900">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/20 text-sky-400">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/20 text-sky-400 shrink-0">
               <UserCheck className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-lg font-semibold text-white">
-                {isManager ? 'Assign to Sub-Executive' : lead.assignedToUserId ? 'Reassign Lead' : 'Assign Lead'}
+              <h2 className="text-base sm:text-lg font-semibold text-white">
+                {isManager
+                  ? 'Assign to Sub-Executive'
+                  : lead.assignedToUserId
+                    ? 'Reassign Lead'
+                    : 'Assign Lead'}
               </h2>
               <p className="text-xs text-slate-400">{lead.business.name}</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg p-1 text-slate-400 hover:bg-white/5 hover:text-white"
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white transition"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="mt-4 space-y-4">
+        <div className="overflow-y-auto p-4 sm:p-6 space-y-4 flex-1">
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
               {isManager ? 'Select Team Executive' : 'Select Assignee (Manager or Executive)'}
@@ -116,40 +121,54 @@ export function LeadAssignmentModal({ lead, onClose, onSuccess }: LeadAssignment
                       </p>
                       <p className="text-xs text-slate-400">{exec.email}</p>
                     </div>
-                    <div className="text-right">
-                      <span className="inline-block rounded-lg bg-slate-800 px-2 py-0.5 text-xs font-medium text-sky-300">
-                        {exec.activeLeads} active leads
-                      </span>
-                    </div>
+                    {isSelected ? (
+                      <span className="text-xs font-semibold text-sky-400">Selected</span>
+                    ) : null}
                   </button>
                 );
               })}
-              {executivesQuery.data?.length === 0 && (
-                <p className="text-xs text-slate-500 py-3 text-center">No executives found in team.</p>
-              )}
+              {executivesQuery.isLoading ? (
+                <div className="flex justify-center py-6">
+                  <div className="h-6 w-6 animate-spin rounded-full border-2 border-sky-400 border-t-transparent" />
+                </div>
+              ) : null}
+              {executivesQuery.data && executivesQuery.data.length === 0 ? (
+                <p className="py-4 text-center text-xs text-slate-500">
+                  {isManager
+                    ? 'No field executives assigned to your team yet.'
+                    : 'No team members registered yet.'}
+                </p>
+              ) : null}
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-300">Priority</label>
-              <select
+              <label className="block text-xs font-semibold text-slate-300 mb-1">Priority</label>
+              <SelectDropdown
                 value={priority}
-                onChange={(e) => setPriority(e.target.value as LeadPriority)}
-                className="mt-1 h-10 w-full rounded-xl border border-white/10 bg-slate-950 px-3 text-sm text-white"
-              >
-                <option value="LOW">Low</option>
-                <option value="MEDIUM">Medium</option>
-                <option value="HIGH">High</option>
-                <option value="CRITICAL">Critical</option>
-                <option value="URGENT">Urgent</option>
-              </select>
+                onChange={(val) => setPriority(val as LeadPriority)}
+                size="default"
+                className="w-full"
+                buttonClassName="w-full justify-between bg-slate-950 border-white/10 px-3.5 py-2.5 text-sm"
+                menuClassName="w-full max-w-full"
+                align="left"
+                options={[
+                  { value: 'LOW', label: 'Low', badge: 'LOW' },
+                  { value: 'MEDIUM', label: 'Medium', badge: 'MEDIUM' },
+                  { value: 'HIGH', label: 'High', badge: 'HIGH' },
+                  { value: 'CRITICAL', label: 'Critical', badge: 'CRITICAL' },
+                  { value: 'URGENT', label: 'Urgent', badge: 'URGENT' },
+                ]}
+              />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-300">Expected Follow-up</label>
+              <label className="block text-xs font-semibold text-slate-300 mb-1">
+                Expected Follow-up
+              </label>
               <Input
                 type="datetime-local"
-                className="mt-1 h-10"
+                className="h-10"
                 value={nextFollowUpAt}
                 onChange={(e) => setNextFollowUpAt(e.target.value)}
               />
@@ -157,17 +176,22 @@ export function LeadAssignmentModal({ lead, onClose, onSuccess }: LeadAssignment
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300">Assignment Reason</label>
-            <Input
-              className="mt-1"
-              placeholder="e.g. Territory match, client outreach"
+            <label className="block text-xs font-semibold text-slate-300">
+              Reason for Assignment
+            </label>
+            <input
+              type="text"
+              placeholder="e.g. Territory alignment, specialized follow-up..."
+              className="mt-1 w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-sky-500 focus:outline-none"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300">Instructions / Note</label>
+            <label className="block text-xs font-semibold text-slate-300">
+              Instructions / Note
+            </label>
             <textarea
               className="mt-1 w-full rounded-xl border border-white/10 bg-slate-950 p-3 text-sm text-white placeholder-slate-500 focus:border-sky-500 focus:outline-none"
               rows={2}
@@ -184,7 +208,7 @@ export function LeadAssignmentModal({ lead, onClose, onSuccess }: LeadAssignment
           ) : null}
         </div>
 
-        <div className="mt-6 flex justify-end gap-3 border-t border-white/10 pt-4">
+        <div className="border-t border-white/10 p-4 sm:p-5 flex justify-end gap-3 shrink-0 bg-slate-900/95 backdrop-blur-md">
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
@@ -192,7 +216,11 @@ export function LeadAssignmentModal({ lead, onClose, onSuccess }: LeadAssignment
             disabled={!selectedExecutiveId || mutation.isPending}
             onClick={() => mutation.mutate()}
           >
-            {mutation.isPending ? 'Assigning…' : isManager ? 'Assign to Sub-Executive' : 'Confirm Assignment'}
+            {mutation.isPending
+              ? 'Assigning…'
+              : isManager
+                ? 'Assign to Sub-Executive'
+                : 'Confirm Assignment'}
           </Button>
         </div>
       </div>

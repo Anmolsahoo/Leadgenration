@@ -157,27 +157,39 @@ export function LandingPage() {
             Find local businesses. <span className="text-sky-300">Build better leads.</span>
           </h1>
           <p className="mt-7 max-w-2xl text-lg leading-8 text-slate-300 sm:text-xl">
-            Search businesses around any location, qualify prospects, track executive field visits, and
-            organize your complete sales pipeline—all from one unified workspace.
+            Search businesses around any location, qualify prospects, track executive field visits,
+            and organize your complete sales pipeline—all from one unified workspace.
           </p>
           <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-            <Button asChild size="large" className="shadow-lg shadow-sky-500/25 hover:shadow-sky-500/40">
+            <Button
+              asChild
+              size="large"
+              className="shadow-lg shadow-sky-500/25 hover:shadow-sky-500/40"
+            >
               <Link to="/register">
                 Start finding leads <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </Button>
-            <Button asChild size="large" variant="outline" className="border-white/15 hover:bg-white/5">
+            <Button
+              asChild
+              size="large"
+              variant="outline"
+              className="border-white/15 hover:bg-white/5"
+            >
               <a href="#how-it-works">See how it works</a>
             </Button>
           </div>
           <div className="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-sm text-slate-400">
-            {['Google Maps data', 'Radius-aware results', 'Executive Field Tracking', 'User-owned CRM'].map(
-              (item) => (
-                <span className="flex items-center gap-2 font-medium" key={item}>
-                  <CheckCircle2 className="h-4 w-4 text-emerald-400" aria-hidden="true" /> {item}
-                </span>
-              ),
-            )}
+            {[
+              'Google Maps data',
+              'Radius-aware results',
+              'Executive Field Tracking',
+              'User-owned CRM',
+            ].map((item) => (
+              <span className="flex items-center gap-2 font-medium" key={item}>
+                <CheckCircle2 className="h-4 w-4 text-emerald-400" aria-hidden="true" /> {item}
+              </span>
+            ))}
           </div>
         </div>
 
@@ -191,7 +203,9 @@ export function LandingPage() {
           <div className="grid grid-cols-2 gap-6 sm:grid-cols-4">
             {highlights.map((h) => (
               <div key={h.label} className="text-center sm:text-left">
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">{h.label}</p>
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  {h.label}
+                </p>
                 <p className="mt-1 text-lg font-bold text-white sm:text-xl">{h.value}</p>
               </div>
             ))}
@@ -212,11 +226,12 @@ export function LandingPage() {
               Simple 5-Step Process
             </div>
             <h2 className="text-3xl font-bold tracking-tight sm:text-5xl">
-              From an area on the map to an <span className="text-sky-300">organized pipeline.</span>
+              From an area on the map to an{' '}
+              <span className="text-sky-300">organized pipeline.</span>
             </h2>
             <p className="text-base text-slate-300 sm:text-lg">
-              Designed specifically for fast sales teams: discover prospects, delegate to field executives,
-              and close business with confidence.
+              Designed specifically for fast sales teams: discover prospects, delegate to field
+              executives, and close business with confidence.
             </p>
           </div>
 
@@ -265,12 +280,16 @@ export function LandingPage() {
 
                   {/* Bottom Active Indicator Pill */}
                   <div className="mt-4 pt-3 border-t border-white/5 flex items-center justify-between">
-                    <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-md border ${s.badgeColor}`}>
+                    <span
+                      className={`text-[11px] font-semibold px-2 py-0.5 rounded-md border ${s.badgeColor}`}
+                    >
                       {s.badge}
                     </span>
                     <ChevronRight
                       className={`h-4 w-4 transition-transform ${
-                        isActive ? 'text-sky-400 translate-x-1' : 'text-slate-600 group-hover:text-slate-400'
+                        isActive
+                          ? 'text-sky-400 translate-x-1'
+                          : 'text-slate-600 group-hover:text-slate-400'
                       }`}
                     />
                   </div>
@@ -306,15 +325,21 @@ export function LandingPage() {
                       <MapPin className="h-4 w-4 text-sky-400" />
                       {currentStep.previewContent.location}
                     </p>
-                    <p className="text-xs text-slate-400">{currentStep.previewContent.coordinates}</p>
+                    <p className="text-xs text-slate-400">
+                      {currentStep.previewContent.coordinates}
+                    </p>
                   </div>
                   <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-5 space-y-2">
-                    <p className="text-xs font-semibold text-slate-400 uppercase">Coverage Radius</p>
+                    <p className="text-xs font-semibold text-slate-400 uppercase">
+                      Coverage Radius
+                    </p>
                     <p className="text-lg font-bold text-emerald-400">5,000 Meters</p>
                     <p className="text-xs text-slate-400">{currentStep.previewContent.coverage}</p>
                   </div>
                   <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-5 space-y-2">
-                    <p className="text-xs font-semibold text-slate-400 uppercase">Geocoding Engine</p>
+                    <p className="text-xs font-semibold text-slate-400 uppercase">
+                      Geocoding Engine
+                    </p>
                     <p className="text-lg font-bold text-sky-300">OSM Nominatim</p>
                     <p className="text-xs text-slate-400">{currentStep.previewContent.speed}</p>
                   </div>
@@ -352,7 +377,9 @@ export function LandingPage() {
                 <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-5 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
                     <div>
-                      <h4 className="text-base font-bold text-white">{currentStep.previewContent.name}</h4>
+                      <h4 className="text-base font-bold text-white">
+                        {currentStep.previewContent.name}
+                      </h4>
                       <p className="text-xs text-slate-400">{currentStep.previewContent.address}</p>
                     </div>
                     <span className="rounded-md bg-emerald-500/20 px-2.5 py-1 text-xs font-bold text-emerald-300">
@@ -379,9 +406,14 @@ export function LandingPage() {
                       <UserCheck className="h-4 w-4 text-amber-400" />
                       Lead Assignment
                     </div>
-                    <p className="text-sm font-bold text-white">{currentStep.previewContent.executive}</p>
+                    <p className="text-sm font-bold text-white">
+                      {currentStep.previewContent.executive}
+                    </p>
                     <p className="text-xs text-slate-400">
-                      Field Purpose: <span className="text-slate-200">{currentStep.previewContent.visitPurpose}</span>
+                      Field Purpose:{' '}
+                      <span className="text-slate-200">
+                        {currentStep.previewContent.visitPurpose}
+                      </span>
                     </p>
                   </div>
                   <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-5 space-y-3">
@@ -389,7 +421,9 @@ export function LandingPage() {
                       <CalendarCheck className="h-4 w-4 text-emerald-400" />
                       Executive Visit & Follow-Up
                     </div>
-                    <p className="text-sm font-bold text-emerald-400">{currentStep.previewContent.outcome}</p>
+                    <p className="text-sm font-bold text-emerald-400">
+                      {currentStep.previewContent.outcome}
+                    </p>
                     <p className="text-xs text-amber-300">
                       Next Follow-Up: {currentStep.previewContent.nextFollowUp}
                     </p>
@@ -404,7 +438,9 @@ export function LandingPage() {
                       <FileSpreadsheet className="h-4 w-4 text-cyan-400" />
                       {currentStep.previewContent.format}
                     </div>
-                    <span className="text-xs text-emerald-400 font-medium">{currentStep.previewContent.policy}</span>
+                    <span className="text-xs text-emerald-400 font-medium">
+                      {currentStep.previewContent.policy}
+                    </span>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {currentStep.previewContent.fields?.map((f) => (
@@ -432,8 +468,8 @@ export function LandingPage() {
               Ready to supercharge your local sales prospecting?
             </h2>
             <p className="text-slate-300 text-sm sm:text-base">
-              Create your LeadSphere workspace in seconds and start discovering verified business leads
-              immediately.
+              Create your LeadSphere workspace in seconds and start discovering verified business
+              leads immediately.
             </p>
             <div className="pt-2 flex flex-col sm:flex-row justify-center gap-3">
               <Button asChild size="large" className="shadow-xl shadow-sky-500/30">
@@ -441,7 +477,12 @@ export function LandingPage() {
                   Get Started Free <ArrowRight className="ml-1.5 h-4 w-4" />
                 </Link>
               </Button>
-              <Button asChild size="large" variant="outline" className="border-white/15 hover:bg-white/5">
+              <Button
+                asChild
+                size="large"
+                variant="outline"
+                className="border-white/15 hover:bg-white/5"
+              >
                 <Link to="/login">Sign In</Link>
               </Button>
             </div>

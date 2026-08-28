@@ -84,7 +84,9 @@ export function LocationPinPicker({ latitude, longitude, onChange }: LocationPin
             type="button"
             variant="outline"
           >
-            <Crosshair className={`mr-1.5 h-4 w-4 text-sky-400 ${isLocating ? 'animate-spin' : ''}`} />
+            <Crosshair
+              className={`mr-1.5 h-4 w-4 text-sky-400 ${isLocating ? 'animate-spin' : ''}`}
+            />
             {isLocating ? 'Locating...' : 'Use My Location'}
           </Button>
         </div>

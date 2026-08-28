@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes } from 'node:crypto';
 import type {
   AccessCode,
   AccessCodeCreated,
@@ -13,22 +13,27 @@ import type {
   FieldVisitStats,
   Team,
   UpdateTeamRequest,
-} from "@leadsphere/contracts";
-import { Types, isValidObjectId } from "mongoose";
-import { AppError } from "../../shared/errors/app-error.js";
-import { UserModel } from "../users/user.model.js";
-import { AccessCodeModel } from "./access-code.model.js";
-import { FieldVisitModel } from "./field-visit.model.js";
-import { FieldOpsTeamModel } from "./team.model.js";
+} from '@leadsphere/contracts';
+import { Types, isValidObjectId } from 'mongoose';
+import { AppError } from '../../shared/errors/app-error.js';
+import { UserModel } from '../users/user.model.js';
+import { AccessCodeModel } from './access-code.model.js';
+import { FieldVisitModel } from './field-visit.model.js';
+import { FieldOpsTeamModel } from './team.model.js';
 
 async function hashCode(code: string): Promise<string> {
-  const { default: argon2 } = await import("argon2");
-  return argon2.hash(code, { type: argon2.argon2id, memoryCost: 19_456, timeCost: 2, parallelism: 1 });
+  const { default: argon2 } = await import('argon2');
+  return argon2.hash(code, {
+    type: argon2.argon2id,
+    memoryCost: 19_456,
+    timeCost: 2,
+    parallelism: 1,
+  });
 }
 
 async function verifyCode(hash: string, code: string): Promise<boolean> {
   try {
-    const { default: argon2 } = await import("argon2");
+    const { default: argon2 } = await import('argon2');
     return await argon2.verify(hash, code);
   } catch {
     return false;
@@ -36,12 +41,17 @@ async function verifyCode(hash: string, code: string): Promise<boolean> {
 }
 
 async function hashPassword(password: string): Promise<string> {
-  const { default: argon2 } = await import("argon2");
-  return argon2.hash(password, { type: argon2.argon2id, memoryCost: 19_456, timeCost: 2, parallelism: 1 });
+  const { default: argon2 } = await import('argon2');
+  return argon2.hash(password, {
+    type: argon2.argon2id,
+    memoryCost: 19_456,
+    timeCost: 2,
+    parallelism: 1,
+  });
 }
 
-function generateRawCode(prefix = "LS"): string {
-  const rand = randomBytes(4).toString("hex").toUpperCase();
+function generateRawCode(prefix = 'LS'): string {
+  const rand = randomBytes(4).toString('hex').toUpperCase();
   return `${prefix}-${rand}`;
 }
 
@@ -125,14 +135,14 @@ function serializeVisit(
     managerName: extra?.managerName,
     scheduledDate: doc.scheduledDate,
     scheduledTime: doc.scheduledTime ?? null,
-    status: doc.status as FieldVisit["status"],
-    purpose: doc.purpose ?? "",
-    notes: doc.notes ?? "",
+    status: doc.status as FieldVisit['status'],
+    purpose: doc.purpose ?? '',
+    notes: doc.notes ?? '',
     visitAddress: doc.visitAddress ?? null,
     latitude: doc.latitude ?? null,
     longitude: doc.longitude ?? null,
     completedAt: doc.completedAt ? new Date(doc.completedAt).toISOString() : null,
-    completionNotes: doc.completionNotes ?? "",
+    completionNotes: doc.completionNotes ?? '',
     approvedAt: doc.approvedAt ? new Date(doc.approvedAt).toISOString() : null,
     approvedBy: doc.approvedBy ? doc.approvedBy.toString() : null,
     approvedByName: extra?.approvedByName,
@@ -154,42 +164,35 @@ function serializeTeam(
     managerName: managerUser?.displayName,
     managerEmail: managerUser?.email,
     description: doc.description ?? null,
-    status: doc.status as Team["status"],
+    status: doc.status as Team['status'],
     executiveCount,
     createdAt: new Date(doc.createdAt).toISOString(),
   };
 }
 
-function serializeManager(
-  doc: ManagerUserDoc,
-  teamCount = 0,
-  executiveCount = 0,
-): FieldOpManager {
+function serializeManager(doc: ManagerUserDoc, teamCount = 0, executiveCount = 0): FieldOpManager {
   return {
     id: doc._id.toString(),
     email: doc.email,
     displayName: doc.displayName,
     phone: doc.phone ?? null,
     employeeId: doc.employeeId ?? null,
-    status: doc.status as "ACTIVE" | "SUSPENDED" | "DELETED",
+    status: doc.status as 'ACTIVE' | 'SUSPENDED' | 'DELETED',
     teamCount,
     executiveCount,
     createdAt: new Date(doc.createdAt).toISOString(),
   };
 }
 
-function serializeAccessCode(
-  doc: AccessCodeDoc,
-  user?: ManagerUserDoc | null,
-): AccessCode {
+function serializeAccessCode(doc: AccessCodeDoc, user?: ManagerUserDoc | null): AccessCode {
   return {
     id: doc._id.toString(),
     displayIdentifier: doc.displayIdentifier,
     assignedTo: doc.assignedTo.toString(),
     assignedToName: user?.displayName,
     assignedToEmail: user?.email,
-    assignedType: doc.assignedType as "MANAGER" | "FIELD_EXECUTIVE",
-    status: doc.status as "ACTIVE" | "REVOKED" | "EXPIRED",
+    assignedType: doc.assignedType as 'MANAGER' | 'FIELD_EXECUTIVE',
+    status: doc.status as 'ACTIVE' | 'REVOKED' | 'EXPIRED',
     expiresAt: doc.expiresAt ? new Date(doc.expiresAt).toISOString() : null,
     lastUsedAt: doc.lastUsedAt ? new Date(doc.lastUsedAt).toISOString() : null,
     createdAt: new Date(doc.createdAt).toISOString(),
@@ -199,7 +202,10 @@ function serializeAccessCode(
 export class FieldOpsService {
   // ─── Managers ─────────────────────────────────────────────────────────────
 
-  public async createManager(input: CreateManagerRequest, adminUserId: string): Promise<FieldOpManager & { rawCode: string }> {
+  public async createManager(
+    input: CreateManagerRequest,
+    adminUserId: string,
+  ): Promise<FieldOpManager & { rawCode: string }> {
     const passwordHash = await hashPassword(input.password);
     const employeeId = input.employeeId?.trim() ? input.employeeId.trim() : undefined;
     const phone = input.phone?.trim() ? input.phone.trim() : undefined;
@@ -209,18 +215,26 @@ export class FieldOpsService {
         email: input.email.trim().toLowerCase(),
         displayName: input.displayName.trim(),
         passwordHash,
-        role: "LEAD_EXECUTIVE_MANAGER",
+        role: 'LEAD_EXECUTIVE_MANAGER',
         ...(phone ? { phone } : {}),
         ...(employeeId ? { employeeId } : {}),
-        status: "ACTIVE",
+        status: 'ACTIVE',
       });
     } catch (error: unknown) {
       const errStr = String(error);
-      if (errStr.includes("employeeId")) {
-        throw new AppError(409, "EMPLOYEE_ID_EXISTS", "A manager or user with this Employee ID already exists.");
+      if (errStr.includes('employeeId')) {
+        throw new AppError(
+          409,
+          'EMPLOYEE_ID_EXISTS',
+          'A manager or user with this Employee ID already exists.',
+        );
       }
       if ((error as { code?: number })?.code === 11_000) {
-        throw new AppError(409, "EMAIL_ALREADY_REGISTERED", "A user with this email address already exists.");
+        throw new AppError(
+          409,
+          'EMAIL_ALREADY_REGISTERED',
+          'A user with this email address already exists.',
+        );
       }
       throw error;
     }
@@ -243,12 +257,15 @@ export class FieldOpsService {
   }
 
   public async listManagers(): Promise<FieldOpManager[]> {
-    const managers = (await UserModel.find({ role: "LEAD_EXECUTIVE_MANAGER" }).sort({ displayName: 1 }).lean().exec()) as unknown as ManagerUserDoc[];
+    const managers = (await UserModel.find({ role: 'LEAD_EXECUTIVE_MANAGER' })
+      .sort({ displayName: 1 })
+      .lean()
+      .exec()) as unknown as ManagerUserDoc[];
     return Promise.all(
       managers.map(async (m) => {
         const [teamCount, executiveCount] = await Promise.all([
-          FieldOpsTeamModel.countDocuments({ managerId: m._id, status: "ACTIVE" }),
-          UserModel.countDocuments({ managerId: m._id, role: "FIELD_EXECUTIVE", status: "ACTIVE" }),
+          FieldOpsTeamModel.countDocuments({ managerId: m._id, status: 'ACTIVE' }),
+          UserModel.countDocuments({ managerId: m._id, role: 'FIELD_EXECUTIVE', status: 'ACTIVE' }),
         ]);
         return serializeManager(m, teamCount, executiveCount);
       }),
@@ -256,28 +273,40 @@ export class FieldOpsService {
   }
 
   public async getManager(managerId: string): Promise<FieldOpManager> {
-    if (!isValidObjectId(managerId)) throw new AppError(404, "RESOURCE_NOT_FOUND", "Manager not found.");
-    const m = (await UserModel.findOne({ _id: managerId, role: "LEAD_EXECUTIVE_MANAGER" }).lean().exec()) as unknown as ManagerUserDoc | null;
-    if (!m) throw new AppError(404, "RESOURCE_NOT_FOUND", "Manager not found.");
+    if (!isValidObjectId(managerId))
+      throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Manager not found.');
+    const m = (await UserModel.findOne({ _id: managerId, role: 'LEAD_EXECUTIVE_MANAGER' })
+      .lean()
+      .exec()) as unknown as ManagerUserDoc | null;
+    if (!m) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Manager not found.');
     const [teamCount, executiveCount] = await Promise.all([
-      FieldOpsTeamModel.countDocuments({ managerId: m._id, status: "ACTIVE" }),
-      UserModel.countDocuments({ managerId: m._id, role: "FIELD_EXECUTIVE", status: "ACTIVE" }),
+      FieldOpsTeamModel.countDocuments({ managerId: m._id, status: 'ACTIVE' }),
+      UserModel.countDocuments({ managerId: m._id, role: 'FIELD_EXECUTIVE', status: 'ACTIVE' }),
     ]);
     return serializeManager(m, teamCount, executiveCount);
   }
 
-  public async resetUserPassword(userId: string, newPassword: string, actorId: string, actorRole: string): Promise<void> {
-    if (!isValidObjectId(userId)) throw new AppError(404, "RESOURCE_NOT_FOUND", "User not found.");
+  public async resetUserPassword(
+    userId: string,
+    newPassword: string,
+    actorId: string,
+    actorRole: string,
+  ): Promise<void> {
+    if (!isValidObjectId(userId)) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'User not found.');
     const user = await UserModel.findById(userId).exec();
-    if (!user) throw new AppError(404, "RESOURCE_NOT_FOUND", "User not found.");
+    if (!user) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'User not found.');
 
-    if (actorRole === "LEAD_EXECUTIVE_MANAGER") {
-      if (user.managerId?.toString() !== actorId || user.role !== "FIELD_EXECUTIVE") {
-        throw new AppError(403, "INSUFFICIENT_PERMISSIONS", "You can only reset passwords for your team's executives.");
+    if (actorRole === 'LEAD_EXECUTIVE_MANAGER') {
+      if (user.managerId?.toString() !== actorId || user.role !== 'FIELD_EXECUTIVE') {
+        throw new AppError(
+          403,
+          'INSUFFICIENT_PERMISSIONS',
+          "You can only reset passwords for your team's executives.",
+        );
       }
     }
 
-    const { default: argon2 } = await import("argon2");
+    const { default: argon2 } = await import('argon2');
     const passwordHash = await argon2.hash(newPassword, {
       type: argon2.argon2id,
       memoryCost: 19_456,
@@ -291,68 +320,117 @@ export class FieldOpsService {
 
   // ─── Teams ────────────────────────────────────────────────────────────────
 
-  public async createTeam(input: CreateTeamRequest, actorId: string, actorRole: string): Promise<Team> {
-    if (!isValidObjectId(input.managerId)) throw new AppError(400, "INVALID_MANAGER_ID", "Invalid manager ID.");
-    if (actorRole === "LEAD_EXECUTIVE_MANAGER" && input.managerId !== actorId) {
-      throw new AppError(403, "INSUFFICIENT_PERMISSIONS", "You can only create teams for yourself.");
+  public async createTeam(
+    input: CreateTeamRequest,
+    actorId: string,
+    actorRole: string,
+  ): Promise<Team> {
+    if (!isValidObjectId(input.managerId))
+      throw new AppError(400, 'INVALID_MANAGER_ID', 'Invalid manager ID.');
+    if (actorRole === 'LEAD_EXECUTIVE_MANAGER' && input.managerId !== actorId) {
+      throw new AppError(
+        403,
+        'INSUFFICIENT_PERMISSIONS',
+        'You can only create teams for yourself.',
+      );
     }
-    const manager = (await UserModel.findOne({ _id: input.managerId, role: "LEAD_EXECUTIVE_MANAGER", status: "ACTIVE" }).lean().exec()) as unknown as ManagerUserDoc | null;
-    if (!manager) throw new AppError(404, "RESOURCE_NOT_FOUND", "Manager not found.");
+    const manager = (await UserModel.findOne({
+      _id: input.managerId,
+      role: 'LEAD_EXECUTIVE_MANAGER',
+      status: 'ACTIVE',
+    })
+      .lean()
+      .exec()) as unknown as ManagerUserDoc | null;
+    if (!manager) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Manager not found.');
 
     let doc: TeamDoc;
     try {
-      doc = await FieldOpsTeamModel.create({ name: input.name, code: input.code.toUpperCase(), managerId: new Types.ObjectId(input.managerId), description: input.description ?? null });
+      doc = await FieldOpsTeamModel.create({
+        name: input.name,
+        code: input.code.toUpperCase(),
+        managerId: new Types.ObjectId(input.managerId),
+        description: input.description ?? null,
+      });
     } catch (error: unknown) {
       if ((error as { code?: number })?.code === 11_000)
-        throw new AppError(409, "TEAM_CODE_EXISTS", "A team with this code already exists.");
+        throw new AppError(409, 'TEAM_CODE_EXISTS', 'A team with this code already exists.');
       throw error;
     }
     return serializeTeam(doc, manager, 0);
   }
 
   public async listTeams(actorId: string, actorRole: string): Promise<Team[]> {
-    const query: Record<string, unknown> = { status: "ACTIVE" };
-    if (actorRole === "LEAD_EXECUTIVE_MANAGER") query.managerId = new Types.ObjectId(actorId);
-    if (actorRole === "FIELD_EXECUTIVE") {
-      const user = (await UserModel.findById(actorId).lean().exec()) as unknown as ManagerUserDoc | null;
+    const query: Record<string, unknown> = { status: 'ACTIVE' };
+    if (actorRole === 'LEAD_EXECUTIVE_MANAGER') query.managerId = new Types.ObjectId(actorId);
+    if (actorRole === 'FIELD_EXECUTIVE') {
+      const user = (await UserModel.findById(actorId)
+        .lean()
+        .exec()) as unknown as ManagerUserDoc | null;
       if (user?.teamId) query._id = user.teamId;
       else return [];
     }
 
-    const teams = (await FieldOpsTeamModel.find(query).sort({ name: 1 }).lean().exec()) as unknown as TeamDoc[];
+    const teams = (await FieldOpsTeamModel.find(query)
+      .sort({ name: 1 })
+      .lean()
+      .exec()) as unknown as TeamDoc[];
     return Promise.all(
       teams.map(async (t) => {
         const [manager, executiveCount] = await Promise.all([
           UserModel.findById(t.managerId).lean().exec(),
-          UserModel.countDocuments({ teamId: t._id, role: "FIELD_EXECUTIVE", status: "ACTIVE" }),
+          UserModel.countDocuments({ teamId: t._id, role: 'FIELD_EXECUTIVE', status: 'ACTIVE' }),
         ]);
         return serializeTeam(t, manager, executiveCount);
       }),
     );
   }
 
-  public async updateTeam(teamId: string, input: UpdateTeamRequest, actorId: string, actorRole: string): Promise<Team> {
-    if (!isValidObjectId(teamId)) throw new AppError(404, "RESOURCE_NOT_FOUND", "Team not found.");
-    const team = (await FieldOpsTeamModel.findById(teamId).lean().exec()) as unknown as TeamDoc | null;
-    if (!team) throw new AppError(404, "RESOURCE_NOT_FOUND", "Team not found.");
-    if (actorRole === "LEAD_EXECUTIVE_MANAGER" && team.managerId.toString() !== actorId) {
-      throw new AppError(403, "INSUFFICIENT_PERMISSIONS", "You can only update your own teams.");
+  public async updateTeam(
+    teamId: string,
+    input: UpdateTeamRequest,
+    actorId: string,
+    actorRole: string,
+  ): Promise<Team> {
+    if (!isValidObjectId(teamId)) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Team not found.');
+    const team = (await FieldOpsTeamModel.findById(teamId)
+      .lean()
+      .exec()) as unknown as TeamDoc | null;
+    if (!team) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Team not found.');
+    if (actorRole === 'LEAD_EXECUTIVE_MANAGER' && team.managerId.toString() !== actorId) {
+      throw new AppError(403, 'INSUFFICIENT_PERMISSIONS', 'You can only update your own teams.');
     }
-    const updated = (await FieldOpsTeamModel.findByIdAndUpdate(teamId, { $set: input }, { new: true }).lean().exec()) as unknown as TeamDoc | null;
-    if (!updated) throw new AppError(404, "RESOURCE_NOT_FOUND", "Team not found.");
+    const updated = (await FieldOpsTeamModel.findByIdAndUpdate(
+      teamId,
+      { $set: input },
+      { new: true },
+    )
+      .lean()
+      .exec()) as unknown as TeamDoc | null;
+    if (!updated) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Team not found.');
     const [manager, executiveCount] = await Promise.all([
       UserModel.findById(updated.managerId).lean().exec(),
-      UserModel.countDocuments({ teamId: updated._id, role: "FIELD_EXECUTIVE", status: "ACTIVE" }),
+      UserModel.countDocuments({ teamId: updated._id, role: 'FIELD_EXECUTIVE', status: 'ACTIVE' }),
     ]);
     return serializeTeam(updated, manager, executiveCount);
   }
 
-  public async addExecutiveToTeam(teamId: string, input: CreateFieldExecutiveRequest, actorId: string, actorRole: string): Promise<{ user: Record<string, unknown>; rawCode: string }> {
-    if (!isValidObjectId(teamId)) throw new AppError(404, "RESOURCE_NOT_FOUND", "Team not found.");
-    const team = (await FieldOpsTeamModel.findById(teamId).lean().exec()) as unknown as TeamDoc | null;
-    if (!team) throw new AppError(404, "RESOURCE_NOT_FOUND", "Team not found.");
-    if (actorRole === "LEAD_EXECUTIVE_MANAGER" && team.managerId.toString() !== actorId) {
-      throw new AppError(403, "INSUFFICIENT_PERMISSIONS", "You can only add executives to your own teams.");
+  public async addExecutiveToTeam(
+    teamId: string,
+    input: CreateFieldExecutiveRequest,
+    actorId: string,
+    actorRole: string,
+  ): Promise<{ user: Record<string, unknown>; rawCode: string }> {
+    if (!isValidObjectId(teamId)) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Team not found.');
+    const team = (await FieldOpsTeamModel.findById(teamId)
+      .lean()
+      .exec()) as unknown as TeamDoc | null;
+    if (!team) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Team not found.');
+    if (actorRole === 'LEAD_EXECUTIVE_MANAGER' && team.managerId.toString() !== actorId) {
+      throw new AppError(
+        403,
+        'INSUFFICIENT_PERMISSIONS',
+        'You can only add executives to your own teams.',
+      );
     }
 
     const passwordHash = await hashPassword(input.password);
@@ -364,20 +442,28 @@ export class FieldOpsService {
         email: input.email.trim().toLowerCase(),
         displayName: input.displayName.trim(),
         passwordHash,
-        role: "FIELD_EXECUTIVE",
+        role: 'FIELD_EXECUTIVE',
         teamId: new Types.ObjectId(teamId),
         managerId: team.managerId,
         ...(phone ? { phone } : {}),
         ...(employeeId ? { employeeId } : {}),
-        status: "ACTIVE",
+        status: 'ACTIVE',
       });
     } catch (error: unknown) {
       const errStr = String(error);
-      if (errStr.includes("employeeId")) {
-        throw new AppError(409, "EMPLOYEE_ID_EXISTS", "An executive or user with this Employee ID already exists.");
+      if (errStr.includes('employeeId')) {
+        throw new AppError(
+          409,
+          'EMPLOYEE_ID_EXISTS',
+          'An executive or user with this Employee ID already exists.',
+        );
       }
       if ((error as { code?: number })?.code === 11_000) {
-        throw new AppError(409, "EMAIL_ALREADY_REGISTERED", "A user with this email address already exists.");
+        throw new AppError(
+          409,
+          'EMAIL_ALREADY_REGISTERED',
+          'A user with this email address already exists.',
+        );
       }
       throw error;
     }
@@ -396,43 +482,75 @@ export class FieldOpsService {
       status: 'ACTIVE',
     });
 
-    return { user: { id: exec._id.toString(), email: exec.email, displayName: exec.displayName, teamId, role: "FIELD_EXECUTIVE" }, rawCode };
+    return {
+      user: {
+        id: exec._id.toString(),
+        email: exec.email,
+        displayName: exec.displayName,
+        teamId,
+        role: 'FIELD_EXECUTIVE',
+      },
+      rawCode,
+    };
   }
 
-  public async removeExecutiveFromTeam(teamId: string, executiveUserId: string, actorId: string, actorRole: string): Promise<void> {
-    if (!isValidObjectId(teamId) || !isValidObjectId(executiveUserId)) throw new AppError(404, "RESOURCE_NOT_FOUND", "Not found.");
-    const team = (await FieldOpsTeamModel.findById(teamId).lean().exec()) as unknown as TeamDoc | null;
-    if (!team) throw new AppError(404, "RESOURCE_NOT_FOUND", "Team not found.");
-    if (actorRole === "LEAD_EXECUTIVE_MANAGER" && team.managerId.toString() !== actorId) {
-      throw new AppError(403, "INSUFFICIENT_PERMISSIONS", "You can only manage your own teams.");
+  public async removeExecutiveFromTeam(
+    teamId: string,
+    executiveUserId: string,
+    actorId: string,
+    actorRole: string,
+  ): Promise<void> {
+    if (!isValidObjectId(teamId) || !isValidObjectId(executiveUserId))
+      throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Not found.');
+    const team = (await FieldOpsTeamModel.findById(teamId)
+      .lean()
+      .exec()) as unknown as TeamDoc | null;
+    if (!team) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Team not found.');
+    if (actorRole === 'LEAD_EXECUTIVE_MANAGER' && team.managerId.toString() !== actorId) {
+      throw new AppError(403, 'INSUFFICIENT_PERMISSIONS', 'You can only manage your own teams.');
     }
-    await UserModel.findOneAndUpdate({ _id: executiveUserId, teamId: new Types.ObjectId(teamId), role: "FIELD_EXECUTIVE" }, { $set: { teamId: null } });
+    await UserModel.findOneAndUpdate(
+      { _id: executiveUserId, teamId: new Types.ObjectId(teamId), role: 'FIELD_EXECUTIVE' },
+      { $set: { teamId: null } },
+    );
   }
 
-  public async listExecutives(actorId: string, actorRole: string): Promise<Array<{
-    id: string;
-    displayName: string;
-    email: string;
-    employeeId?: string | undefined;
-    phone?: string | undefined;
-    teamId?: string | undefined;
-    teamName?: string | undefined;
-    managerId?: string | undefined;
-    managerName?: string | undefined;
-  }>> {
-    const query: Record<string, unknown> = { role: "FIELD_EXECUTIVE", status: "ACTIVE" };
-    if (actorRole === "LEAD_EXECUTIVE_MANAGER") {
+  public async listExecutives(
+    actorId: string,
+    actorRole: string,
+  ): Promise<
+    Array<{
+      id: string;
+      displayName: string;
+      email: string;
+      employeeId?: string | undefined;
+      phone?: string | undefined;
+      teamId?: string | undefined;
+      teamName?: string | undefined;
+      managerId?: string | undefined;
+      managerName?: string | undefined;
+    }>
+  > {
+    const query: Record<string, unknown> = { role: 'FIELD_EXECUTIVE', status: 'ACTIVE' };
+    if (actorRole === 'LEAD_EXECUTIVE_MANAGER') {
       query.managerId = new Types.ObjectId(actorId);
     }
-    const users = (await UserModel.find(query).sort({ displayName: 1 }).lean().exec()) as unknown as ManagerUserDoc[];
+    const users = (await UserModel.find(query)
+      .sort({ displayName: 1 })
+      .lean()
+      .exec()) as unknown as ManagerUserDoc[];
     return Promise.all(
       users.map(async (u) => {
-        const team = u.teamId ? (await FieldOpsTeamModel.findById(u.teamId).lean().exec()) as unknown as TeamDoc : null;
-        const mgr = u.managerId ? (await UserModel.findById(u.managerId).lean().exec()) as unknown as ManagerUserDoc : null;
+        const team = u.teamId
+          ? ((await FieldOpsTeamModel.findById(u.teamId).lean().exec()) as unknown as TeamDoc)
+          : null;
+        const mgr = u.managerId
+          ? ((await UserModel.findById(u.managerId).lean().exec()) as unknown as ManagerUserDoc)
+          : null;
         return {
           id: u._id.toString(),
-          displayName: u.displayName ?? "Executive",
-          email: u.email ?? "",
+          displayName: u.displayName ?? 'Executive',
+          email: u.email ?? '',
           employeeId: u.employeeId ?? undefined,
           phone: u.phone ?? undefined,
           teamId: u.teamId?.toString(),
@@ -446,17 +564,28 @@ export class FieldOpsService {
 
   // ─── Access Codes ─────────────────────────────────────────────────────────
 
-  public async createAccessCode(input: CreateAccessCodeRequest, adminUserId: string): Promise<AccessCodeCreated> {
-    if (!isValidObjectId(input.assignedTo)) throw new AppError(404, "RESOURCE_NOT_FOUND", "User not found.");
-    const assignedUser = (await UserModel.findOne({ _id: input.assignedTo, status: "ACTIVE" }).lean().exec()) as unknown as ManagerUserDoc | null;
-    if (!assignedUser) throw new AppError(404, "RESOURCE_NOT_FOUND", "User not found.");
+  public async createAccessCode(
+    input: CreateAccessCodeRequest,
+    adminUserId: string,
+  ): Promise<AccessCodeCreated> {
+    if (!isValidObjectId(input.assignedTo))
+      throw new AppError(404, 'RESOURCE_NOT_FOUND', 'User not found.');
+    const assignedUser = (await UserModel.findOne({ _id: input.assignedTo, status: 'ACTIVE' })
+      .lean()
+      .exec()) as unknown as ManagerUserDoc | null;
+    if (!assignedUser) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'User not found.');
 
-    await AccessCodeModel.updateMany({ assignedTo: new Types.ObjectId(input.assignedTo), status: "ACTIVE" }, { $set: { status: "REVOKED" } });
+    await AccessCodeModel.updateMany(
+      { assignedTo: new Types.ObjectId(input.assignedTo), status: 'ACTIVE' },
+      { $set: { status: 'REVOKED' } },
+    );
 
-    const prefix = input.assignedType === "MANAGER" ? "MGR" : "EXEC";
+    const prefix = input.assignedType === 'MANAGER' ? 'MGR' : 'EXEC';
     const rawCode =
       input.customCode?.trim() ||
-      generateRawCode(assignedUser.employeeId ? `${prefix}-${assignedUser.employeeId.toUpperCase()}` : prefix);
+      generateRawCode(
+        assignedUser.employeeId ? `${prefix}-${assignedUser.employeeId.toUpperCase()}` : prefix,
+      );
     const hashedCode = await hashCode(rawCode);
     const displayIdentifier = rawCode;
 
@@ -467,7 +596,7 @@ export class FieldOpsService {
       assignedType: input.assignedType,
       expiresAt: input.expiresAt ? new Date(input.expiresAt) : null,
       createdBy: new Types.ObjectId(adminUserId),
-      status: "ACTIVE",
+      status: 'ACTIVE',
     })) as unknown as AccessCodeDoc;
 
     return {
@@ -477,36 +606,68 @@ export class FieldOpsService {
   }
 
   public async listAccessCodes(): Promise<AccessCode[]> {
-    const docs = (await AccessCodeModel.find().sort({ createdAt: -1 }).lean().exec()) as unknown as AccessCodeDoc[];
+    const docs = (await AccessCodeModel.find()
+      .sort({ createdAt: -1 })
+      .lean()
+      .exec()) as unknown as AccessCodeDoc[];
     return Promise.all(
       docs.map(async (doc) => {
-        const user = (await UserModel.findById(doc.assignedTo).lean().exec()) as unknown as ManagerUserDoc | null;
+        const user = (await UserModel.findById(doc.assignedTo)
+          .lean()
+          .exec()) as unknown as ManagerUserDoc | null;
         return serializeAccessCode(doc, user);
       }),
     );
   }
 
-  public async regenerateAccessCode(codeId: string, _adminUserId: string): Promise<AccessCodeCreated> {
-    if (!isValidObjectId(codeId)) throw new AppError(404, "RESOURCE_NOT_FOUND", "Access code not found.");
-    const existing = (await AccessCodeModel.findById(codeId).lean().exec()) as unknown as AccessCodeDoc | null;
-    if (!existing) throw new AppError(404, "RESOURCE_NOT_FOUND", "Access code not found.");
+  public async regenerateAccessCode(
+    codeId: string,
+    _adminUserId: string,
+  ): Promise<AccessCodeCreated> {
+    if (!isValidObjectId(codeId))
+      throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Access code not found.');
+    const existing = (await AccessCodeModel.findById(codeId)
+      .lean()
+      .exec()) as unknown as AccessCodeDoc | null;
+    if (!existing) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Access code not found.');
 
-    const user = (await UserModel.findById(existing.assignedTo).lean().exec()) as unknown as ManagerUserDoc | null;
-    const prefix = existing.assignedType === "MANAGER" ? "MGR" : "EXEC";
-    const rawCode = generateRawCode(user?.employeeId ? `${prefix}-${user.employeeId.toUpperCase()}` : prefix);
+    const user = (await UserModel.findById(existing.assignedTo)
+      .lean()
+      .exec()) as unknown as ManagerUserDoc | null;
+    const prefix = existing.assignedType === 'MANAGER' ? 'MGR' : 'EXEC';
+    const rawCode = generateRawCode(
+      user?.employeeId ? `${prefix}-${user.employeeId.toUpperCase()}` : prefix,
+    );
     const hashedCode = await hashCode(rawCode);
     const displayIdentifier = rawCode;
 
-    const updated = (await AccessCodeModel.findByIdAndUpdate(codeId, { $set: { hashedCode, displayIdentifier, status: "ACTIVE", failedAttempts: 0, lockedUntil: null, lastUsedAt: null } }, { new: true }).lean().exec()) as unknown as AccessCodeDoc | null;
-    if (!updated) throw new AppError(404, "RESOURCE_NOT_FOUND", "Access code not found.");
+    const updated = (await AccessCodeModel.findByIdAndUpdate(
+      codeId,
+      {
+        $set: {
+          hashedCode,
+          displayIdentifier,
+          status: 'ACTIVE',
+          failedAttempts: 0,
+          lockedUntil: null,
+          lastUsedAt: null,
+        },
+      },
+      { new: true },
+    )
+      .lean()
+      .exec()) as unknown as AccessCodeDoc | null;
+    if (!updated) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Access code not found.');
 
     return { ...serializeAccessCode(updated, user), rawCode };
   }
 
   public async setFixedAccessCode(codeId: string, customCode: string): Promise<AccessCodeCreated> {
-    if (!isValidObjectId(codeId)) throw new AppError(404, "RESOURCE_NOT_FOUND", "Access code not found.");
+    if (!isValidObjectId(codeId))
+      throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Access code not found.');
     const rawCode = customCode.trim();
-    if (!rawCode || rawCode.length < 3) throw new AppError(400, "INVALID_CODE", "Access code must be at least 3 characters.");
+    if (!rawCode || rawCode.length < 3)
+      throw new AppError(400, 'INVALID_CODE', 'Access code must be at least 3 characters.');
 
     const hashedCode = await hashCode(rawCode);
     const displayIdentifier = rawCode;
@@ -517,25 +678,41 @@ export class FieldOpsService {
         $set: {
           hashedCode,
           displayIdentifier,
-          status: "ACTIVE",
+          status: 'ACTIVE',
           failedAttempts: 0,
           lockedUntil: null,
           lastUsedAt: null,
         },
       },
       { new: true },
-    ).lean().exec()) as unknown as AccessCodeDoc | null;
+    )
+      .lean()
+      .exec()) as unknown as AccessCodeDoc | null;
 
-    if (!updated) throw new AppError(404, "RESOURCE_NOT_FOUND", "Access code not found.");
-    const user = (await UserModel.findById(updated.assignedTo).lean().exec()) as unknown as ManagerUserDoc | null;
+    if (!updated) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Access code not found.');
+    const user = (await UserModel.findById(updated.assignedTo)
+      .lean()
+      .exec()) as unknown as ManagerUserDoc | null;
     return { ...serializeAccessCode(updated, user), rawCode };
   }
 
-  public async updateAccessCodeStatus(codeId: string, status: "ACTIVE" | "REVOKED"): Promise<AccessCode> {
-    if (!isValidObjectId(codeId)) throw new AppError(404, "RESOURCE_NOT_FOUND", "Access code not found.");
-    const updated = (await AccessCodeModel.findByIdAndUpdate(codeId, { $set: { status } }, { new: true }).lean().exec()) as unknown as AccessCodeDoc | null;
-    if (!updated) throw new AppError(404, "RESOURCE_NOT_FOUND", "Access code not found.");
-    const user = (await UserModel.findById(updated.assignedTo).lean().exec()) as unknown as ManagerUserDoc | null;
+  public async updateAccessCodeStatus(
+    codeId: string,
+    status: 'ACTIVE' | 'REVOKED',
+  ): Promise<AccessCode> {
+    if (!isValidObjectId(codeId))
+      throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Access code not found.');
+    const updated = (await AccessCodeModel.findByIdAndUpdate(
+      codeId,
+      { $set: { status } },
+      { new: true },
+    )
+      .lean()
+      .exec()) as unknown as AccessCodeDoc | null;
+    if (!updated) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Access code not found.');
+    const user = (await UserModel.findById(updated.assignedTo)
+      .lean()
+      .exec()) as unknown as ManagerUserDoc | null;
     return serializeAccessCode(updated, user);
   }
 
@@ -546,9 +723,9 @@ export class FieldOpsService {
     try {
       const docs = (await AccessCodeModel.find({
         assignedTo: new Types.ObjectId(userId),
-        status: "ACTIVE",
+        status: 'ACTIVE',
       })
-        .select("+hashedCode +lockedUntil +failedAttempts")
+        .select('+hashedCode +lockedUntil +failedAttempts')
         .lean()
         .exec()) as unknown as AccessCodeDoc[];
 
@@ -557,7 +734,7 @@ export class FieldOpsService {
       for (const doc of docs) {
         if (doc.lockedUntil && new Date(doc.lockedUntil).getTime() > Date.now()) continue;
         if (doc.expiresAt && new Date(doc.expiresAt).getTime() < Date.now()) {
-          await AccessCodeModel.findByIdAndUpdate(doc._id, { $set: { status: "EXPIRED" } });
+          await AccessCodeModel.findByIdAndUpdate(doc._id, { $set: { status: 'EXPIRED' } });
           continue;
         }
 
@@ -595,78 +772,112 @@ export class FieldOpsService {
 
   // ─── Field Visits ─────────────────────────────────────────────────────────
 
-  public async createFieldVisit(input: CreateFieldVisitRequest, actorId: string, actorRole: string): Promise<FieldVisit> {
+  public async createFieldVisit(
+    input: CreateFieldVisitRequest,
+    actorId: string,
+    actorRole: string,
+  ): Promise<FieldVisit> {
     let executive: ManagerUserDoc | null = null;
     const cleanId = input.executiveId.trim();
 
     if (isValidObjectId(cleanId)) {
-      executive = await UserModel.findOne({ _id: cleanId, status: "ACTIVE" }).lean().exec();
+      executive = await UserModel.findOne({ _id: cleanId, status: 'ACTIVE' }).lean().exec();
     }
 
     if (!executive) {
       executive = await UserModel.findOne({
-        $or: [
-          { employeeId: cleanId },
-          { email: cleanId.toLowerCase() },
-        ],
-        status: "ACTIVE",
-      }).lean().exec();
+        $or: [{ employeeId: cleanId }, { email: cleanId.toLowerCase() }],
+        status: 'ACTIVE',
+      })
+        .lean()
+        .exec();
     }
 
     if (!executive) {
-      throw new AppError(404, "RESOURCE_NOT_FOUND", `Field executive '${input.executiveId}' not found or inactive.`);
+      throw new AppError(
+        404,
+        'RESOURCE_NOT_FOUND',
+        `Field executive '${input.executiveId}' not found or inactive.`,
+      );
     }
 
-    if (actorRole === "LEAD_EXECUTIVE_MANAGER") {
+    if (actorRole === 'LEAD_EXECUTIVE_MANAGER') {
       if (!executive.managerId || executive.managerId.toString() !== actorId) {
-        throw new AppError(403, "INSUFFICIENT_PERMISSIONS", "You can only schedule visits for executives in your teams.");
+        throw new AppError(
+          403,
+          'INSUFFICIENT_PERMISSIONS',
+          'You can only schedule visits for executives in your teams.',
+        );
       }
     }
 
     const doc = (await FieldVisitModel.create({
-      leadId: input.leadId && isValidObjectId(input.leadId) ? new Types.ObjectId(input.leadId) : null,
+      leadId:
+        input.leadId && isValidObjectId(input.leadId) ? new Types.ObjectId(input.leadId) : null,
       executiveId: new Types.ObjectId(executive._id.toString()),
       teamId: executive.teamId ? new Types.ObjectId(executive.teamId.toString()) : null,
       managerId: executive.managerId ? new Types.ObjectId(executive.managerId.toString()) : null,
       scheduledDate: input.scheduledDate,
       scheduledTime: input.scheduledTime ?? null,
-      purpose: input.purpose ?? "Client Visit",
-      notes: input.notes ?? "",
+      purpose: input.purpose ?? 'Client Visit',
+      notes: input.notes ?? '',
       visitAddress: input.visitAddress ?? null,
       latitude: input.latitude ?? null,
       longitude: input.longitude ?? null,
       createdBy: new Types.ObjectId(actorId),
-      status: "SCHEDULED",
+      status: 'SCHEDULED',
     })) as unknown as VisitDoc;
 
-    return serializeVisit(doc, { executiveName: executive.displayName, executiveEmail: executive.email });
+    return serializeVisit(doc, {
+      executiveName: executive.displayName,
+      executiveEmail: executive.email,
+    });
   }
 
   public async listFieldVisits(
     actorId: string,
     actorRole: string,
-    filters?: { status?: string; date?: string; executiveId?: string; managerId?: string; teamId?: string },
+    filters?: {
+      status?: string;
+      date?: string;
+      executiveId?: string;
+      managerId?: string;
+      teamId?: string;
+    },
   ): Promise<FieldVisit[]> {
     const query: Record<string, unknown> = {};
-    if (actorRole === "FIELD_EXECUTIVE") {
+    if (actorRole === 'FIELD_EXECUTIVE') {
       query.executiveId = new Types.ObjectId(actorId);
-    } else if (actorRole === "LEAD_EXECUTIVE_MANAGER") {
+    } else if (actorRole === 'LEAD_EXECUTIVE_MANAGER') {
       query.managerId = new Types.ObjectId(actorId);
-    } else if (actorRole === "ADMIN") {
-      if (filters?.managerId && isValidObjectId(filters.managerId)) query.managerId = new Types.ObjectId(filters.managerId);
-      if (filters?.teamId && isValidObjectId(filters.teamId)) query.teamId = new Types.ObjectId(filters.teamId);
+    } else if (actorRole === 'ADMIN') {
+      if (filters?.managerId && isValidObjectId(filters.managerId))
+        query.managerId = new Types.ObjectId(filters.managerId);
+      if (filters?.teamId && isValidObjectId(filters.teamId))
+        query.teamId = new Types.ObjectId(filters.teamId);
     }
 
-    if (filters?.status && filters.status !== "all") query.status = filters.status;
+    if (filters?.status && filters.status !== 'all') query.status = filters.status;
     if (filters?.date) query.scheduledDate = filters.date;
-    if (filters?.executiveId && isValidObjectId(filters.executiveId)) query.executiveId = new Types.ObjectId(filters.executiveId);
+    if (filters?.executiveId && isValidObjectId(filters.executiveId))
+      query.executiveId = new Types.ObjectId(filters.executiveId);
 
-    const docs = (await FieldVisitModel.find(query).sort({ scheduledDate: -1, createdAt: -1 }).limit(300).lean().exec()) as unknown as VisitDoc[];
+    const docs = (await FieldVisitModel.find(query)
+      .sort({ scheduledDate: -1, createdAt: -1 })
+      .limit(300)
+      .lean()
+      .exec()) as unknown as VisitDoc[];
     return Promise.all(
       docs.map(async (doc) => {
-        const exec = (await UserModel.findById(doc.executiveId).lean().exec()) as unknown as ManagerUserDoc | null;
-        const team = doc.teamId ? (await FieldOpsTeamModel.findById(doc.teamId).lean().exec()) as unknown as TeamDoc : null;
-        const mgr = doc.managerId ? (await UserModel.findById(doc.managerId).lean().exec()) as unknown as ManagerUserDoc : null;
+        const exec = (await UserModel.findById(doc.executiveId)
+          .lean()
+          .exec()) as unknown as ManagerUserDoc | null;
+        const team = doc.teamId
+          ? ((await FieldOpsTeamModel.findById(doc.teamId).lean().exec()) as unknown as TeamDoc)
+          : null;
+        const mgr = doc.managerId
+          ? ((await UserModel.findById(doc.managerId).lean().exec()) as unknown as ManagerUserDoc)
+          : null;
         return serializeVisit(doc, {
           executiveName: exec?.displayName,
           executiveEmail: exec?.email,
@@ -677,21 +888,45 @@ export class FieldOpsService {
     );
   }
 
-  public async getFieldVisit(visitId: string, actorId: string, actorRole: string): Promise<FieldVisit> {
-    if (!isValidObjectId(visitId)) throw new AppError(404, "RESOURCE_NOT_FOUND", "Field visit not found.");
-    const doc = (await FieldVisitModel.findById(visitId).lean().exec()) as unknown as VisitDoc | null;
-    if (!doc) throw new AppError(404, "RESOURCE_NOT_FOUND", "Field visit not found.");
+  public async getFieldVisit(
+    visitId: string,
+    actorId: string,
+    actorRole: string,
+  ): Promise<FieldVisit> {
+    if (!isValidObjectId(visitId))
+      throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Field visit not found.');
+    const doc = (await FieldVisitModel.findById(visitId)
+      .lean()
+      .exec()) as unknown as VisitDoc | null;
+    if (!doc) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Field visit not found.');
 
-    if (actorRole === "FIELD_EXECUTIVE" && doc.executiveId.toString() !== actorId) {
-      throw new AppError(403, "INSUFFICIENT_PERMISSIONS", "You can only view your own field visits.");
+    if (actorRole === 'FIELD_EXECUTIVE' && doc.executiveId.toString() !== actorId) {
+      throw new AppError(
+        403,
+        'INSUFFICIENT_PERMISSIONS',
+        'You can only view your own field visits.',
+      );
     }
-    if (actorRole === "LEAD_EXECUTIVE_MANAGER" && (!doc.managerId || doc.managerId.toString() !== actorId)) {
-      throw new AppError(403, "INSUFFICIENT_PERMISSIONS", "You can only view visits from your teams.");
+    if (
+      actorRole === 'LEAD_EXECUTIVE_MANAGER' &&
+      (!doc.managerId || doc.managerId.toString() !== actorId)
+    ) {
+      throw new AppError(
+        403,
+        'INSUFFICIENT_PERMISSIONS',
+        'You can only view visits from your teams.',
+      );
     }
 
-    const exec = (await UserModel.findById(doc.executiveId).lean().exec()) as unknown as ManagerUserDoc | null;
-    const team = doc.teamId ? (await FieldOpsTeamModel.findById(doc.teamId).lean().exec()) as unknown as TeamDoc : null;
-    const mgr = doc.managerId ? (await UserModel.findById(doc.managerId).lean().exec()) as unknown as ManagerUserDoc : null;
+    const exec = (await UserModel.findById(doc.executiveId)
+      .lean()
+      .exec()) as unknown as ManagerUserDoc | null;
+    const team = doc.teamId
+      ? ((await FieldOpsTeamModel.findById(doc.teamId).lean().exec()) as unknown as TeamDoc)
+      : null;
+    const mgr = doc.managerId
+      ? ((await UserModel.findById(doc.managerId).lean().exec()) as unknown as ManagerUserDoc)
+      : null;
     return serializeVisit(doc, {
       executiveName: exec?.displayName,
       executiveEmail: exec?.email,
@@ -700,15 +935,27 @@ export class FieldOpsService {
     });
   }
 
-  public async completeFieldVisit(visitId: string, input: CompleteFieldVisitRequest, executiveId: string): Promise<FieldVisit> {
-    if (!isValidObjectId(visitId)) throw new AppError(404, "RESOURCE_NOT_FOUND", "Field visit not found.");
-    const doc = (await FieldVisitModel.findOne({ _id: visitId, executiveId: new Types.ObjectId(executiveId) }).lean().exec()) as unknown as VisitDoc | null;
-    if (!doc) throw new AppError(404, "RESOURCE_NOT_FOUND", "Field visit not found.");
-    if (doc.status === "CANCELLED") throw new AppError(409, "VISIT_CANCELLED", "Cannot complete a cancelled visit.");
-    if (doc.status === "COMPLETED") throw new AppError(409, "ALREADY_COMPLETED", "This visit is already completed.");
+  public async completeFieldVisit(
+    visitId: string,
+    input: CompleteFieldVisitRequest,
+    executiveId: string,
+  ): Promise<FieldVisit> {
+    if (!isValidObjectId(visitId))
+      throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Field visit not found.');
+    const doc = (await FieldVisitModel.findOne({
+      _id: visitId,
+      executiveId: new Types.ObjectId(executiveId),
+    })
+      .lean()
+      .exec()) as unknown as VisitDoc | null;
+    if (!doc) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Field visit not found.');
+    if (doc.status === 'CANCELLED')
+      throw new AppError(409, 'VISIT_CANCELLED', 'Cannot complete a cancelled visit.');
+    if (doc.status === 'COMPLETED')
+      throw new AppError(409, 'ALREADY_COMPLETED', 'This visit is already completed.');
 
     // If assigned to a manager's team, mark PENDING_APPROVAL for manager approval; otherwise COMPLETED
-    const newStatus = doc.managerId ? "PENDING_APPROVAL" : "COMPLETED";
+    const newStatus = doc.managerId ? 'PENDING_APPROVAL' : 'COMPLETED';
 
     const updated = (await FieldVisitModel.findByIdAndUpdate(
       visitId,
@@ -716,18 +963,24 @@ export class FieldOpsService {
         $set: {
           status: newStatus,
           completedAt: new Date(),
-          completionNotes: input.completionNotes ?? "",
-          ...(typeof input.latitude === "number" ? { latitude: input.latitude } : {}),
-          ...(typeof input.longitude === "number" ? { longitude: input.longitude } : {}),
+          completionNotes: input.completionNotes ?? '',
+          ...(typeof input.latitude === 'number' ? { latitude: input.latitude } : {}),
+          ...(typeof input.longitude === 'number' ? { longitude: input.longitude } : {}),
         },
       },
       { new: true },
-    ).lean().exec()) as unknown as VisitDoc | null;
+    )
+      .lean()
+      .exec()) as unknown as VisitDoc | null;
 
-    if (!updated) throw new AppError(404, "RESOURCE_NOT_FOUND", "Field visit not found.");
+    if (!updated) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Field visit not found.');
 
-    const exec = (await UserModel.findById(updated.executiveId).lean().exec()) as unknown as ManagerUserDoc | null;
-    const mgr = updated.managerId ? (await UserModel.findById(updated.managerId).lean().exec()) as unknown as ManagerUserDoc : null;
+    const exec = (await UserModel.findById(updated.executiveId)
+      .lean()
+      .exec()) as unknown as ManagerUserDoc | null;
+    const mgr = updated.managerId
+      ? ((await UserModel.findById(updated.managerId).lean().exec()) as unknown as ManagerUserDoc)
+      : null;
     return serializeVisit(updated, {
       executiveName: exec?.displayName,
       executiveEmail: exec?.email,
@@ -735,32 +988,54 @@ export class FieldOpsService {
     });
   }
 
-  public async approveFieldVisit(visitId: string, actorId: string, actorRole: string): Promise<FieldVisit> {
-    if (!isValidObjectId(visitId)) throw new AppError(404, "RESOURCE_NOT_FOUND", "Field visit not found.");
-    const doc = (await FieldVisitModel.findById(visitId).lean().exec()) as unknown as VisitDoc | null;
-    if (!doc) throw new AppError(404, "RESOURCE_NOT_FOUND", "Field visit not found.");
+  public async approveFieldVisit(
+    visitId: string,
+    actorId: string,
+    actorRole: string,
+  ): Promise<FieldVisit> {
+    if (!isValidObjectId(visitId))
+      throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Field visit not found.');
+    const doc = (await FieldVisitModel.findById(visitId)
+      .lean()
+      .exec()) as unknown as VisitDoc | null;
+    if (!doc) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Field visit not found.');
 
-    if (actorRole === "LEAD_EXECUTIVE_MANAGER" && (!doc.managerId || doc.managerId.toString() !== actorId)) {
-      throw new AppError(403, "INSUFFICIENT_PERMISSIONS", "You can only approve visits from your teams.");
+    if (
+      actorRole === 'LEAD_EXECUTIVE_MANAGER' &&
+      (!doc.managerId || doc.managerId.toString() !== actorId)
+    ) {
+      throw new AppError(
+        403,
+        'INSUFFICIENT_PERMISSIONS',
+        'You can only approve visits from your teams.',
+      );
     }
 
     const updated = (await FieldVisitModel.findByIdAndUpdate(
       visitId,
       {
         $set: {
-          status: "COMPLETED",
+          status: 'COMPLETED',
           approvedAt: new Date(),
           approvedBy: new Types.ObjectId(actorId),
         },
       },
       { new: true },
-    ).lean().exec()) as unknown as VisitDoc | null;
+    )
+      .lean()
+      .exec()) as unknown as VisitDoc | null;
 
-    if (!updated) throw new AppError(404, "RESOURCE_NOT_FOUND", "Field visit not found.");
+    if (!updated) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Field visit not found.');
 
-    const exec = (await UserModel.findById(updated.executiveId).lean().exec()) as unknown as ManagerUserDoc | null;
-    const mgr = updated.managerId ? (await UserModel.findById(updated.managerId).lean().exec()) as unknown as ManagerUserDoc : null;
-    const approver = (await UserModel.findById(actorId).lean().exec()) as unknown as ManagerUserDoc | null;
+    const exec = (await UserModel.findById(updated.executiveId)
+      .lean()
+      .exec()) as unknown as ManagerUserDoc | null;
+    const mgr = updated.managerId
+      ? ((await UserModel.findById(updated.managerId).lean().exec()) as unknown as ManagerUserDoc)
+      : null;
+    const approver = (await UserModel.findById(actorId)
+      .lean()
+      .exec()) as unknown as ManagerUserDoc | null;
 
     return serializeVisit(updated, {
       executiveName: exec?.displayName,
@@ -770,51 +1045,91 @@ export class FieldOpsService {
     });
   }
 
-  public async cancelFieldVisit(visitId: string, actorId: string, actorRole: string): Promise<FieldVisit> {
-    if (!isValidObjectId(visitId)) throw new AppError(404, "RESOURCE_NOT_FOUND", "Field visit not found.");
-    const doc = (await FieldVisitModel.findById(visitId).lean().exec()) as unknown as VisitDoc | null;
-    if (!doc) throw new AppError(404, "RESOURCE_NOT_FOUND", "Field visit not found.");
-    if (actorRole === "LEAD_EXECUTIVE_MANAGER" && (!doc.managerId || doc.managerId.toString() !== actorId)) {
-      throw new AppError(403, "INSUFFICIENT_PERMISSIONS", "You can only cancel visits from your teams.");
+  public async cancelFieldVisit(
+    visitId: string,
+    actorId: string,
+    actorRole: string,
+  ): Promise<FieldVisit> {
+    if (!isValidObjectId(visitId))
+      throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Field visit not found.');
+    const doc = (await FieldVisitModel.findById(visitId)
+      .lean()
+      .exec()) as unknown as VisitDoc | null;
+    if (!doc) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Field visit not found.');
+    if (
+      actorRole === 'LEAD_EXECUTIVE_MANAGER' &&
+      (!doc.managerId || doc.managerId.toString() !== actorId)
+    ) {
+      throw new AppError(
+        403,
+        'INSUFFICIENT_PERMISSIONS',
+        'You can only cancel visits from your teams.',
+      );
     }
-    if (doc.status === "COMPLETED") throw new AppError(409, "ALREADY_COMPLETED", "Cannot cancel a completed visit.");
-    if (doc.status === "CANCELLED") throw new AppError(409, "ALREADY_CANCELLED", "Visit is already cancelled.");
+    if (doc.status === 'COMPLETED')
+      throw new AppError(409, 'ALREADY_COMPLETED', 'Cannot cancel a completed visit.');
+    if (doc.status === 'CANCELLED')
+      throw new AppError(409, 'ALREADY_CANCELLED', 'Visit is already cancelled.');
 
-    const updated = (await FieldVisitModel.findByIdAndUpdate(visitId, { $set: { status: "CANCELLED" } }, { new: true }).lean().exec()) as unknown as VisitDoc | null;
-    if (!updated) throw new AppError(404, "RESOURCE_NOT_FOUND", "Field visit not found.");
-    const exec = (await UserModel.findById(updated.executiveId).lean().exec()) as unknown as ManagerUserDoc | null;
-    return serializeVisit(updated, { executiveName: exec?.displayName, executiveEmail: exec?.email });
+    const updated = (await FieldVisitModel.findByIdAndUpdate(
+      visitId,
+      { $set: { status: 'CANCELLED' } },
+      { new: true },
+    )
+      .lean()
+      .exec()) as unknown as VisitDoc | null;
+    if (!updated) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Field visit not found.');
+    const exec = (await UserModel.findById(updated.executiveId)
+      .lean()
+      .exec()) as unknown as ManagerUserDoc | null;
+    return serializeVisit(updated, {
+      executiveName: exec?.displayName,
+      executiveEmail: exec?.email,
+    });
   }
 
   public async getFieldVisitStats(actorId: string, actorRole: string): Promise<FieldVisitStats> {
     const query: Record<string, unknown> = {};
-    if (actorRole === "FIELD_EXECUTIVE") query.executiveId = new Types.ObjectId(actorId);
-    else if (actorRole === "LEAD_EXECUTIVE_MANAGER") query.managerId = new Types.ObjectId(actorId);
+    if (actorRole === 'FIELD_EXECUTIVE') query.executiveId = new Types.ObjectId(actorId);
+    else if (actorRole === 'LEAD_EXECUTIVE_MANAGER') query.managerId = new Types.ObjectId(actorId);
 
     const today = new Date().toISOString().slice(0, 10);
     const weekStart = new Date();
     weekStart.setDate(weekStart.getDate() - weekStart.getDay());
     const weekStartStr = weekStart.toISOString().slice(0, 10);
 
-    const [total, scheduled, pending, completed, cancelled, todayVisits, thisWeekVisits] = await Promise.all([
-      FieldVisitModel.collection.countDocuments(query),
-      FieldVisitModel.collection.countDocuments({ ...query, status: "SCHEDULED" }),
-      FieldVisitModel.collection.countDocuments({ ...query, status: "PENDING" }),
-      FieldVisitModel.collection.countDocuments({ ...query, status: "COMPLETED" }),
-      FieldVisitModel.collection.countDocuments({ ...query, status: "CANCELLED" }),
-      FieldVisitModel.collection.countDocuments({ ...query, scheduledDate: today }),
-      FieldVisitModel.collection.countDocuments({ ...query, scheduledDate: { $gte: weekStartStr } }),
-    ]);
+    const [total, scheduled, pending, completed, cancelled, todayVisits, thisWeekVisits] =
+      await Promise.all([
+        FieldVisitModel.collection.countDocuments(query),
+        FieldVisitModel.collection.countDocuments({ ...query, status: 'SCHEDULED' }),
+        FieldVisitModel.collection.countDocuments({ ...query, status: 'PENDING' }),
+        FieldVisitModel.collection.countDocuments({ ...query, status: 'COMPLETED' }),
+        FieldVisitModel.collection.countDocuments({ ...query, status: 'CANCELLED' }),
+        FieldVisitModel.collection.countDocuments({ ...query, scheduledDate: today }),
+        FieldVisitModel.collection.countDocuments({
+          ...query,
+          scheduledDate: { $gte: weekStartStr },
+        }),
+      ]);
 
     const completionRate = total > 0 ? Math.round((completed / total) * 100) : 0;
-    return { total, scheduled, pending, completed, cancelled, todayVisits, thisWeekVisits, completionRate };
+    return {
+      total,
+      scheduled,
+      pending,
+      completed,
+      cancelled,
+      todayVisits,
+      thisWeekVisits,
+      completionRate,
+    };
   }
 
   public async transitionOverdueVisitsToPending(): Promise<number> {
     const today = new Date().toISOString().slice(0, 10);
     const result = await FieldVisitModel.collection.updateMany(
-      { status: "SCHEDULED", scheduledDate: { $lt: today } },
-      { $set: { status: "PENDING" } },
+      { status: 'SCHEDULED', scheduledDate: { $lt: today } },
+      { $set: { status: 'PENDING' } },
     );
     return result.modifiedCount;
   }

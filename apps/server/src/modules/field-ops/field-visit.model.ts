@@ -1,6 +1,12 @@
 import { Schema, model } from 'mongoose';
 
-export const fieldVisitStatuses = ['SCHEDULED', 'PENDING', 'PENDING_APPROVAL', 'COMPLETED', 'CANCELLED'] as const;
+export const fieldVisitStatuses = [
+  'SCHEDULED',
+  'PENDING',
+  'PENDING_APPROVAL',
+  'COMPLETED',
+  'CANCELLED',
+] as const;
 
 const fieldVisitSchema = new Schema(
   {

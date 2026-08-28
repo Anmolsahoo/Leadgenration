@@ -59,9 +59,7 @@ export class GooglePlacesBusinessProvider implements BusinessDataProvider {
     const humanType = businessType.replaceAll('_', ' ');
 
     // If user also added a keyword, prepend it for more precision
-    const textQuery = parameters.keyword
-      ? `${parameters.keyword} ${humanType}`
-      : humanType;
+    const textQuery = parameters.keyword ? `${parameters.keyword} ${humanType}` : humanType;
 
     const url = 'https://places.googleapis.com/v1/places:searchText';
 

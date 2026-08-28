@@ -36,7 +36,11 @@ const environmentSchema = z
       .default(
         'https://overpass.openstreetmap.fr/api/interpreter,https://overpass-api.de/api/interpreter,https://lz4.overpass-api.de/api/interpreter,https://overpass.kumi.systems/api/interpreter',
       ),
-    OSM_USER_AGENT: z.string().trim().min(10).default('LeadSphere/1.0 preetiranjanoditech@gmail.com'),
+    OSM_USER_AGENT: z
+      .string()
+      .trim()
+      .min(10)
+      .default('LeadSphere/1.0 preetiranjanoditech@gmail.com'),
     OSM_TILE_URL: z.string().url().default('https://tile.openstreetmap.org/{z}/{x}/{y}.png'),
     NOMINATIM_MIN_REQUEST_INTERVAL_MS: z.coerce.number().int().min(1000).default(1100),
     OVERPASS_TIMEOUT_MS: z.coerce.number().int().min(3000).max(120_000).default(12_000),

@@ -143,24 +143,35 @@ export class MongooseUserRepository implements UserRepository {
         { employeeId: clean.toLowerCase() },
       ],
       status: 'ACTIVE',
-    }).lean().exec();
+    })
+      .lean()
+      .exec();
     return document ? toAuthUser(document) : null;
   }
 
-  public async findByRole(role: UserRole, status: 'ACTIVE' | 'SUSPENDED' = 'ACTIVE'): Promise<AuthUser[]> {
+  public async findByRole(
+    role: UserRole,
+    status: 'ACTIVE' | 'SUSPENDED' = 'ACTIVE',
+  ): Promise<AuthUser[]> {
     const documents = await UserModel.find({ role, status }).sort({ displayName: 1 }).lean().exec();
     return documents.map(toAuthUser);
   }
 
   public async findByManagerId(managerId: string): Promise<AuthUser[]> {
     if (!isValidObjectId(managerId)) return [];
-    const documents = await UserModel.find({ managerId, status: 'ACTIVE' }).sort({ displayName: 1 }).lean().exec();
+    const documents = await UserModel.find({ managerId, status: 'ACTIVE' })
+      .sort({ displayName: 1 })
+      .lean()
+      .exec();
     return documents.map(toAuthUser);
   }
 
   public async findByTeamId(teamId: string): Promise<AuthUser[]> {
     if (!isValidObjectId(teamId)) return [];
-    const documents = await UserModel.find({ teamId, status: 'ACTIVE' }).sort({ displayName: 1 }).lean().exec();
+    const documents = await UserModel.find({ teamId, status: 'ACTIVE' })
+      .sort({ displayName: 1 })
+      .lean()
+      .exec();
     return documents.map(toAuthUser);
   }
 }

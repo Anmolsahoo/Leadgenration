@@ -125,7 +125,9 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
               </span>
             )}
           </div>
-          <h2 className="mt-1 text-xl font-bold text-white">{lead?.business.name || 'Lead Details'}</h2>
+          <h2 className="mt-1 text-xl font-bold text-white">
+            {lead?.business.name || 'Lead Details'}
+          </h2>
           <p className="text-xs text-slate-400">
             {lead?.business.category} · {lead?.business.type}
             {lead?.locationSource ? ` · Location: ${lead.locationSource}` : ''}
@@ -191,7 +193,9 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
             </div>
             <div className="rounded-xl border border-white/10 bg-slate-950/60 p-3">
               <p className="text-[11px] font-medium text-slate-400">Lead Score</p>
-              <p className="mt-1 text-sm font-semibold text-sky-400">{lead.business.leadScore}/100</p>
+              <p className="mt-1 text-sm font-semibold text-sky-400">
+                {lead.business.leadScore}/100
+              </p>
             </div>
             <div className="rounded-xl border border-white/10 bg-slate-950/60 p-3">
               <p className="text-[11px] font-medium text-slate-400">Next Follow-up</p>
@@ -210,7 +214,9 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
         {/* Business Contact Info */}
         {lead && (
           <div className="rounded-xl border border-white/10 bg-slate-950/60 p-4 space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Contact Info</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Contact Info
+            </p>
             <div className="grid gap-2 text-xs sm:grid-cols-2">
               <div className="flex items-center gap-2 text-slate-300">
                 <Phone className="h-3.5 w-3.5 text-slate-500" />
@@ -228,7 +234,12 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
               {lead.business.website && (
                 <div className="flex items-center gap-2 text-sky-400 col-span-2">
                   <ExternalLink className="h-3.5 w-3.5" />
-                  <a href={lead.business.website} target="_blank" rel="noreferrer" className="hover:underline truncate">
+                  <a
+                    href={lead.business.website}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="hover:underline truncate"
+                  >
                     {lead.business.website}
                   </a>
                 </div>
@@ -299,7 +310,9 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
             {activeTab === 'timeline' && (
               <div className="space-y-3">
                 {activitiesQuery.data?.length === 0 && (
-                  <p className="py-6 text-center text-xs text-slate-500">No activity recorded yet.</p>
+                  <p className="py-6 text-center text-xs text-slate-500">
+                    No activity recorded yet.
+                  </p>
                 )}
                 {activitiesQuery.data?.map((act) => {
                   const Icon = typeIcons[act.activityType] || FileText;
@@ -321,7 +334,9 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
                         </span>
                       </div>
                       {act.description && (
-                        <p className="text-xs text-slate-300 whitespace-pre-wrap">{act.description}</p>
+                        <p className="text-xs text-slate-300 whitespace-pre-wrap">
+                          {act.description}
+                        </p>
                       )}
                       <div className="flex items-center justify-between pt-1 text-[11px] text-slate-500">
                         <span>By {act.userName}</span>
@@ -341,7 +356,9 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
             {activeTab === 'visits' && (
               <div className="space-y-3">
                 {visitsQuery.data?.length === 0 && (
-                  <p className="py-6 text-center text-xs text-slate-500">No field visits recorded yet.</p>
+                  <p className="py-6 text-center text-xs text-slate-500">
+                    No field visits recorded yet.
+                  </p>
                 )}
                 {visitsQuery.data?.map((v) => (
                   <div
@@ -360,7 +377,9 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
                     {v.contactPerson && (
                       <p className="text-xs text-slate-400">Person met: {v.contactPerson}</p>
                     )}
-                    {v.notes && <p className="text-xs text-slate-300 whitespace-pre-wrap">{v.notes}</p>}
+                    {v.notes && (
+                      <p className="text-xs text-slate-300 whitespace-pre-wrap">{v.notes}</p>
+                    )}
                     {v.nextAction && (
                       <p className="text-xs text-amber-300">Next Action: {v.nextAction}</p>
                     )}
@@ -402,7 +421,10 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
                     <div className="flex items-center justify-between">
                       <span className="flex items-center gap-1.5 font-semibold text-white">
                         <Clock className="h-3.5 w-3.5 text-amber-400" />
-                        {new Date(f.dueAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+                        {new Date(f.dueAt).toLocaleString([], {
+                          dateStyle: 'medium',
+                          timeStyle: 'short',
+                        })}
                       </span>
                       <span
                         className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
@@ -433,7 +455,10 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
                                   void leadQuery.refetch();
                                   toast.success('Completed', 'Follow-up marked as completed.');
                                 } catch (err) {
-                                  toast.error('Error', err instanceof Error ? err.message : 'Failed');
+                                  toast.error(
+                                    'Error',
+                                    err instanceof Error ? err.message : 'Failed',
+                                  );
                                 }
                               })();
                             }}
@@ -504,7 +529,11 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
                       if (e.key === 'Enter') void handleAddNote();
                     }}
                   />
-                  <Button size="icon" className="h-8 w-8 shrink-0" onClick={() => void handleAddNote()}>
+                  <Button
+                    size="icon"
+                    className="h-8 w-8 shrink-0"
+                    onClick={() => void handleAddNote()}
+                  >
                     <Plus className="h-3.5 w-3.5" />
                   </Button>
                 </div>

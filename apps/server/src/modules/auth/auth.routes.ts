@@ -1,4 +1,8 @@
-import { fieldExecutiveLoginRequestSchema, loginRequestSchema, registerRequestSchema } from '@leadsphere/contracts';
+import {
+  fieldExecutiveLoginRequestSchema,
+  loginRequestSchema,
+  registerRequestSchema,
+} from '@leadsphere/contracts';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { Router, type CookieOptions, type Request, type Response } from 'express';
 import { rateLimit } from 'express-rate-limit';

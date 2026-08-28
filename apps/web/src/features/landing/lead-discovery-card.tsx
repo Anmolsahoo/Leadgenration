@@ -1,9 +1,13 @@
+import { animate, motion, useReducedMotion } from 'framer-motion';
 import {
-  animate,
-  motion,
-  useReducedMotion,
-} from 'framer-motion';
-import { ArrowRight, Building2, HeartPulse, MapPin, Package, Search, ShoppingBag } from 'lucide-react';
+  ArrowRight,
+  Building2,
+  HeartPulse,
+  MapPin,
+  Package,
+  Search,
+  ShoppingBag,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 

@@ -181,10 +181,7 @@ export class ExportService {
       return businessResultSchema.parse({
         ...business,
         category: resolvedCategory,
-        type:
-          business.type === 'Business'
-            ? resolvedType
-            : business.type,
+        type: business.type === 'Business' ? resolvedType : business.type,
         scale: resolvedScale ?? business.scale,
         searchLocation: search.locationName,
         searchRadiusMeters: search.radiusMeters,
@@ -239,7 +236,11 @@ export class ExportService {
   }
 
   public async list(userId: string): Promise<ExportHistoryItem[]> {
-    const jobs = await ExportJobModel.find({ userId }).sort({ createdAt: -1 }).limit(100).lean().exec();
+    const jobs = await ExportJobModel.find({ userId })
+      .sort({ createdAt: -1 })
+      .limit(100)
+      .lean()
+      .exec();
     return jobs.map((job) => this.serialize(job));
   }
 
@@ -277,13 +278,18 @@ export class ExportService {
     }));
     const leads = await SavedLeadModel.find({ userId, $or: identities }).lean().exec();
     const [notes, tags] = leads.length
-      ? await Promise.all([LeadNoteModel.find({
-          userId,
-          $or: leads.map((lead) => ({ savedLeadId: lead._id })),
-        })
-          .sort({ createdAt: -1 })
-          .lean()
-          .exec(), LeadTagModel.find({ userId, $or: leads.map((lead) => ({ savedLeadId: lead._id })) }).lean().exec()])
+      ? await Promise.all([
+          LeadNoteModel.find({
+            userId,
+            $or: leads.map((lead) => ({ savedLeadId: lead._id })),
+          })
+            .sort({ createdAt: -1 })
+            .lean()
+            .exec(),
+          LeadTagModel.find({ userId, $or: leads.map((lead) => ({ savedLeadId: lead._id })) })
+            .lean()
+            .exec(),
+        ])
       : [[], []];
     const leadsByIdentity = new Map(
       leads.map((lead) => [`${lead.provider}:${lead.providerPlaceId}`, lead]),
@@ -339,7 +345,9 @@ export class ExportService {
       expiresAt: expiresAt?.toISOString() ?? null,
       errorCode: job.errorCode ?? null,
       downloadable:
-        job.status === 'COMPLETED' && Boolean(job.fileName) && (!expiresAt || expiresAt > new Date()),
+        job.status === 'COMPLETED' &&
+        Boolean(job.fileName) &&
+        (!expiresAt || expiresAt > new Date()),
     };
   }
 }

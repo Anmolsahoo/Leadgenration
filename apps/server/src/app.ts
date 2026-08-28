@@ -43,6 +43,7 @@ export function createApp(dependencies: AppDependencies = {}): Express {
   const authModule = createAuthModule(dependencies.authService, dependencies.googleOAuth);
 
   app.disable('x-powered-by');
+  app.set('etag', false);
   app.set('trust proxy', 1);
   app.use(
     pinoHttp({
@@ -64,7 +65,10 @@ export function createApp(dependencies: AppDependencies = {}): Express {
         if (
           origin === undefined ||
           env.corsAllowedOrigins.includes(origin) ||
-          (env.NODE_ENV === 'development' && /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|172\.\d+\.\d+\.\d+)(:\d+)?$/.test(origin))
+          (env.NODE_ENV === 'development' &&
+            /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|172\.\d+\.\d+\.\d+)(:\d+)?$/.test(
+              origin,
+            ))
         ) {
           callback(null, true);
           return;
@@ -91,6 +95,14 @@ export function createApp(dependencies: AppDependencies = {}): Express {
     });
   });
 
+  app.use(['/api/v1', '/health'], (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+    res.setHeader('Surrogate-Control', 'no-store');
+    next();
+  });
+
   app.use('/health', createHealthRouter(healthService));
   app.use('/api/v1/auth', authModule.router);
   app.use(
@@ -110,7 +122,10 @@ export function createApp(dependencies: AppDependencies = {}): Express {
     createExportRouter(authModule.authService, dependencies.exportService),
   );
   app.use('/api/v1/dashboard', createDashboardRouter(authModule.authService));
-  app.use('/api/v1/places', createPlaceRouter(authModule.authService, dependencies.placeEnrichmentService));
+  app.use(
+    '/api/v1/places',
+    createPlaceRouter(authModule.authService, dependencies.placeEnrichmentService),
+  );
   app.use('/api/v1/field-ops', createFieldOpsRouter(authModule.authService));
 
   app.use(notFoundHandler);

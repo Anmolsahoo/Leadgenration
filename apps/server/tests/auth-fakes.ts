@@ -64,22 +64,31 @@ export class InMemoryUserRepository implements UserRepository {
   }
 
   public findByEmployeeId(employeeId: string): Promise<AuthUser | null> {
-    const user = [...this.users.values()].find((u) => u.employeeId === employeeId && u.status === 'ACTIVE');
+    const user = [...this.users.values()].find(
+      (u) => u.employeeId === employeeId && u.status === 'ACTIVE',
+    );
     return Promise.resolve(user ? this.toAuthUser(user) : null);
   }
 
-  public findByRole(role: UserRole, status: 'ACTIVE' | 'SUSPENDED' = 'ACTIVE'): Promise<AuthUser[]> {
+  public findByRole(
+    role: UserRole,
+    status: 'ACTIVE' | 'SUSPENDED' = 'ACTIVE',
+  ): Promise<AuthUser[]> {
     const users = [...this.users.values()].filter((u) => u.role === role && u.status === status);
     return Promise.resolve(users.map((u) => this.toAuthUser(u)));
   }
 
   public findByManagerId(managerId: string): Promise<AuthUser[]> {
-    const users = [...this.users.values()].filter((u) => u.managerId === managerId && u.status === 'ACTIVE');
+    const users = [...this.users.values()].filter(
+      (u) => u.managerId === managerId && u.status === 'ACTIVE',
+    );
     return Promise.resolve(users.map((u) => this.toAuthUser(u)));
   }
 
   public findByTeamId(teamId: string): Promise<AuthUser[]> {
-    const users = [...this.users.values()].filter((u) => u.teamId === teamId && u.status === 'ACTIVE');
+    const users = [...this.users.values()].filter(
+      (u) => u.teamId === teamId && u.status === 'ACTIVE',
+    );
     return Promise.resolve(users.map((u) => this.toAuthUser(u)));
   }
 

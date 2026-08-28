@@ -117,7 +117,10 @@ export async function getCsrfToken(forceFresh = false): Promise<string> {
     if (csrfToken) return csrfToken;
   }
 
-  const response = await fetch(`${apiOrigin}/auth/csrf`, { credentials: 'include' });
+  const response = await fetch(`${apiOrigin}/auth/csrf`, {
+    credentials: 'include',
+    cache: 'no-store',
+  });
   if (!response.ok) throw await parseError(response);
   const payload = csrfResponseSchema.parse(await response.json());
   csrfToken = payload.csrfToken;
@@ -130,6 +133,7 @@ async function refreshSession(): Promise<AuthResponse> {
     const response = await fetch(`${apiOrigin}/auth/refresh`, {
       method: 'POST',
       credentials: 'include',
+      cache: 'no-store',
       headers: { 'x-csrf-token': token },
     });
     csrfToken = undefined;
@@ -156,6 +160,7 @@ async function request(
     ...init,
     headers,
     credentials: 'include',
+    cache: 'no-store',
   });
 
   if (response.status === 401 && options.refreshOnUnauthorized) {
@@ -175,6 +180,7 @@ async function request(
       ...init,
       headers: retryHeaders,
       credentials: 'include',
+      cache: 'no-store',
     });
   }
 
@@ -198,6 +204,7 @@ async function authMutation(path: string, body?: unknown): Promise<AuthResponse>
 export async function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
   const response = await fetch(`${healthOrigin}/health`, {
     credentials: 'include',
+    cache: 'no-store',
     ...(signal === undefined ? {} : { signal }),
   });
 
@@ -216,6 +223,7 @@ export function login(input: LoginRequest): Promise<AuthResponse> {
 export async function getAuthProviders(signal?: AbortSignal): Promise<{ google: boolean }> {
   const response = await fetch(`${apiOrigin}/auth/providers`, {
     credentials: 'include',
+    cache: 'no-store',
     ...(signal ? { signal } : {}),
   });
   if (!response.ok) throw await parseError(response);
@@ -588,7 +596,11 @@ export async function rejectLeadWork(id: string, reason: string): Promise<SavedL
 
 export async function getLeadActivities(
   leadId?: string,
-  filters?: { executiveId?: string | undefined; type?: string | undefined; limit?: number | undefined },
+  filters?: {
+    executiveId?: string | undefined;
+    type?: string | undefined;
+    limit?: number | undefined;
+  },
   signal?: AbortSignal,
 ): Promise<LeadActivity[]> {
   const params = new URLSearchParams();
@@ -601,7 +613,11 @@ export async function getLeadActivities(
     ? `/leads/${encodeURIComponent(leadId)}/activities${qs ? `?${qs}` : ''}`
     : `/leads/activity${qs ? `?${qs}` : ''}`;
 
-  const response = await request(url, { ...(signal ? { signal } : {}) }, { refreshOnUnauthorized: true });
+  const response = await request(
+    url,
+    { ...(signal ? { signal } : {}) },
+    { refreshOnUnauthorized: true },
+  );
   if (!response.ok) throw await parseError(response);
   const payload = (await response.json()) as { activities: unknown[] };
   return payload.activities.map((a) => leadActivitySchema.parse(a));
@@ -634,7 +650,11 @@ export async function getLeadVisits(
     ? `/leads/${encodeURIComponent(leadId)}/visits${qs ? `?${qs}` : ''}`
     : `/leads/visits${qs ? `?${qs}` : ''}`;
 
-  const response = await request(url, { ...(signal ? { signal } : {}) }, { refreshOnUnauthorized: true });
+  const response = await request(
+    url,
+    { ...(signal ? { signal } : {}) },
+    { refreshOnUnauthorized: true },
+  );
   if (!response.ok) throw await parseError(response);
   const payload = (await response.json()) as { visits: unknown[] };
   return payload.visits.map((v) => leadVisitSchema.parse(v));
@@ -691,9 +711,7 @@ export async function getLeadFollowUps(
   return payload.followUps.map((f) => leadFollowUpSchema.parse(f));
 }
 
-export async function createLeadFollowUp(
-  input: CreateLeadFollowUpRequest,
-): Promise<LeadFollowUp> {
+export async function createLeadFollowUp(input: CreateLeadFollowUpRequest): Promise<LeadFollowUp> {
   const response = await request(
     '/leads/followups',
     { method: 'POST', body: JSON.stringify(input) },
@@ -735,13 +753,21 @@ export async function cancelLeadFollowUp(id: string): Promise<void> {
 }
 
 export async function getLeadOverviewStats(signal?: AbortSignal): Promise<LeadOverviewStats> {
-  const response = await request('/leads/overview', { ...(signal ? { signal } : {}) }, { refreshOnUnauthorized: true });
+  const response = await request(
+    '/leads/overview',
+    { ...(signal ? { signal } : {}) },
+    { refreshOnUnauthorized: true },
+  );
   if (!response.ok) throw await parseError(response);
   return leadOverviewStatsSchema.parse(await response.json());
 }
 
 export async function getLeadPerformance(signal?: AbortSignal): Promise<LeadPerformanceStats[]> {
-  const response = await request('/leads/performance', { ...(signal ? { signal } : {}) }, { refreshOnUnauthorized: true });
+  const response = await request(
+    '/leads/performance',
+    { ...(signal ? { signal } : {}) },
+    { refreshOnUnauthorized: true },
+  );
   if (!response.ok) throw await parseError(response);
   const payload = (await response.json()) as { performance: unknown[] };
   return payload.performance.map((p) => leadPerformanceStatsSchema.parse(p));
@@ -749,11 +775,23 @@ export async function getLeadPerformance(signal?: AbortSignal): Promise<LeadPerf
 
 export async function getExecutives(
   signal?: AbortSignal,
-): Promise<Array<{ id: string; displayName: string; email: string; role: string; activeLeads: number }>> {
-  const response = await request('/leads/executives', { ...(signal ? { signal } : {}) }, { refreshOnUnauthorized: true });
+): Promise<
+  Array<{ id: string; displayName: string; email: string; role: string; activeLeads: number }>
+> {
+  const response = await request(
+    '/leads/executives',
+    { ...(signal ? { signal } : {}) },
+    { refreshOnUnauthorized: true },
+  );
   if (!response.ok) throw await parseError(response);
   const payload = (await response.json()) as {
-    executives: Array<{ id: string; displayName: string; email: string; role: string; activeLeads: number }>;
+    executives: Array<{
+      id: string;
+      displayName: string;
+      email: string;
+      role: string;
+      activeLeads: number;
+    }>;
   };
   return payload.executives;
 }
@@ -793,8 +831,14 @@ export function loginFieldExecutive(input: FieldExecutiveLoginRequest): Promise<
 
 // ─── Field Ops: Managers ──────────────────────────────────────────────────────
 
-export async function createManager(input: CreateManagerRequest): Promise<{ manager: FieldOpManager; rawCode: string }> {
-  const response = await request('/field-ops/managers', { method: 'POST', body: JSON.stringify(input) }, { csrf: true, refreshOnUnauthorized: true });
+export async function createManager(
+  input: CreateManagerRequest,
+): Promise<{ manager: FieldOpManager; rawCode: string }> {
+  const response = await request(
+    '/field-ops/managers',
+    { method: 'POST', body: JSON.stringify(input) },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
   if (!response.ok) throw await parseError(response);
   return response.json() as Promise<{ manager: FieldOpManager; rawCode: string }>;
 }
@@ -802,48 +846,71 @@ export async function createManager(input: CreateManagerRequest): Promise<{ mana
 export async function listManagers(): Promise<FieldOpManager[]> {
   const response = await request('/field-ops/managers', {}, { refreshOnUnauthorized: true });
   if (!response.ok) throw await parseError(response);
-  const data = await response.json() as { managers: FieldOpManager[] };
+  const data = (await response.json()) as { managers: FieldOpManager[] };
   return data.managers;
 }
 
 export async function getManager(id: string): Promise<FieldOpManager> {
-  const response = await request(`/field-ops/managers/${encodeURIComponent(id)}`, {}, { refreshOnUnauthorized: true });
+  const response = await request(
+    `/field-ops/managers/${encodeURIComponent(id)}`,
+    {},
+    { refreshOnUnauthorized: true },
+  );
   if (!response.ok) throw await parseError(response);
-  const data = await response.json() as { manager: FieldOpManager };
+  const data = (await response.json()) as { manager: FieldOpManager };
   return data.manager;
 }
 
 // ─── Field Ops: Teams ─────────────────────────────────────────────────────────
 
 export async function createTeam(input: CreateTeamRequest): Promise<Team> {
-  const response = await request('/field-ops/teams', { method: 'POST', body: JSON.stringify(input) }, { csrf: true, refreshOnUnauthorized: true });
+  const response = await request(
+    '/field-ops/teams',
+    { method: 'POST', body: JSON.stringify(input) },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
   if (!response.ok) throw await parseError(response);
-  const data = await response.json() as { team: Team };
+  const data = (await response.json()) as { team: Team };
   return data.team;
 }
 
 export async function listTeams(): Promise<Team[]> {
   const response = await request('/field-ops/teams', {}, { refreshOnUnauthorized: true });
   if (!response.ok) throw await parseError(response);
-  const data = await response.json() as { teams: Team[] };
+  const data = (await response.json()) as { teams: Team[] };
   return data.teams;
 }
 
 export async function updateTeam(id: string, input: UpdateTeamRequest): Promise<Team> {
-  const response = await request(`/field-ops/teams/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(input) }, { csrf: true, refreshOnUnauthorized: true });
+  const response = await request(
+    `/field-ops/teams/${encodeURIComponent(id)}`,
+    { method: 'PATCH', body: JSON.stringify(input) },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
   if (!response.ok) throw await parseError(response);
-  const data = await response.json() as { team: Team };
+  const data = (await response.json()) as { team: Team };
   return data.team;
 }
 
-export async function addExecutiveToTeam(teamId: string, input: CreateFieldExecutiveRequest): Promise<{ user: Record<string, unknown>; rawCode: string }> {
-  const response = await request(`/field-ops/teams/${encodeURIComponent(teamId)}/executives`, { method: 'POST', body: JSON.stringify(input) }, { csrf: true, refreshOnUnauthorized: true });
+export async function addExecutiveToTeam(
+  teamId: string,
+  input: CreateFieldExecutiveRequest,
+): Promise<{ user: Record<string, unknown>; rawCode: string }> {
+  const response = await request(
+    `/field-ops/teams/${encodeURIComponent(teamId)}/executives`,
+    { method: 'POST', body: JSON.stringify(input) },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
   if (!response.ok) throw await parseError(response);
   return response.json() as Promise<{ user: Record<string, unknown>; rawCode: string }>;
 }
 
 export async function removeExecutiveFromTeam(teamId: string, userId: string): Promise<void> {
-  const response = await request(`/field-ops/teams/${encodeURIComponent(teamId)}/executives/${encodeURIComponent(userId)}`, { method: 'DELETE' }, { csrf: true, refreshOnUnauthorized: true });
+  const response = await request(
+    `/field-ops/teams/${encodeURIComponent(teamId)}/executives/${encodeURIComponent(userId)}`,
+    { method: 'DELETE' },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
   if (!response.ok) throw await parseError(response);
 }
 
@@ -862,22 +929,32 @@ export interface FieldExecutiveSummary {
 export async function listExecutives(): Promise<FieldExecutiveSummary[]> {
   const response = await request('/field-ops/executives', {}, { refreshOnUnauthorized: true });
   if (!response.ok) throw await parseError(response);
-  const data = await response.json() as { executives: FieldExecutiveSummary[] };
+  const data = (await response.json()) as { executives: FieldExecutiveSummary[] };
   return data.executives;
 }
 
 export async function resetUserPassword(userId: string, newPassword: string): Promise<void> {
-  const response = await request(`/field-ops/users/${encodeURIComponent(userId)}/reset-password`, {
-    method: 'POST',
-    body: JSON.stringify({ newPassword }),
-  }, { csrf: true, refreshOnUnauthorized: true });
+  const response = await request(
+    `/field-ops/users/${encodeURIComponent(userId)}/reset-password`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ newPassword }),
+    },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
   if (!response.ok) throw await parseError(response);
 }
 
 // ─── Field Ops: Access Codes ──────────────────────────────────────────────────
 
-export async function createAccessCode(input: CreateAccessCodeRequest): Promise<{ accessCode: AccessCodeCreated }> {
-  const response = await request('/field-ops/access-codes', { method: 'POST', body: JSON.stringify(input) }, { csrf: true, refreshOnUnauthorized: true });
+export async function createAccessCode(
+  input: CreateAccessCodeRequest,
+): Promise<{ accessCode: AccessCodeCreated }> {
+  const response = await request(
+    '/field-ops/access-codes',
+    { method: 'POST', body: JSON.stringify(input) },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
   if (!response.ok) throw await parseError(response);
   return response.json() as Promise<{ accessCode: AccessCodeCreated }>;
 }
@@ -885,35 +962,57 @@ export async function createAccessCode(input: CreateAccessCodeRequest): Promise<
 export async function listAccessCodes(): Promise<AccessCode[]> {
   const response = await request('/field-ops/access-codes', {}, { refreshOnUnauthorized: true });
   if (!response.ok) throw await parseError(response);
-  const data = await response.json() as { accessCodes: AccessCode[] };
+  const data = (await response.json()) as { accessCodes: AccessCode[] };
   return data.accessCodes;
 }
 
 export async function regenerateAccessCode(id: string): Promise<{ accessCode: AccessCodeCreated }> {
-  const response = await request(`/field-ops/access-codes/${encodeURIComponent(id)}/regenerate`, { method: 'POST' }, { csrf: true, refreshOnUnauthorized: true });
+  const response = await request(
+    `/field-ops/access-codes/${encodeURIComponent(id)}/regenerate`,
+    { method: 'POST' },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
   if (!response.ok) throw await parseError(response);
   return response.json() as Promise<{ accessCode: AccessCodeCreated }>;
 }
 
-export async function setFixedAccessCode(id: string, accessCode: string): Promise<{ accessCode: AccessCodeCreated }> {
-  const response = await request(`/field-ops/access-codes/${encodeURIComponent(id)}/set-code`, { method: 'PATCH', body: JSON.stringify({ accessCode }) }, { csrf: true, refreshOnUnauthorized: true });
+export async function setFixedAccessCode(
+  id: string,
+  accessCode: string,
+): Promise<{ accessCode: AccessCodeCreated }> {
+  const response = await request(
+    `/field-ops/access-codes/${encodeURIComponent(id)}/set-code`,
+    { method: 'PATCH', body: JSON.stringify({ accessCode }) },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
   if (!response.ok) throw await parseError(response);
   return response.json() as Promise<{ accessCode: AccessCodeCreated }>;
 }
 
-export async function updateAccessCodeStatus(id: string, status: 'ACTIVE' | 'REVOKED'): Promise<AccessCode> {
-  const response = await request(`/field-ops/access-codes/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ status }) }, { csrf: true, refreshOnUnauthorized: true });
+export async function updateAccessCodeStatus(
+  id: string,
+  status: 'ACTIVE' | 'REVOKED',
+): Promise<AccessCode> {
+  const response = await request(
+    `/field-ops/access-codes/${encodeURIComponent(id)}`,
+    { method: 'PATCH', body: JSON.stringify({ status }) },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
   if (!response.ok) throw await parseError(response);
-  const data = await response.json() as { accessCode: AccessCode };
+  const data = (await response.json()) as { accessCode: AccessCode };
   return data.accessCode;
 }
 
 // ─── Field Ops: Field Visits ──────────────────────────────────────────────────
 
 export async function createFieldVisit(input: CreateFieldVisitRequest): Promise<FieldVisit> {
-  const response = await request('/field-ops/field-visits', { method: 'POST', body: JSON.stringify(input) }, { csrf: true, refreshOnUnauthorized: true });
+  const response = await request(
+    '/field-ops/field-visits',
+    { method: 'POST', body: JSON.stringify(input) },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
   if (!response.ok) throw await parseError(response);
-  const data = await response.json() as { visit: FieldVisit };
+  const data = (await response.json()) as { visit: FieldVisit };
   return data.visit;
 }
 
@@ -931,43 +1030,70 @@ export async function listFieldVisits(filters?: {
   if (filters?.managerId) params.set('managerId', filters.managerId);
   if (filters?.teamId) params.set('teamId', filters.teamId);
   const qs = params.toString() ? `?${params.toString()}` : '';
-  const response = await request(`/field-ops/field-visits${qs}`, {}, { refreshOnUnauthorized: true });
+  const response = await request(
+    `/field-ops/field-visits${qs}`,
+    {},
+    { refreshOnUnauthorized: true },
+  );
   if (!response.ok) throw await parseError(response);
-  const data = await response.json() as { visits: FieldVisit[] };
+  const data = (await response.json()) as { visits: FieldVisit[] };
   return data.visits;
 }
 
 export async function getFieldVisit(id: string): Promise<FieldVisit> {
-  const response = await request(`/field-ops/field-visits/${encodeURIComponent(id)}`, {}, { refreshOnUnauthorized: true });
+  const response = await request(
+    `/field-ops/field-visits/${encodeURIComponent(id)}`,
+    {},
+    { refreshOnUnauthorized: true },
+  );
   if (!response.ok) throw await parseError(response);
-  const data = await response.json() as { visit: FieldVisit };
+  const data = (await response.json()) as { visit: FieldVisit };
   return data.visit;
 }
 
-export async function completeFieldVisit(id: string, input: CompleteFieldVisitRequest): Promise<FieldVisit> {
-  const response = await request(`/field-ops/field-visits/${encodeURIComponent(id)}/complete`, { method: 'POST', body: JSON.stringify(input) }, { csrf: true, refreshOnUnauthorized: true });
+export async function completeFieldVisit(
+  id: string,
+  input: CompleteFieldVisitRequest,
+): Promise<FieldVisit> {
+  const response = await request(
+    `/field-ops/field-visits/${encodeURIComponent(id)}/complete`,
+    { method: 'POST', body: JSON.stringify(input) },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
   if (!response.ok) throw await parseError(response);
-  const data = await response.json() as { visit: FieldVisit };
+  const data = (await response.json()) as { visit: FieldVisit };
   return data.visit;
 }
 
 export async function approveFieldVisit(id: string): Promise<FieldVisit> {
-  const response = await request(`/field-ops/field-visits/${encodeURIComponent(id)}/approve`, { method: 'POST' }, { csrf: true, refreshOnUnauthorized: true });
+  const response = await request(
+    `/field-ops/field-visits/${encodeURIComponent(id)}/approve`,
+    { method: 'POST' },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
   if (!response.ok) throw await parseError(response);
-  const data = await response.json() as { visit: FieldVisit };
+  const data = (await response.json()) as { visit: FieldVisit };
   return data.visit;
 }
 
 export async function cancelFieldVisit(id: string): Promise<FieldVisit> {
-  const response = await request(`/field-ops/field-visits/${encodeURIComponent(id)}/cancel`, { method: 'POST' }, { csrf: true, refreshOnUnauthorized: true });
+  const response = await request(
+    `/field-ops/field-visits/${encodeURIComponent(id)}/cancel`,
+    { method: 'POST' },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
   if (!response.ok) throw await parseError(response);
-  const data = await response.json() as { visit: FieldVisit };
+  const data = (await response.json()) as { visit: FieldVisit };
   return data.visit;
 }
 
 export async function getFieldVisitStats(): Promise<FieldVisitStats> {
-  const response = await request('/field-ops/field-visits/stats', {}, { refreshOnUnauthorized: true });
+  const response = await request(
+    '/field-ops/field-visits/stats',
+    {},
+    { refreshOnUnauthorized: true },
+  );
   if (!response.ok) throw await parseError(response);
-  const data = await response.json() as { stats: FieldVisitStats };
+  const data = (await response.json()) as { stats: FieldVisitStats };
   return data.stats;
 }

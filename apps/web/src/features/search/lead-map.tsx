@@ -23,11 +23,7 @@ export function formatDistance(distanceMeters: number): string {
   return `${(distanceMeters / 1000).toFixed(1)}km`;
 }
 
-function MapController({
-  selectedBusiness,
-}: {
-  selectedBusiness: BusinessResult | undefined;
-}) {
+function MapController({ selectedBusiness }: { selectedBusiness: BusinessResult | undefined }) {
   const map = useMap();
 
   useEffect(() => {
@@ -125,8 +121,12 @@ export function LeadMap({
                 <InfoWindow onCloseClick={() => setActiveInfoWindowId(null)}>
                   <div>
                     <h3 className="font-bold text-slate-900">{business.name}</h3>
-                    <p className="text-xs text-slate-600">{business.category} • {business.type}</p>
-                    <p className="mt-1 text-xs text-slate-500">{business.address.fullAddress || 'Partial address'}</p>
+                    <p className="text-xs text-slate-600">
+                      {business.category} • {business.type}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      {business.address.fullAddress || 'Partial address'}
+                    </p>
                     <button
                       className="mt-2 w-full rounded bg-blue-600 px-2 py-1 text-xs text-white"
                       onClick={() => onSelectBusiness?.(business.id)}
@@ -148,4 +148,3 @@ export function LeadMap({
     </div>
   );
 }
-

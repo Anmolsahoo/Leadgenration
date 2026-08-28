@@ -1,5 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { FieldExecutiveLoginRequest, LoginRequest, RegisterRequest } from '@leadsphere/contracts';
+import type {
+  FieldExecutiveLoginRequest,
+  LoginRequest,
+  RegisterRequest,
+} from '@leadsphere/contracts';
 import * as api from '../../lib/api';
 
 export const currentUserQueryKey = ['auth', 'current-user'] as const;

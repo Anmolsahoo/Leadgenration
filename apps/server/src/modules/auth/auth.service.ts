@@ -118,17 +118,29 @@ export class AuthService {
     const passwordValid = await this.passwords.verify(passwordHash, cleanPassword);
 
     if (!userRecord || !passwordValid) {
-      throw new AppError(401, 'INVALID_CREDENTIALS', 'The login credentials (email/ID or password) are incorrect.');
+      throw new AppError(
+        401,
+        'INVALID_CREDENTIALS',
+        'The login credentials (email/ID or password) are incorrect.',
+      );
     }
 
     const allowedRoles = ['FIELD_EXECUTIVE', 'LEAD_EXECUTIVE_MANAGER'] as const;
     if (!allowedRoles.includes(userRecord.role as 'FIELD_EXECUTIVE' | 'LEAD_EXECUTIVE_MANAGER')) {
-      throw new AppError(403, 'INSUFFICIENT_PERMISSIONS', 'This portal is strictly for Field Executives and Lead Executive Managers.');
+      throw new AppError(
+        403,
+        'INSUFFICIENT_PERMISSIONS',
+        'This portal is strictly for Field Executives and Lead Executive Managers.',
+      );
     }
 
     const codeValid = await fieldOps.verifyAccessCode(userRecord.id, cleanAccessCode);
     if (!codeValid) {
-      throw new AppError(401, 'INVALID_ACCESS_CODE', 'The access code is invalid, expired, or revoked. Please check your assigned fixed access code.');
+      throw new AppError(
+        401,
+        'INVALID_ACCESS_CODE',
+        'The access code is invalid, expired, or revoked. Please check your assigned fixed access code.',
+      );
     }
 
     const authUser: AuthUser = {
@@ -249,9 +261,9 @@ export class AuthService {
     metadata: SessionMetadata,
     sessionId = this.sessions.nextId(),
   ): Promise<AuthTokens> {
-    const expiresAt = new Date(
-      Date.now() + this.configuration.refreshTtlDays * 24 * 60 * 60 * 1_000,
-    );
+    // Admin sessions are valid for 24 hours; Manager and Field Executive sessions are valid for 1 hour
+    const sessionTtlMs = user.role === 'ADMIN' ? 24 * 60 * 60 * 1_000 : 1 * 60 * 60 * 1_000;
+    const expiresAt = new Date(Date.now() + sessionTtlMs);
     const refresh = await this.tokens.createRefreshToken({
       sessionId,
       familyId,

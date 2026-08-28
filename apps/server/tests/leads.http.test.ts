@@ -81,7 +81,11 @@ class InMemoryLeadService implements LeadOperations {
     });
   }
 
-  public createManual(userId: string, _role: string, input: CreateManualLeadRequest): Promise<SavedLead> {
+  public createManual(
+    userId: string,
+    _role: string,
+    input: CreateManualLeadRequest,
+  ): Promise<SavedLead> {
     const id = `lead-${this.nextId++}`;
     const lead: SavedLead = {
       id,
@@ -146,7 +150,9 @@ class InMemoryLeadService implements LeadOperations {
       lastActivityAt: new Date().toISOString(),
       lastContactedAt: null,
       estimatedValue: input.estimatedValue ?? null,
-      notes: input.notes ? [{ id: 'note-1', body: input.notes, createdAt: new Date().toISOString() }] : [],
+      notes: input.notes
+        ? [{ id: 'note-1', body: input.notes, createdAt: new Date().toISOString() }]
+        : [],
       tags: [],
     };
     this.leads.set(id, { ownerId: userId, lead });
@@ -204,22 +210,15 @@ class InMemoryLeadService implements LeadOperations {
       stage: input.stage ?? record.lead.stage,
       priority: input.priority ?? record.lead.priority,
       assignedPerson:
-        input.assignedPerson === undefined
-          ? record.lead.assignedPerson
-          : input.assignedPerson,
-      followUpAt:
-        input.followUpAt === undefined ? record.lead.followUpAt : input.followUpAt,
+        input.assignedPerson === undefined ? record.lead.assignedPerson : input.assignedPerson,
+      followUpAt: input.followUpAt === undefined ? record.lead.followUpAt : input.followUpAt,
       estimatedValue:
         input.estimatedValue === undefined ? record.lead.estimatedValue : input.estimatedValue,
     };
     return Promise.resolve(record.lead);
   }
 
-  public assign(
-    adminUserId: string,
-    leadId: string,
-    input: AssignLeadRequest,
-  ): Promise<SavedLead> {
+  public assign(adminUserId: string, leadId: string, input: AssignLeadRequest): Promise<SavedLead> {
     const record = this.leads.get(leadId);
     if (!record) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Saved lead not found.');
     record.lead.assignedToUserId = input.executiveUserId;
@@ -605,6 +604,8 @@ describe('saved-lead HTTP ownership and persistence', () => {
       .expect(200);
 
     expect((dupRes.body as { hasDuplicate: boolean; matches: unknown[] }).hasDuplicate).toBe(true);
-    expect((dupRes.body as { hasDuplicate: boolean; matches: unknown[] }).matches.length).toBeGreaterThan(0);
+    expect(
+      (dupRes.body as { hasDuplicate: boolean; matches: unknown[] }).matches.length,
+    ).toBeGreaterThan(0);
   });
 });

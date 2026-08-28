@@ -96,8 +96,7 @@ export class SearchService {
         $in: matchingLeads.map((lead) => lead.providerPlaceId),
       });
     }
-    const fullAddressFilter = {
-      ...filter,
+    const fullAddressCondition = {
       'providerSnapshot.address.city': mongoose.trusted({ $nin: [null, ''] }),
       'providerSnapshot.address.state': mongoose.trusted({ $nin: [null, ''] }),
       'providerSnapshot.address.pincode': mongoose.trusted({ $nin: [null, ''] }),
@@ -134,7 +133,16 @@ export class SearchService {
     let withFullAddress = 0;
     let savedLeads = 0;
 
-    const summaryStats = (search as { summaryStats?: { withPhone?: number; withWebsite?: number; withEmail?: number; withFullAddress?: number } }).summaryStats;
+    const summaryStats = (
+      search as {
+        summaryStats?: {
+          withPhone?: number;
+          withWebsite?: number;
+          withEmail?: number;
+          withFullAddress?: number;
+        };
+      }
+    ).summaryStats;
 
     if (!hasCustomFilter && summaryStats) {
       [documents, total, savedLeads] = await Promise.all([
@@ -162,18 +170,17 @@ export class SearchService {
             .exec(),
           SearchPlaceModel.countDocuments(filter).exec(),
           SearchPlaceModel.countDocuments({
-            ...filter,
-            'providerSnapshot.phone': mongoose.trusted({ $nin: [null, ''] }),
+            $and: [filter, { 'providerSnapshot.phone': mongoose.trusted({ $nin: [null, ''] }) }],
           }).exec(),
           SearchPlaceModel.countDocuments({
-            ...filter,
-            'providerSnapshot.website': mongoose.trusted({ $nin: [null, ''] }),
+            $and: [filter, { 'providerSnapshot.website': mongoose.trusted({ $nin: [null, ''] }) }],
           }).exec(),
           SearchPlaceModel.countDocuments({
-            ...filter,
-            'providerSnapshot.email': mongoose.trusted({ $nin: [null, ''] }),
+            $and: [filter, { 'providerSnapshot.email': mongoose.trusted({ $nin: [null, ''] }) }],
           }).exec(),
-          SearchPlaceModel.countDocuments(fullAddressFilter).exec(),
+          SearchPlaceModel.countDocuments({
+            $and: [filter, fullAddressCondition],
+          }).exec(),
           SavedLeadModel.countDocuments({ userId, sourceSearchId: id }).exec(),
         ]);
     }
@@ -261,7 +268,7 @@ export class SearchService {
         withinRadius: search.withinRadius,
         withPhone,
         withWebsite,
-        withoutWebsite: total - withWebsite,
+        withoutWebsite: Math.max(0, total - withWebsite),
         withEmail,
         withFullAddress,
         savedLeads,
@@ -289,9 +296,8 @@ export class SearchService {
     }>
   > {
     const user = await UserModel.findById(userId).lean().exec();
-    const searches = await (user?.role === 'ADMIN'
-      ? SearchModel.find({})
-      : SearchModel.find({ userId })
+    const searches = await (
+      user?.role === 'ADMIN' ? SearchModel.find({}) : SearchModel.find({ userId })
     )
       .sort({ createdAt: -1 })
       .limit(50)
@@ -312,9 +318,8 @@ export class SearchService {
     if (!Types.ObjectId.isValid(id))
       throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Search not found.');
     const user = await UserModel.findById(userId).lean().exec();
-    const search = await (user?.role === 'ADMIN'
-      ? SearchModel.findById(id)
-      : SearchModel.findOne({ _id: id, userId })
+    const search = await (
+      user?.role === 'ADMIN' ? SearchModel.findById(id) : SearchModel.findOne({ _id: id, userId })
     )
       .select(
         'status progressPercent progressMessage placesDiscovered duplicatesRemoved withinRadius requestCount errorCode',

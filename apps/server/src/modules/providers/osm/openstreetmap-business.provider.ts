@@ -179,7 +179,10 @@ export class OpenStreetMapBusinessProvider implements BusinessDataProvider {
 
   private async executeQuery(query: string): Promise<OverpassElement[]> {
     let lastError: unknown;
-    const attempts = Math.max(this.configuration.maxRetries + 1, this.configuration.endpoints.length);
+    const attempts = Math.max(
+      this.configuration.maxRetries + 1,
+      this.configuration.endpoints.length,
+    );
     for (let attempt = 0; attempt < attempts; attempt += 1) {
       const endpoint =
         this.configuration.endpoints[attempt % this.configuration.endpoints.length] ??

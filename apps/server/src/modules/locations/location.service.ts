@@ -55,7 +55,12 @@ export class LocationService {
               type: 'google_geocode',
               address: {},
             }));
-            await this.cache.set(key, JSON.stringify(results), 'EX', env.OSM_SEARCH_CACHE_TTL_SECONDS);
+            await this.cache.set(
+              key,
+              JSON.stringify(results),
+              'EX',
+              env.OSM_SEARCH_CACHE_TTL_SECONDS,
+            );
             return results;
           }
         }
@@ -67,7 +72,8 @@ export class LocationService {
           headers: {
             'Content-Type': 'application/json',
             'X-Goog-Api-Key': googleKey,
-            'X-Goog-FieldMask': 'places.id,places.displayName,places.formattedAddress,places.location',
+            'X-Goog-FieldMask':
+              'places.id,places.displayName,places.formattedAddress,places.location',
           },
           body: JSON.stringify({ textQuery: query.trim(), maxResultCount: 5 }),
           signal: controller.signal,
@@ -97,7 +103,12 @@ export class LocationService {
                 address: {},
               }));
             if (results.length > 0) {
-              await this.cache.set(key, JSON.stringify(results), 'EX', env.OSM_SEARCH_CACHE_TTL_SECONDS);
+              await this.cache.set(
+                key,
+                JSON.stringify(results),
+                'EX',
+                env.OSM_SEARCH_CACHE_TTL_SECONDS,
+              );
               return results;
             }
           }

@@ -91,7 +91,9 @@ export function LeadFollowUpModal({
       }
       toast.success(
         isEditing ? 'Follow-up Updated' : 'Follow-up Scheduled',
-        isEditing ? 'The follow-up details have been updated.' : 'The follow-up has been scheduled.',
+        isEditing
+          ? 'The follow-up details have been updated.'
+          : 'The follow-up has been scheduled.',
       );
       onSuccess?.();
       onClose();
@@ -105,15 +107,15 @@ export function LeadFollowUpModal({
   const activeLead = lead || availableLeads?.find((l) => l.id === selectedLeadId);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4 animate-in fade-in duration-150">
-      <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-slate-900 p-6 shadow-2xl space-y-4">
-        <div className="flex items-center justify-between border-b border-white/10 pb-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-6 overflow-hidden">
+      <div className="relative w-full max-w-lg rounded-2xl border border-white/10 bg-slate-900 shadow-2xl flex flex-col max-h-[90vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div className="flex items-center justify-between border-b border-white/10 p-4 sm:p-5 shrink-0 bg-slate-900">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/20 text-amber-400">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/20 text-amber-400 shrink-0">
               <Calendar className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-lg font-semibold text-white">
+              <h2 className="text-base sm:text-lg font-semibold text-white">
                 {isEditing ? 'Reschedule / Edit Follow-up' : 'Schedule Follow-up'}
               </h2>
               <p className="text-xs text-slate-400">
@@ -123,13 +125,13 @@ export function LeadFollowUpModal({
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg p-1 text-slate-400 hover:bg-white/5 hover:text-white"
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white transition"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="space-y-4 text-xs">
+        <div className="overflow-y-auto p-4 sm:p-6 space-y-4 text-xs flex-1">
           {!lead && availableLeads && availableLeads.length > 0 && !isEditing && (
             <div>
               <label className="block font-semibold text-slate-300 mb-1">Select Lead</label>
@@ -222,12 +224,12 @@ export function LeadFollowUpModal({
           )}
         </div>
 
-        <div className="flex items-center justify-end gap-2.5 border-t border-white/10 pt-4">
+        <div className="border-t border-white/10 p-4 sm:p-5 flex items-center justify-end gap-2.5 shrink-0 bg-slate-900/95 backdrop-blur-md">
           <Button variant="ghost" onClick={onClose} disabled={mutation.isPending}>
             Cancel
           </Button>
           <Button
-            className="bg-amber-600 hover:bg-amber-500 text-white font-medium px-4 h-9"
+            className="bg-amber-600 hover:bg-amber-500 text-white font-medium px-4 h-9 shadow-lg shadow-amber-600/20"
             onClick={() => mutation.mutate()}
             disabled={mutation.isPending || !dueAt || !reason.trim()}
           >

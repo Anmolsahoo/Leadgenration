@@ -63,9 +63,9 @@ describe('application navigation and splash', () => {
     expect(screen.getByText('Dashboard content')).toBeInTheDocument();
   });
 
-  it('ends an authenticated session after 25 minutes without activity', async () => {
+  it('ends an authenticated session after 1 hour without activity', async () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-08-12T10:25:01.000Z'));
+    vi.setSystemTime(new Date('2026-08-12T11:01:01.000Z'));
     localStorage.setItem(
       'leadsphere:last-activity-at',
       String(new Date('2026-08-12T10:00:00.000Z').getTime()),

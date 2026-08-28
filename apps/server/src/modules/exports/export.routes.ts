@@ -40,10 +40,7 @@ export function createExportRouter(
     response.json({ exports: await service.list(request.authUser!.id) }),
   );
   router.get('/:id/download', async (request, response) => {
-    const result = await service.download(
-      request.authUser!.id,
-      idSchema.parse(request.params.id),
-    );
+    const result = await service.download(request.authUser!.id, idSchema.parse(request.params.id));
     sendDownload(response, result);
   });
   router.get('/:id', async (request, response) =>

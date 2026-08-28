@@ -79,9 +79,7 @@ export function LoginPage() {
           type="button"
           onClick={() => setIsExecutiveLogin(true)}
           className={`flex flex-1 items-center justify-center gap-2 rounded-lg py-2 text-xs font-medium transition ${
-            isExecutiveLogin
-              ? 'bg-sky-500 text-white shadow-sm'
-              : 'text-slate-400 hover:text-white'
+            isExecutiveLogin ? 'bg-sky-500 text-white shadow-sm' : 'text-slate-400 hover:text-white'
           }`}
         >
           <KeyRound className="h-3.5 w-3.5" />
@@ -118,7 +116,12 @@ export function LoginPage() {
           <FormError error={login.error} />
           <label className="block text-sm font-medium">
             Email address
-            <Input className="mt-2" autoComplete="email" type="email" {...standardForm.register('email')} />
+            <Input
+              className="mt-2"
+              autoComplete="email"
+              type="email"
+              {...standardForm.register('email')}
+            />
             {standardForm.formState.errors.email && (
               <span className="mt-1.5 block text-xs text-red-300">
                 {standardForm.formState.errors.email.message}

@@ -83,10 +83,7 @@ export class DuplicateDetectionService {
       });
     }
 
-    const candidateDocs = await SavedLeadModel.find({ $or: orConditions })
-      .limit(20)
-      .lean()
-      .exec();
+    const candidateDocs = await SavedLeadModel.find({ $or: orConditions }).limit(20).lean().exec();
 
     const matches: DuplicateLeadMatch[] = [];
 
@@ -94,12 +91,25 @@ export class DuplicateDetectionService {
       const snap = (doc.businessSnapshot ?? {}) as Record<string, unknown>;
       const existingName = typeof snap.name === 'string' ? snap.name : '';
       const existingNormName = normalizeBusinessName(existingName);
-      const rawPhone = typeof snap.phone === 'string' ? snap.phone : typeof snap.mobile === 'string' ? snap.mobile : '';
+      const rawPhone =
+        typeof snap.phone === 'string'
+          ? snap.phone
+          : typeof snap.mobile === 'string'
+            ? snap.mobile
+            : '';
       const existingPhone = rawPhone;
       const existingNormPhone = normalizePhoneNumber(existingPhone);
-      const existingAddressObj = (typeof snap.address === 'object' && snap.address !== null ? snap.address : {}) as Record<string, unknown>;
-      const existingAddress = typeof existingAddressObj.fullAddress === 'string' ? existingAddressObj.fullAddress : typeof snap.address === 'string' ? snap.address : '';
-      const existingCity = typeof existingAddressObj.city === 'string' ? existingAddressObj.city : '';
+      const existingAddressObj = (
+        typeof snap.address === 'object' && snap.address !== null ? snap.address : {}
+      ) as Record<string, unknown>;
+      const existingAddress =
+        typeof existingAddressObj.fullAddress === 'string'
+          ? existingAddressObj.fullAddress
+          : typeof snap.address === 'string'
+            ? snap.address
+            : '';
+      const existingCity =
+        typeof existingAddressObj.city === 'string' ? existingAddressObj.city : '';
       const existingNormCity = normalizeCityName(existingCity);
       const existingLat = typeof snap.latitude === 'number' ? snap.latitude : null;
       const existingLon = typeof snap.longitude === 'number' ? snap.longitude : null;
@@ -119,13 +129,17 @@ export class DuplicateDetectionService {
 
       // Check Signals
       const isExactName = normalizedName === existingNormName;
-      const isPhoneMatch =
-        Boolean(normalizedPhone &&
+      const isPhoneMatch = Boolean(
+        normalizedPhone &&
         existingNormPhone &&
         normalizedPhone.length >= 7 &&
-        (normalizedPhone.includes(existingNormPhone) || existingNormPhone.includes(normalizedPhone)));
+        (normalizedPhone.includes(existingNormPhone) ||
+          existingNormPhone.includes(normalizedPhone)),
+      );
 
-      const isCityMatch = Boolean(normalizedCity && existingNormCity && normalizedCity === existingNormCity);
+      const isCityMatch = Boolean(
+        normalizedCity && existingNormCity && normalizedCity === existingNormCity,
+      );
       const isCloseDistance = distanceMeters !== null && distanceMeters <= 100;
 
       if (isExactName && isPhoneMatch) {
@@ -160,7 +174,8 @@ export class DuplicateDetectionService {
           similarityScore,
           status: doc.status,
           assignedToName: typeof doc.assignedPerson === 'string' ? doc.assignedPerson : null,
-          createdAt: doc.createdAt instanceof Date ? doc.createdAt.toISOString() : new Date().toISOString(),
+          createdAt:
+            doc.createdAt instanceof Date ? doc.createdAt.toISOString() : new Date().toISOString(),
         });
       }
     }

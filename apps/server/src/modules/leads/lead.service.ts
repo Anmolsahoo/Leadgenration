@@ -105,7 +105,9 @@ export class LeadService {
           _id: input.assignedToUserId,
           managerId: new Types.ObjectId(userId),
           status: 'ACTIVE',
-        }).lean().exec();
+        })
+          .lean()
+          .exec();
         if (subExec) {
           assignedToUserId = new Types.ObjectId(subExec._id.toString());
           assignedPerson = subExec.displayName;
@@ -186,7 +188,11 @@ export class LeadService {
     const isManager = user?.role === 'LEAD_EXECUTIVE_MANAGER';
 
     const document = await SavedLeadModel.findOneAndUpdate(
-      { userId: new Types.ObjectId(userId), provider: input.business.provider, providerPlaceId: input.business.providerId },
+      {
+        userId: new Types.ObjectId(userId),
+        provider: input.business.provider,
+        providerPlaceId: input.business.providerId,
+      },
       {
         $set: {
           sourceSearchId: new Types.ObjectId(input.searchId),
@@ -245,7 +251,10 @@ export class LeadService {
         scopeQuery.assignedToUserId = new Types.ObjectId(filters.executiveId);
       }
     } else if (role === 'LEAD_EXECUTIVE_MANAGER') {
-      const subExecutives = await UserModel.find({ managerId: new Types.ObjectId(userId) }).select('_id').lean().exec();
+      const subExecutives = await UserModel.find({ managerId: new Types.ObjectId(userId) })
+        .select('_id')
+        .lean()
+        .exec();
       const subExecObjectIds = subExecutives.map((e) => e._id);
       const teamUserIds = [new Types.ObjectId(userId), ...subExecObjectIds];
 
@@ -314,9 +323,17 @@ export class LeadService {
       });
     }
 
-    const query = conditions.length === 0 ? {} : conditions.length === 1 ? conditions[0]! : { $and: conditions };
+    const query =
+      conditions.length === 0
+        ? {}
+        : conditions.length === 1
+          ? conditions[0]!
+          : { $and: conditions };
 
-    const leads = await SavedLeadModel.find(query).sort({ lastActivityAt: -1, createdAt: -1 }).lean().exec();
+    const leads = await SavedLeadModel.find(query)
+      .sort({ lastActivityAt: -1, createdAt: -1 })
+      .lean()
+      .exec();
     if (leads.length === 0) return [];
 
     const ids = leads.map((lead) => lead._id);
@@ -342,7 +359,9 @@ export class LeadService {
         .lean()
         .exec(),
       userIds.length
-        ? UserModel.find({ _id: mongoose.trusted({ $in: userIds.map((id) => new Types.ObjectId(id)) }) })
+        ? UserModel.find({
+            _id: mongoose.trusted({ $in: userIds.map((id) => new Types.ObjectId(id)) }),
+          })
             .lean()
             .exec()
         : [],
@@ -351,10 +370,18 @@ export class LeadService {
     const userMap = new Map(users.map((u) => [u._id.toString(), u]));
 
     return leads.map((lead) => {
-      const assignedUser = lead.assignedToUserId ? userMap.get(lead.assignedToUserId.toString()) : null;
-      const assignerUser = lead.assignedByUserId ? userMap.get(lead.assignedByUserId.toString()) : null;
-      const managerUser = lead.assignedManagerId ? userMap.get(lead.assignedManagerId.toString()) : null;
-      const approverUser = lead.approvedByUserId ? userMap.get(lead.approvedByUserId.toString()) : null;
+      const assignedUser = lead.assignedToUserId
+        ? userMap.get(lead.assignedToUserId.toString())
+        : null;
+      const assignerUser = lead.assignedByUserId
+        ? userMap.get(lead.assignedByUserId.toString())
+        : null;
+      const managerUser = lead.assignedManagerId
+        ? userMap.get(lead.assignedManagerId.toString())
+        : null;
+      const approverUser = lead.approvedByUserId
+        ? userMap.get(lead.approvedByUserId.toString())
+        : null;
 
       return this.serialize(
         {
@@ -386,17 +413,27 @@ export class LeadService {
       LeadNoteModel.find({ savedLeadId: id }).sort({ createdAt: -1 }).lean().exec(),
       LeadTagModel.find({ savedLeadId: id }).lean().exec(),
       userIds.length
-        ? UserModel.find({ _id: mongoose.trusted({ $in: userIds.map((u) => new Types.ObjectId(u)) }) })
+        ? UserModel.find({
+            _id: mongoose.trusted({ $in: userIds.map((u) => new Types.ObjectId(u)) }),
+          })
             .lean()
             .exec()
         : [],
     ]);
 
     const userMap = new Map(users.map((u) => [u._id.toString(), u]));
-    const assignedUser = lead.assignedToUserId ? userMap.get(lead.assignedToUserId.toString()) : null;
-    const assignerUser = lead.assignedByUserId ? userMap.get(lead.assignedByUserId.toString()) : null;
-    const managerUser = lead.assignedManagerId ? userMap.get(lead.assignedManagerId.toString()) : null;
-    const approverUser = lead.approvedByUserId ? userMap.get(lead.approvedByUserId.toString()) : null;
+    const assignedUser = lead.assignedToUserId
+      ? userMap.get(lead.assignedToUserId.toString())
+      : null;
+    const assignerUser = lead.assignedByUserId
+      ? userMap.get(lead.assignedByUserId.toString())
+      : null;
+    const managerUser = lead.assignedManagerId
+      ? userMap.get(lead.assignedManagerId.toString())
+      : null;
+    const approverUser = lead.approvedByUserId
+      ? userMap.get(lead.approvedByUserId.toString())
+      : null;
 
     return this.serialize(
       {
@@ -435,7 +472,8 @@ export class LeadService {
           ? new Types.ObjectId(input.assignedManagerId)
           : null;
 
-    const isCompletionUpdate = input.stage === 'WON' || input.status === 'WON' || input.status === 'CLOSED';
+    const isCompletionUpdate =
+      input.stage === 'WON' || input.status === 'WON' || input.status === 'CLOSED';
     if (isCompletionUpdate && (role === 'FIELD_EXECUTIVE' || role === 'EXECUTIVE')) {
       if (lead.assignedManagerId) {
         values.approvalStatus = 'PENDING_APPROVAL';
@@ -452,7 +490,11 @@ export class LeadService {
 
     if (!updated) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Saved lead not found.');
 
-    if (isCompletionUpdate && (role === 'FIELD_EXECUTIVE' || role === 'EXECUTIVE') && lead.assignedManagerId) {
+    if (
+      isCompletionUpdate &&
+      (role === 'FIELD_EXECUTIVE' || role === 'EXECUTIVE') &&
+      lead.assignedManagerId
+    ) {
       await LeadActivityModel.create({
         leadId: id,
         userId,
@@ -614,7 +656,10 @@ export class LeadService {
     }
 
     if (role === 'LEAD_EXECUTIVE_MANAGER') {
-      const subExecutives = await UserModel.find({ managerId: new Types.ObjectId(managerUserId) }).select('_id').lean().exec();
+      const subExecutives = await UserModel.find({ managerId: new Types.ObjectId(managerUserId) })
+        .select('_id')
+        .lean()
+        .exec();
       const subExecIds = new Set(subExecutives.map((e) => e._id.toString()));
       const isLeadManager =
         lead.assignedManagerId?.toString() === managerUserId ||
@@ -662,7 +707,11 @@ export class LeadService {
     const manager = await UserModel.findById(managerUserId).lean().exec();
 
     if (role !== 'ADMIN' && role !== 'LEAD_EXECUTIVE_MANAGER') {
-      throw new AppError(403, 'FORBIDDEN', 'Only managers or admins can reject/request revision on work.');
+      throw new AppError(
+        403,
+        'FORBIDDEN',
+        'Only managers or admins can reject/request revision on work.',
+      );
     }
 
     await SavedLeadModel.findByIdAndUpdate(leadId, {
@@ -792,7 +841,8 @@ export class LeadService {
       userId,
       activityType: 'VISIT',
       title: `Visit: ${input.purpose}`,
-      description: input.notes || `Visited ${input.contactPerson || 'client'} - Outcome: ${input.outcome}`,
+      description:
+        input.notes || `Visited ${input.contactPerson || 'client'} - Outcome: ${input.outcome}`,
       outcome: input.outcome,
       location: input.address ?? null,
       occurredAt: input.checkInAt ? new Date(input.checkInAt) : new Date(),
@@ -866,7 +916,10 @@ export class LeadService {
       await this.findLeadWithAuth(userId, role, leadId);
       query.leadId = new Types.ObjectId(leadId);
     } else if (role === 'LEAD_EXECUTIVE_MANAGER') {
-      const subExecutives = await UserModel.find({ managerId: new Types.ObjectId(userId) }).select('_id').lean().exec();
+      const subExecutives = await UserModel.find({ managerId: new Types.ObjectId(userId) })
+        .select('_id')
+        .lean()
+        .exec();
       const teamUserIds = [new Types.ObjectId(userId), ...subExecutives.map((e) => e._id)];
       query.userId = { $in: teamUserIds };
     } else if (role === 'FIELD_EXECUTIVE' || role === 'EXECUTIVE') {
@@ -899,12 +952,16 @@ export class LeadService {
 
     const [users, leads] = await Promise.all([
       userIds.length
-        ? UserModel.find({ _id: mongoose.trusted({ $in: userIds.map((id) => new Types.ObjectId(id)) }) })
+        ? UserModel.find({
+            _id: mongoose.trusted({ $in: userIds.map((id) => new Types.ObjectId(id)) }),
+          })
             .lean()
             .exec()
         : [],
       leadIds.length
-        ? SavedLeadModel.find({ _id: mongoose.trusted({ $in: leadIds.map((id) => new Types.ObjectId(id)) }) })
+        ? SavedLeadModel.find({
+            _id: mongoose.trusted({ $in: leadIds.map((id) => new Types.ObjectId(id)) }),
+          })
             .lean()
             .exec()
         : [],
@@ -951,7 +1008,10 @@ export class LeadService {
       await this.findLeadWithAuth(userId, role, leadId);
       query.leadId = new Types.ObjectId(leadId);
     } else if (role === 'LEAD_EXECUTIVE_MANAGER') {
-      const subExecutives = await UserModel.find({ managerId: new Types.ObjectId(userId) }).select('_id').lean().exec();
+      const subExecutives = await UserModel.find({ managerId: new Types.ObjectId(userId) })
+        .select('_id')
+        .lean()
+        .exec();
       const teamUserIds = [new Types.ObjectId(userId), ...subExecutives.map((e) => e._id)];
       query.executiveUserId = { $in: teamUserIds };
     } else if (role === 'FIELD_EXECUTIVE' || role === 'EXECUTIVE') {
@@ -967,7 +1027,10 @@ export class LeadService {
       query.outcome = filters.outcome;
     }
 
-    const visits = await LeadVisitModel.find(query).sort({ visitDate: -1, createdAt: -1 }).lean().exec();
+    const visits = await LeadVisitModel.find(query)
+      .sort({ visitDate: -1, createdAt: -1 })
+      .lean()
+      .exec();
     if (visits.length === 0) return [];
 
     const userIds = [...new Set(visits.map((v) => v.executiveUserId.toString()))].filter(
@@ -979,12 +1042,16 @@ export class LeadService {
 
     const [users, leads] = await Promise.all([
       userIds.length
-        ? UserModel.find({ _id: mongoose.trusted({ $in: userIds.map((id) => new Types.ObjectId(id)) }) })
+        ? UserModel.find({
+            _id: mongoose.trusted({ $in: userIds.map((id) => new Types.ObjectId(id)) }),
+          })
             .lean()
             .exec()
         : [],
       leadIds.length
-        ? SavedLeadModel.find({ _id: mongoose.trusted({ $in: leadIds.map((id) => new Types.ObjectId(id)) }) })
+        ? SavedLeadModel.find({
+            _id: mongoose.trusted({ $in: leadIds.map((id) => new Types.ObjectId(id)) }),
+          })
             .lean()
             .exec()
         : [],
@@ -1023,7 +1090,11 @@ export class LeadService {
     });
   }
 
-  public async getAssignments(userId: string, role: string, leadId: string): Promise<LeadAssignment[]> {
+  public async getAssignments(
+    userId: string,
+    role: string,
+    leadId: string,
+  ): Promise<LeadAssignment[]> {
     this.assertValidId(leadId);
     await this.findLeadWithAuth(userId, role, leadId);
 
@@ -1040,7 +1111,9 @@ export class LeadService {
       ),
     ].filter((id): id is string => Boolean(id) && Types.ObjectId.isValid(id));
     const users = userIds.length
-      ? await UserModel.find({ _id: mongoose.trusted({ $in: userIds.map((id) => new Types.ObjectId(id)) }) })
+      ? await UserModel.find({
+          _id: mongoose.trusted({ $in: userIds.map((id) => new Types.ObjectId(id)) }),
+        })
           .lean()
           .exec()
       : [];
@@ -1085,7 +1158,10 @@ export class LeadService {
     }
 
     if (role === 'LEAD_EXECUTIVE_MANAGER') {
-      const subExecutives = await UserModel.find({ managerId: new Types.ObjectId(userId) }).select('_id').lean().exec();
+      const subExecutives = await UserModel.find({ managerId: new Types.ObjectId(userId) })
+        .select('_id')
+        .lean()
+        .exec();
       const teamUserIds = [new Types.ObjectId(userId), ...subExecutives.map((e) => e._id)];
       query.assignedToUserId = { $in: teamUserIds };
     } else if (role === 'FIELD_EXECUTIVE' || role === 'EXECUTIVE') {
@@ -1111,7 +1187,10 @@ export class LeadService {
       query.status = 'COMPLETED';
     }
 
-    const followUps = await LeadFollowUpModel.find(query).sort({ dueAt: 1, createdAt: -1 }).lean().exec();
+    const followUps = await LeadFollowUpModel.find(query)
+      .sort({ dueAt: 1, createdAt: -1 })
+      .lean()
+      .exec();
     if (followUps.length === 0) return [];
 
     const leadIds = followUps
@@ -1122,8 +1201,16 @@ export class LeadService {
       .filter((id): id is Types.ObjectId => Boolean(id) && Types.ObjectId.isValid(id.toString()));
 
     const [leads, users] = await Promise.all([
-      leadIds.length ? SavedLeadModel.find({ _id: mongoose.trusted({ $in: leadIds }) }).lean().exec() : [],
-      userIds.length ? UserModel.find({ _id: mongoose.trusted({ $in: userIds }) }).lean().exec() : [],
+      leadIds.length
+        ? SavedLeadModel.find({ _id: mongoose.trusted({ $in: leadIds }) })
+            .lean()
+            .exec()
+        : [],
+      userIds.length
+        ? UserModel.find({ _id: mongoose.trusted({ $in: userIds }) })
+            .lean()
+            .exec()
+        : [],
     ]);
 
     const leadMap = new Map(leads.map((l) => [l._id.toString(), l]));
@@ -1145,7 +1232,7 @@ export class LeadService {
         assignedToName: user?.displayName ?? 'Executive',
         dueAt: f.dueAt.toISOString(),
         priority: f.priority,
-        status: (isOverdue ? 'OVERDUE' : f.status),
+        status: isOverdue ? 'OVERDUE' : f.status,
         reason: f.reason ?? '',
         sourceActivityId: f.sourceActivityId?.toString() ?? null,
         completedAt: f.completedAt?.toISOString() ?? null,
@@ -1165,7 +1252,7 @@ export class LeadService {
     const assignedToUserId =
       input.assignedToUserId && Types.ObjectId.isValid(input.assignedToUserId)
         ? input.assignedToUserId
-        : lead.assignedToUserId?.toString() ?? userId;
+        : (lead.assignedToUserId?.toString() ?? userId);
 
     const dueAt = new Date(input.dueAt);
 
@@ -1334,7 +1421,10 @@ export class LeadService {
     let teamUserIds: Types.ObjectId[] = [];
 
     if (role === 'LEAD_EXECUTIVE_MANAGER') {
-      const subExecutives = await UserModel.find({ managerId: new Types.ObjectId(userId) }).select('_id').lean().exec();
+      const subExecutives = await UserModel.find({ managerId: new Types.ObjectId(userId) })
+        .select('_id')
+        .lean()
+        .exec();
       teamUserIds = [new Types.ObjectId(userId), ...subExecutives.map((e) => e._id)];
       scopeQuery.$or = [
         { userId: { $in: teamUserIds } },
@@ -1374,7 +1464,9 @@ export class LeadService {
       }).exec(),
       SavedLeadModel.countDocuments({
         ...scopeQuery,
-        status: mongoose.trusted({ $in: ['NEW', 'CONTACTED', 'INTERESTED', 'FOLLOW_UP', 'PROPOSAL', 'OPEN', 'ACTIVE'] }),
+        status: mongoose.trusted({
+          $in: ['NEW', 'CONTACTED', 'INTERESTED', 'FOLLOW_UP', 'PROPOSAL', 'OPEN', 'ACTIVE'],
+        }),
       }).exec(),
       SavedLeadModel.countDocuments({ ...scopeQuery, status: 'WON' }).exec(),
       SavedLeadModel.countDocuments({ ...scopeQuery, status: 'LOST' }).exec(),
@@ -1382,8 +1474,8 @@ export class LeadService {
         ...(role === 'FIELD_EXECUTIVE' || role === 'EXECUTIVE'
           ? { assignedToUserId: new Types.ObjectId(userId) }
           : role === 'LEAD_EXECUTIVE_MANAGER'
-          ? { assignedToUserId: { $in: teamUserIds } }
-          : {}),
+            ? { assignedToUserId: { $in: teamUserIds } }
+            : {}),
         status: 'PENDING',
         dueAt: { $gte: startOfToday, $lte: endOfToday },
       }).exec(),
@@ -1391,8 +1483,8 @@ export class LeadService {
         ...(role === 'FIELD_EXECUTIVE' || role === 'EXECUTIVE'
           ? { assignedToUserId: new Types.ObjectId(userId) }
           : role === 'LEAD_EXECUTIVE_MANAGER'
-          ? { assignedToUserId: { $in: teamUserIds } }
-          : {}),
+            ? { assignedToUserId: { $in: teamUserIds } }
+            : {}),
         status: 'PENDING',
         dueAt: { $lt: startOfToday },
       }).exec(),
@@ -1444,10 +1536,7 @@ export class LeadService {
       };
     }
 
-    const executives = await UserModel.find(userQuery)
-      .sort({ displayName: 1 })
-      .lean()
-      .exec();
+    const executives = await UserModel.find(userQuery).sort({ displayName: 1 }).lean().exec();
 
     const now = new Date();
     const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -1470,7 +1559,9 @@ export class LeadService {
           SavedLeadModel.countDocuments({ assignedToUserId: execId }).exec(),
           SavedLeadModel.countDocuments({
             assignedToUserId: execId,
-            status: mongoose.trusted({ $in: ['NEW', 'CONTACTED', 'INTERESTED', 'FOLLOW_UP', 'PROPOSAL', 'OPEN', 'ACTIVE'] }),
+            status: mongoose.trusted({
+              $in: ['NEW', 'CONTACTED', 'INTERESTED', 'FOLLOW_UP', 'PROPOSAL', 'OPEN', 'ACTIVE'],
+            }),
           }).exec(),
           SavedLeadModel.countDocuments({
             assignedToUserId: execId,
@@ -1500,10 +1591,7 @@ export class LeadService {
 
         const finishedDeals = wonLeads + lostLeads;
         const winRate = finishedDeals > 0 ? Math.round((wonLeads / finishedDeals) * 100) : 0;
-        const estimatedWonValue = wonDocs.reduce(
-          (acc, doc) => acc + (doc.estimatedValue ?? 0),
-          0,
-        );
+        const estimatedWonValue = wonDocs.reduce((acc, doc) => acc + (doc.estimatedValue ?? 0), 0);
 
         return {
           executiveId: execId.toString(),
@@ -1525,7 +1613,10 @@ export class LeadService {
     );
   }
 
-  public async getExecutives(actorId?: string, actorRole?: string): Promise<
+  public async getExecutives(
+    actorId?: string,
+    actorRole?: string,
+  ): Promise<
     Array<{ id: string; displayName: string; email: string; role: string; activeLeads: number }>
   > {
     const userQuery: Record<string, unknown> = { status: 'ACTIVE' };
@@ -1533,13 +1624,12 @@ export class LeadService {
       userQuery.role = 'FIELD_EXECUTIVE';
       userQuery.managerId = new Types.ObjectId(actorId);
     } else {
-      userQuery.role = mongoose.trusted({ $in: ['EXECUTIVE', 'FIELD_EXECUTIVE', 'LEAD_EXECUTIVE_MANAGER', 'ADMIN'] });
+      userQuery.role = mongoose.trusted({
+        $in: ['EXECUTIVE', 'FIELD_EXECUTIVE', 'LEAD_EXECUTIVE_MANAGER', 'ADMIN'],
+      });
     }
 
-    const users = await UserModel.find(userQuery)
-      .sort({ displayName: 1 })
-      .lean()
-      .exec();
+    const users = await UserModel.find(userQuery).sort({ displayName: 1 }).lean().exec();
 
     const counts = users.length
       ? await SavedLeadModel.aggregate<{ _id: Types.ObjectId; count: number }>([
@@ -1620,7 +1710,10 @@ export class LeadService {
       ) {
         return lead;
       }
-      const subExecutives = await UserModel.find({ managerId: new Types.ObjectId(userId) }).select('_id').lean().exec();
+      const subExecutives = await UserModel.find({ managerId: new Types.ObjectId(userId) })
+        .select('_id')
+        .lean()
+        .exec();
       const subExecIds = new Set(subExecutives.map((e) => e._id.toString()));
       if (lead.assignedToUserId && subExecIds.has(lead.assignedToUserId.toString())) return lead;
       if (subExecIds.has(lead.userId.toString())) return lead;

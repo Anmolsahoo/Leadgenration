@@ -29,19 +29,9 @@ export const leadStatuses = [
 export const leadPriorities = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL', 'URGENT'] as const;
 export const leadApprovalStatuses = ['NONE', 'PENDING_APPROVAL', 'APPROVED', 'REJECTED'] as const;
 
-export const leadSources = [
-  'manual',
-  'google_maps',
-  'field_visit',
-  'import',
-  'other',
-] as const;
+export const leadSources = ['manual', 'google_maps', 'field_visit', 'import', 'other'] as const;
 
-export const leadLocationSources = [
-  'manual_pin',
-  'google_places',
-  'geocoded',
-] as const;
+export const leadLocationSources = ['manual_pin', 'google_places', 'geocoded'] as const;
 
 const savedLeadSchema = new Schema(
   {

@@ -1,29 +1,43 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { KeyRound, Plus, Sparkles, Users } from "lucide-react";
-import { useState } from "react";
-import { createManager, listManagers, resetUserPassword } from "../../lib/api";
-import type { CreateManagerRequest } from "@leadsphere/contracts";
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { KeyRound, Plus, Sparkles, Users, X } from 'lucide-react';
+import { useState } from 'react';
+import { createManager, listManagers, resetUserPassword } from '../../lib/api';
+import type { CreateManagerRequest } from '@leadsphere/contracts';
 
 function generateSecurePassword(): string {
-  const upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
-  const lower = "abcdefghijkmnopqrstuvwxyz";
-  const digits = "23456789";
-  const special = "!@#$%^&*";
+  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const lower = 'abcdefghijkmnopqrstuvwxyz';
+  const digits = '23456789';
+  const special = '!@#$%^&*';
   const rand = (chars: string) => chars.charAt(Math.floor(Math.random() * chars.length));
-  
-  let pwd = rand(upper) + rand(upper) + rand(lower) + rand(lower) + rand(lower) + rand(digits) + rand(digits) + rand(special);
+
+  let pwd =
+    rand(upper) +
+    rand(upper) +
+    rand(lower) +
+    rand(lower) +
+    rand(lower) +
+    rand(digits) +
+    rand(digits) +
+    rand(special);
   const all = upper + lower + digits + special;
   while (pwd.length < 14) pwd += rand(all);
   return pwd;
 }
 
-function CreateManagerModal({ onClose, onCreated }: { onClose: () => void; onCreated: (rawCode: string, name: string) => void }) {
+function CreateManagerModal({
+  onClose,
+  onCreated,
+}: {
+  onClose: () => void;
+  onCreated: (rawCode: string, name: string) => void;
+}) {
   const [form, setForm] = useState<CreateManagerRequest & { password: string }>({
-    email: "",
-    displayName: "",
-    password: "",
-    phone: "",
-    employeeId: "",
+    email: '',
+    displayName: '',
+    password: '',
+    phone: '',
+    employeeId: '',
   });
 
   const mutation = useMutation({
@@ -33,8 +47,8 @@ function CreateManagerModal({ onClose, onCreated }: { onClose: () => void; onCre
     },
   });
 
-  const suggestedNames = ["Rajesh Sharma", "Priya Patel", "Ananya Mishra", "Suresh Das"];
-  const suggestedDomains = ["@leadsphere.io", "@company.com", "@salesforce.net"];
+  const suggestedNames = ['Rajesh Sharma', 'Priya Patel', 'Ananya Mishra', 'Suresh Das'];
+  const suggestedDomains = ['@leadsphere.io', '@company.com', '@salesforce.net'];
 
   const handleSuggestId = () => {
     const randomNum = Math.floor(100 + Math.random() * 900);
@@ -46,31 +60,44 @@ function CreateManagerModal({ onClose, onCreated }: { onClose: () => void; onCre
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-slate-900 p-6 shadow-2xl space-y-5 my-8">
-        <div className="flex items-center justify-between border-b border-white/10 pb-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-6 overflow-hidden">
+      <div className="relative w-full max-w-lg rounded-2xl border border-white/10 bg-slate-900 shadow-2xl flex flex-col max-h-[90vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div className="flex items-start justify-between border-b border-white/10 p-4 sm:p-5 shrink-0 bg-slate-900">
           <div>
-            <h2 className="text-xl font-semibold text-white">Create Lead Executive Manager</h2>
-            <p className="text-xs text-slate-400 mt-0.5">Managers supervise teams, field executives, and visit workflows.</p>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="text-base sm:text-lg font-bold text-white">
+                Create Lead Executive Manager
+              </h2>
+              <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] sm:text-xs font-medium text-sky-400 border border-sky-500/20">
+                Admin Only
+              </span>
+            </div>
+            <p className="text-[11px] sm:text-xs text-slate-400 mt-1">
+              Managers supervise teams, field executives, and visit workflows.
+            </p>
           </div>
-          <span className="rounded-full bg-sky-500/10 px-2.5 py-1 text-xs font-medium text-sky-400 border border-sky-500/20">
-            Admin Only
-          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white transition shrink-0 ml-2"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
 
-        <div className="space-y-4">
+        <div className="overflow-y-auto p-4 sm:p-6 space-y-4 flex-1">
           {/* Full Name */}
           <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="text-base font-medium text-slate-300">
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-xs sm:text-sm font-medium text-slate-300">
                 Full Name <span className="text-red-400">*</span>
               </label>
-              <span className="text-[11px] text-slate-500">e.g. Lead Executive Manager</span>
+              <span className="text-[10px] text-slate-500">Lead Executive Manager</span>
             </div>
             <input
               type="text"
               placeholder="e.g. Rajesh Sharma"
-              className="w-full rounded-xl border border-white/10 bg-white/[.05] px-4 py-2.5 text-base text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none"
+              className="w-full rounded-xl border border-white/10 bg-white/[.05] px-3.5 py-2 sm:py-2.5 text-xs sm:text-sm text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none"
               value={form.displayName}
               onChange={(e) => setForm((f) => ({ ...f, displayName: e.target.value }))}
             />
@@ -81,7 +108,7 @@ function CreateManagerModal({ onClose, onCreated }: { onClose: () => void; onCre
                   key={name}
                   type="button"
                   onClick={() => setForm((f) => ({ ...f, displayName: name }))}
-                  className="rounded-md bg-white/[.04] px-2 py-0.5 text-[11px] text-slate-400 hover:bg-sky-500/15 hover:text-sky-300 transition"
+                  className="rounded-md bg-white/[.04] px-2 py-0.5 text-[10px] sm:text-[11px] text-slate-400 hover:bg-sky-500/15 hover:text-sky-300 transition"
                 >
                   + {name}
                 </button>
@@ -91,16 +118,16 @@ function CreateManagerModal({ onClose, onCreated }: { onClose: () => void; onCre
 
           {/* Email Address */}
           <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="text-base font-medium text-slate-300">
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-xs sm:text-sm font-medium text-slate-300">
                 Official Email Address <span className="text-red-400">*</span>
               </label>
-              <span className="text-[11px] text-slate-500">Corporate email required</span>
+              <span className="text-[10px] text-slate-500">Corporate email</span>
             </div>
             <input
               type="email"
               placeholder="e.g. rajesh.sharma@leadsphere.io"
-              className="w-full rounded-xl border border-white/10 bg-white/[.05] px-4 py-2.5 text-base text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none"
+              className="w-full rounded-xl border border-white/10 bg-white/[.05] px-3.5 py-2 sm:py-2.5 text-xs sm:text-sm text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none"
               value={form.email}
               onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
             />
@@ -111,10 +138,14 @@ function CreateManagerModal({ onClose, onCreated }: { onClose: () => void; onCre
                   key={dom}
                   type="button"
                   onClick={() => {
-                    const prefix = form.email.includes("@") ? form.email.split("@")[0] : (form.displayName ? form.displayName.toLowerCase().replace(/\s+/g, ".") : "manager");
+                    const prefix = form.email.includes('@')
+                      ? form.email.split('@')[0]
+                      : form.displayName
+                        ? form.displayName.toLowerCase().replace(/\s+/g, '.')
+                        : 'manager';
                     setForm((f) => ({ ...f, email: `${prefix}${dom}` }));
                   }}
-                  className="rounded-md bg-white/[.04] px-2 py-0.5 text-[11px] text-slate-400 hover:bg-sky-500/15 hover:text-sky-300 transition"
+                  className="rounded-md bg-white/[.04] px-2 py-0.5 text-[10px] sm:text-[11px] text-slate-400 hover:bg-sky-500/15 hover:text-sky-300 transition"
                 >
                   {dom}
                 </button>
@@ -124,56 +155,51 @@ function CreateManagerModal({ onClose, onCreated }: { onClose: () => void; onCre
 
           {/* Password */}
           <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="text-base font-medium text-slate-300">
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-xs sm:text-sm font-medium text-slate-300">
                 Password <span className="text-red-400">*</span>
               </label>
               <button
                 type="button"
                 onClick={handleSuggestPassword}
-                className="flex items-center gap-1 text-[11px] text-sky-400 hover:text-sky-300 transition font-medium"
+                className="flex items-center gap-1 text-[10px] sm:text-[11px] text-sky-400 hover:text-sky-300 transition font-medium"
               >
-                <Sparkles className="h-3 w-3" /> Suggest Strong Password
+                <Sparkles className="h-3 w-3" /> Suggest Password
               </button>
             </div>
             <input
               type="text"
               placeholder="Min 12 characters (upper, lower, digit)"
-              className="w-full rounded-xl border border-white/10 bg-white/[.05] px-4 py-2.5 font-mono text-base text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none"
+              className="w-full rounded-xl border border-white/10 bg-white/[.05] px-3.5 py-2 sm:py-2.5 font-mono text-xs sm:text-sm text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none"
               value={form.password}
               onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
             />
-            <p className="mt-1 text-[11px] text-slate-500">
-              Recommendation: At least 12 characters with lowercase, uppercase, and numbers.
+            <p className="mt-1 text-[10px] text-slate-500">
+              At least 12 characters with lowercase, uppercase, and numbers.
             </p>
           </div>
 
           {/* Phone & Employee ID row */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="text-base font-medium text-slate-300">Phone Number</label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-xs sm:text-sm font-medium text-slate-300">
+                  Phone Number
+                </label>
                 <span className="text-[10px] text-slate-500">Optional</span>
               </div>
               <input
                 type="text"
                 placeholder="e.g. +91 98765 43210"
-                className="w-full rounded-xl border border-white/10 bg-white/[.05] px-4 py-2.5 text-base text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none"
-                value={form.phone ?? ""}
+                className="w-full rounded-xl border border-white/10 bg-white/[.05] px-3.5 py-2 sm:py-2.5 text-xs sm:text-sm text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none"
+                value={form.phone ?? ''}
                 onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
               />
-              <button
-                type="button"
-                onClick={() => setForm((f) => ({ ...f, phone: "+91 98765 43210" }))}
-                className="mt-1 text-[10px] text-slate-500 hover:text-slate-400"
-              >
-                Recommendation: +91 (10-digit format)
-              </button>
             </div>
 
             <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="text-base font-medium text-slate-300">Employee ID</label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-xs sm:text-sm font-medium text-slate-300">Employee ID</label>
                 <button
                   type="button"
                   onClick={handleSuggestId}
@@ -185,9 +211,11 @@ function CreateManagerModal({ onClose, onCreated }: { onClose: () => void; onCre
               <input
                 type="text"
                 placeholder="e.g. MGR-101"
-                className="w-full rounded-xl border border-white/10 bg-white/[.05] px-4 py-2.5 font-mono text-base text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none uppercase"
-                value={form.employeeId ?? ""}
-                onChange={(e) => setForm((f) => ({ ...f, employeeId: e.target.value.toUpperCase() }))}
+                className="w-full rounded-xl border border-white/10 bg-white/[.05] px-3.5 py-2 sm:py-2.5 font-mono text-xs sm:text-sm text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none uppercase"
+                value={form.employeeId ?? ''}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, employeeId: e.target.value.toUpperCase() }))
+                }
               />
               <p className="mt-1 text-[10px] text-slate-500">Format: MGR-xxx (Unique)</p>
             </div>
@@ -195,14 +223,18 @@ function CreateManagerModal({ onClose, onCreated }: { onClose: () => void; onCre
 
           {/* Fixed Access Code */}
           <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="text-base font-medium text-slate-300">Fixed Access Code / Token</label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-xs sm:text-sm font-medium text-slate-300">
+                Fixed Access Code / Token
+              </label>
               <button
                 type="button"
                 onClick={() =>
                   setForm((f) => ({
                     ...f,
-                    accessCode: f.employeeId ? `MGR-${f.employeeId}` : `MGR-${Math.floor(100 + Math.random() * 900)}`,
+                    accessCode: f.employeeId
+                      ? `MGR-${f.employeeId}`
+                      : `MGR-${Math.floor(100 + Math.random() * 900)}`,
                   }))
                 }
                 className="flex items-center gap-1 text-[10px] text-sky-400 hover:text-sky-300 font-medium"
@@ -213,27 +245,27 @@ function CreateManagerModal({ onClose, onCreated }: { onClose: () => void; onCre
             <input
               type="text"
               placeholder="e.g. MGR-101 or MGR-TOKEN-2026"
-              className="w-full rounded-xl border border-white/10 bg-white/[.05] px-4 py-2.5 font-mono text-base text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none"
-              value={form.accessCode ?? ""}
+              className="w-full rounded-xl border border-white/10 bg-white/[.05] px-3.5 py-2 sm:py-2.5 font-mono text-xs sm:text-sm text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none"
+              value={form.accessCode ?? ''}
               onChange={(e) => setForm((f) => ({ ...f, accessCode: e.target.value }))}
             />
             <p className="mt-1 text-[10px] text-slate-500">
-              Leave blank to auto-generate or set a memorable permanent code for the manager.
+              Leave blank to auto-generate or set a memorable code.
             </p>
           </div>
+
+          {mutation.error && (
+            <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-xs text-red-300">
+              {mutation.error.message}
+            </div>
+          )}
         </div>
 
-        {mutation.error && (
-          <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-xs text-red-300">
-            {(mutation.error).message}
-          </div>
-        )}
-
-        <div className="flex gap-3 pt-2">
+        <div className="border-t border-white/10 p-4 sm:p-5 flex gap-3 shrink-0 bg-slate-900/95 backdrop-blur-md">
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 rounded-xl border border-white/10 py-2.5 text-base text-slate-400 hover:bg-white/5 transition"
+            className="flex-1 rounded-xl border border-white/10 py-2.5 text-xs sm:text-sm font-medium text-slate-300 hover:bg-white/5 transition"
           >
             Cancel
           </button>
@@ -241,9 +273,9 @@ function CreateManagerModal({ onClose, onCreated }: { onClose: () => void; onCre
             type="button"
             onClick={() => mutation.mutate(form)}
             disabled={mutation.isPending || !form.email || !form.displayName || !form.password}
-            className="flex-1 rounded-xl bg-sky-500 py-2.5 text-base font-semibold text-white hover:bg-sky-400 transition disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-sky-500/20"
+            className="flex-1 rounded-xl bg-sky-500 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-sky-400 transition disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-sky-500/20"
           >
-            {mutation.isPending ? "Creating..." : "Create Manager"}
+            {mutation.isPending ? 'Creating...' : 'Create Manager'}
           </button>
         </div>
       </div>
@@ -252,10 +284,13 @@ function CreateManagerModal({ onClose, onCreated }: { onClose: () => void; onCre
 }
 
 export function ManagersPage() {
-  const { data: managers = [], isLoading } = useQuery({ queryKey: ["managers"], queryFn: listManagers });
+  const { data: managers = [], isLoading } = useQuery({
+    queryKey: ['managers'],
+    queryFn: listManagers,
+  });
   const [showCreate, setShowCreate] = useState(false);
   const [resettingUser, setResettingUser] = useState<{ id: string; name: string } | null>(null);
-  const [newPasswordInput, setNewPasswordInput] = useState("");
+  const [newPasswordInput, setNewPasswordInput] = useState('');
   const [resetSuccessMessage, setResetSuccessMessage] = useState<string | null>(null);
   const [rawCodeInfo, setRawCodeInfo] = useState<{ code: string; name: string } | null>(null);
   const queryClient = useQueryClient();
@@ -264,10 +299,10 @@ export function ManagersPage() {
     mutationFn: ({ userId, password }: { userId: string; password: string }) =>
       resetUserPassword(userId, password),
     onSuccess: () => {
-      setResetSuccessMessage("Password updated successfully!");
+      setResetSuccessMessage('Password updated successfully!');
       setTimeout(() => {
         setResettingUser(null);
-        setNewPasswordInput("");
+        setNewPasswordInput('');
         setResetSuccessMessage(null);
       }, 1500);
     },
@@ -280,15 +315,25 @@ export function ManagersPage() {
           <h1 className="text-2xl font-bold text-white">Managers</h1>
           <p className="mt-1 text-slate-400">Lead Executive Managers</p>
         </div>
-        <button onClick={() => setShowCreate(true)} className="flex items-center gap-2 rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-400">
+        <button
+          onClick={() => setShowCreate(true)}
+          className="flex items-center gap-2 rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-400"
+        >
           <Plus className="h-4 w-4" /> Add Manager
         </button>
       </div>
 
-      {isLoading ? <div className="flex justify-center py-16"><div className="h-8 w-8 animate-spin rounded-full border-2 border-sky-400 border-t-transparent" /></div> : (
+      {isLoading ? (
+        <div className="flex justify-center py-16">
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-sky-400 border-t-transparent" />
+        </div>
+      ) : (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {managers.map((m) => (
-            <div key={m.id} className="rounded-2xl border border-white/10 bg-white/[.03] p-5 space-y-4">
+            <div
+              key={m.id}
+              className="rounded-2xl border border-white/10 bg-white/[.03] p-5 space-y-4"
+            >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sky-500/20 text-sky-400 font-semibold text-sm">
@@ -324,7 +369,7 @@ export function ManagersPage() {
                   type="button"
                   onClick={() => {
                     setResettingUser({ id: m.id, name: m.displayName });
-                    setNewPasswordInput("");
+                    setNewPasswordInput('');
                   }}
                   className="flex items-center gap-1 text-xs text-slate-400 hover:text-sky-300 font-medium px-2 py-1 rounded bg-white/[.04] hover:bg-white/[.08]"
                 >
@@ -333,73 +378,93 @@ export function ManagersPage() {
               </div>
             </div>
           ))}
-          {managers.length === 0 && <p className="text-slate-500 py-8 text-center col-span-3">No managers yet. Create one to get started.</p>}
+          {managers.length === 0 && (
+            <p className="text-slate-500 py-8 text-center col-span-3">
+              No managers yet. Create one to get started.
+            </p>
+          )}
         </div>
       )}
 
       {/* RESET PASSWORD MODAL */}
       {resettingUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md rounded-2xl border border-white/10 bg-slate-900 p-6 shadow-2xl space-y-4">
-            <div>
-              <h2 className="text-lg font-semibold text-white">Reset Password</h2>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Set a new password for <strong className="text-white">{resettingUser.name}</strong>.
-              </p>
-            </div>
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-medium text-slate-300">New Password</label>
-                <button
-                  type="button"
-                  onClick={() => setNewPasswordInput(generateSecurePassword())}
-                  className="flex items-center gap-1 text-[10px] text-sky-400 hover:text-sky-300 font-medium"
-                >
-                  <Sparkles className="h-2.5 w-2.5" /> Suggest Password
-                </button>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-6 overflow-hidden">
+          <div className="relative w-full max-w-md rounded-2xl border border-white/10 bg-slate-900 shadow-2xl flex flex-col max-h-[90vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-start justify-between border-b border-white/10 p-4 sm:p-5 shrink-0 bg-slate-900">
+              <div>
+                <h2 className="text-base sm:text-lg font-bold text-white">Reset Password</h2>
+                <p className="text-[11px] sm:text-xs text-slate-400 mt-0.5">
+                  Set a new password for{' '}
+                  <strong className="text-white">{resettingUser.name}</strong>.
+                </p>
               </div>
-              <input
-                type="text"
-                placeholder="Min 12 chars (upper, lower, digit)"
-                className="w-full rounded-xl border border-white/10 bg-white/[.05] px-4 py-2.5 font-mono text-sm text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none"
-                value={newPasswordInput}
-                onChange={(e) => setNewPasswordInput(e.target.value)}
-              />
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setNewPasswordInput("PreetiOditech@1")}
-                  className="rounded bg-white/[.05] px-2 py-0.5 text-[11px] text-slate-400 hover:text-white"
-                >
-                  + PreetiOditech@1
-                </button>
-              </div>
-            </div>
-
-            {resetPasswordMutation.error && (
-              <p className="text-xs text-red-400">{(resetPasswordMutation.error).message}</p>
-            )}
-            {resetSuccessMessage && (
-              <p className="text-xs text-emerald-400 font-medium">{resetSuccessMessage}</p>
-            )}
-
-            <div className="flex gap-3 pt-2">
               <button
                 type="button"
                 onClick={() => setResettingUser(null)}
-                className="flex-1 rounded-xl border border-white/10 py-2.5 text-sm text-slate-400 hover:bg-white/5"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white transition"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="overflow-y-auto p-4 sm:p-6 space-y-4 flex-1">
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-medium text-slate-300">New Password</label>
+                  <button
+                    type="button"
+                    onClick={() => setNewPasswordInput(generateSecurePassword())}
+                    className="flex items-center gap-1 text-[10px] text-sky-400 hover:text-sky-300 font-medium"
+                  >
+                    <Sparkles className="h-2.5 w-2.5" /> Suggest Password
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  placeholder="Min 12 chars (upper, lower, digit)"
+                  className="w-full rounded-xl border border-white/10 bg-white/[.05] px-3.5 py-2 sm:py-2.5 font-mono text-xs sm:text-sm text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none"
+                  value={newPasswordInput}
+                  onChange={(e) => setNewPasswordInput(e.target.value)}
+                />
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setNewPasswordInput('PreetiOditech@1')}
+                    className="rounded-md bg-white/[.05] px-2 py-0.5 text-[10px] sm:text-[11px] text-slate-400 hover:text-white"
+                  >
+                    + PreetiOditech@1
+                  </button>
+                </div>
+              </div>
+
+              {resetPasswordMutation.error && (
+                <p className="text-xs text-red-400">{resetPasswordMutation.error.message}</p>
+              )}
+              {resetSuccessMessage && (
+                <p className="text-xs text-emerald-400 font-medium">{resetSuccessMessage}</p>
+              )}
+            </div>
+
+            <div className="border-t border-white/10 p-4 sm:p-5 flex gap-3 shrink-0 bg-slate-900/95 backdrop-blur-md">
+              <button
+                type="button"
+                onClick={() => setResettingUser(null)}
+                className="flex-1 rounded-xl border border-white/10 py-2.5 text-xs sm:text-sm text-slate-400 hover:bg-white/5 transition"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={() =>
-                  resetPasswordMutation.mutate({ userId: resettingUser.id, password: newPasswordInput })
+                  resetPasswordMutation.mutate({
+                    userId: resettingUser.id,
+                    password: newPasswordInput,
+                  })
                 }
                 disabled={resetPasswordMutation.isPending || !newPasswordInput.trim()}
-                className="flex-1 rounded-xl bg-sky-500 py-2.5 text-sm font-semibold text-white hover:bg-sky-400 disabled:opacity-50"
+                className="flex-1 rounded-xl bg-sky-500 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-sky-400 disabled:opacity-50 shadow-lg shadow-sky-500/20"
               >
-                {resetPasswordMutation.isPending ? "Saving..." : "Update Password"}
+                {resetPasswordMutation.isPending ? 'Saving...' : 'Update Password'}
               </button>
             </div>
           </div>
@@ -407,27 +472,47 @@ export function ManagersPage() {
       )}
 
       {showCreate && (
-        <CreateManagerModal onClose={() => setShowCreate(false)} onCreated={(code, name) => {
-          setShowCreate(false);
-          setRawCodeInfo({ code, name });
-          void queryClient.invalidateQueries({ queryKey: ["managers"] });
-        }} />
+        <CreateManagerModal
+          onClose={() => setShowCreate(false)}
+          onCreated={(code, name) => {
+            setShowCreate(false);
+            setRawCodeInfo({ code, name });
+            void queryClient.invalidateQueries({ queryKey: ['managers'] });
+          }}
+        />
       )}
 
       {rawCodeInfo && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md rounded-2xl border border-emerald-500/30 bg-slate-900 p-6 shadow-2xl">
-            <div className="mb-4 flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-500/20"><Users className="h-5 w-5 text-emerald-400" /></div>
-              <h2 className="text-lg font-semibold text-white">Manager Created!</h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-6 overflow-hidden">
+          <div className="w-full max-w-md rounded-2xl border border-emerald-500/30 bg-slate-900 p-5 sm:p-6 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-500/20">
+                <Users className="h-5 w-5 text-emerald-400" />
+              </div>
+              <div>
+                <h2 className="text-base sm:text-lg font-bold text-white">Manager Created!</h2>
+                <p className="text-xs text-slate-400">Security access code generated</p>
+              </div>
             </div>
-            <p className="text-sm text-slate-400 mb-3">Save this access code for <strong className="text-white">{rawCodeInfo.name}</strong>. It will never be shown again.</p>
-            <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/20 px-4 py-3 font-mono text-lg font-bold text-emerald-400 tracking-widest text-center select-all">{rawCodeInfo.code}</div>
-            <button onClick={() => setRawCodeInfo(null)} className="mt-5 w-full rounded-xl bg-sky-500 py-2.5 text-sm font-semibold text-white hover:bg-sky-400">Done</button>
+            <p className="text-xs sm:text-sm text-slate-300">
+              Save this access code for <strong className="text-white">{rawCodeInfo.name}</strong>.
+              It will never be shown again.
+            </p>
+            <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/20 px-4 py-3.5 font-mono text-base sm:text-lg font-bold text-emerald-400 tracking-widest text-center select-all shadow-inner">
+              {rawCodeInfo.code}
+            </div>
+            <p className="text-[11px] text-amber-400/90">
+              ⚠️ Share this code with the manager to log into their dashboard.
+            </p>
+            <button
+              onClick={() => setRawCodeInfo(null)}
+              className="w-full rounded-xl bg-sky-500 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-sky-400 transition"
+            >
+              Done & Saved
+            </button>
           </div>
         </div>
       )}
     </div>
   );
 }
-

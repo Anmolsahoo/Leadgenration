@@ -20,25 +20,32 @@ describe('LocationService', () => {
       },
     ];
 
-    const fetcher = vi.fn<typeof fetch>().mockImplementation(async (urlInput) => {
-      const urlStr = String(urlInput);
+    const fetcher = vi.fn<typeof fetch>().mockImplementation((urlInput) => {
+      const urlStr =
+        typeof urlInput === 'string'
+          ? urlInput
+          : urlInput instanceof URL
+            ? urlInput.toString()
+            : '';
       if (urlStr.includes('maps.googleapis.com')) {
-        return new Response(
-          JSON.stringify({
-            status: 'OK',
-            places: [
-              {
-                id: '42',
-                displayName: { text: 'Bhubaneswar, Odisha, India' },
-                location: { latitude: 20.2961, longitude: 85.8245 },
-                formattedAddress: 'Bhubaneswar, Odisha, India',
-              },
-            ],
-          }),
-          { status: 200 },
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              status: 'OK',
+              places: [
+                {
+                  id: '42',
+                  displayName: { text: 'Bhubaneswar, Odisha, India' },
+                  location: { latitude: 20.2961, longitude: 85.8245 },
+                  formattedAddress: 'Bhubaneswar, Odisha, India',
+                },
+              ],
+            }),
+            { status: 200 },
+          ),
         );
       }
-      return new Response(JSON.stringify(nominatimPayload), { status: 200 });
+      return Promise.resolve(new Response(JSON.stringify(nominatimPayload), { status: 200 }));
     });
 
     const results = await new LocationService(cache, fetcher).search('Bhubaneswar');

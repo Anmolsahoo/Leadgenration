@@ -19,7 +19,9 @@ export function ExportsPage() {
     try {
       await downloadExport(id);
     } catch (error) {
-      setMessage(error instanceof ApiClientError ? error.message : 'The export could not be downloaded.');
+      setMessage(
+        error instanceof ApiClientError ? error.message : 'The export could not be downloaded.',
+      );
     } finally {
       setDownloadingId(undefined);
     }
