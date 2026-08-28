@@ -41,7 +41,7 @@ export class ExportPolicyService {
   }
 
   private assertProviderExportAllowed(provider: BusinessProvider): void {
-    if (provider === 'OPENSTREETMAP') return;
+    if (provider === 'OPENSTREETMAP' || provider === 'GOOGLE') return;
     throw new AppError(
       403,
       'EXPORT_PROVIDER_RESTRICTED',

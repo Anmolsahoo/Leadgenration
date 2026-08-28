@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Sparkles, Users } from "lucide-react";
+import { Eye, Mail, Phone, Plus, Shield, Sparkles, Users, X } from "lucide-react";
 import { useState } from "react";
-import { createTeam, listManagers, listTeams, addExecutiveToTeam } from "../../lib/api";
-import type { CreateTeamRequest, CreateFieldExecutiveRequest } from "@leadsphere/contracts";
+import { createTeam, listManagers, listTeams, addExecutiveToTeam, listExecutives } from "../../lib/api";
+import type { CreateTeamRequest, CreateFieldExecutiveRequest, Team } from "@leadsphere/contracts";
 import { useCurrentUser } from "../auth/auth-hooks";
 
 function generateSecurePassword(): string {
@@ -21,11 +21,13 @@ function generateSecurePassword(): string {
 export function TeamsPage() {
   const { data: teams = [], isLoading } = useQuery({ queryKey: ["teams"], queryFn: listTeams });
   const { data: managersData } = useQuery({ queryKey: ["managers"], queryFn: listManagers });
+  const { data: executivesData = [] } = useQuery({ queryKey: ["executives"], queryFn: listExecutives });
   const currentUser = useCurrentUser();
   const role = currentUser.data?.user?.role;
   const userId = currentUser.data?.user?.id;
   const [showCreate, setShowCreate] = useState(false);
   const [selectedTeam, setSelectedTeam] = useState<string | null>(null);
+  const [viewingTeam, setViewingTeam] = useState<Team | null>(null);
   const [rawCodeInfo, setRawCodeInfo] = useState<{ code: string; name: string } | null>(null);
   const [execForm, setExecForm] = useState<CreateFieldExecutiveRequest>({
     email: "",
@@ -126,22 +128,31 @@ export function TeamsPage() {
                 {t.description && <p className="text-xs text-slate-500 mt-2">{t.description}</p>}
               </div>
 
-              <div className="pt-2 border-t border-white/5 flex items-center justify-between">
+              <div className="pt-2 border-t border-white/5 flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2 text-sm text-slate-400">
                   <Users className="h-4 w-4 text-slate-500" />
                   <span>{t.executiveCount} executives</span>
                 </div>
-                {(role === "ADMIN" || role === "LEAD_EXECUTIVE_MANAGER") && (
+                <div className="flex items-center gap-2">
                   <button
-                    onClick={() => {
-                      setSelectedTeam(t.id);
-                      setExecForm((f) => ({ ...f, teamId: t.id }));
-                    }}
-                    className="rounded-lg bg-sky-500/10 px-3 py-1.5 text-xs font-medium text-sky-400 hover:bg-sky-500/20 transition"
+                    onClick={() => setViewingTeam(t)}
+                    className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10 hover:text-white transition flex items-center gap-1.5"
                   >
-                    + Add Executive
+                    <Eye className="h-3.5 w-3.5 text-sky-400" />
+                    View Details
                   </button>
-                )}
+                  {(role === "ADMIN" || role === "LEAD_EXECUTIVE_MANAGER") && (
+                    <button
+                      onClick={() => {
+                        setSelectedTeam(t.id);
+                        setExecForm((f) => ({ ...f, teamId: t.id }));
+                      }}
+                      className="rounded-lg bg-sky-500/10 px-3 py-1.5 text-xs font-medium text-sky-400 hover:bg-sky-500/20 transition"
+                    >
+                      + Add Executive
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           ))}
@@ -155,7 +166,7 @@ export function TeamsPage() {
           <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-slate-900 p-6 shadow-2xl space-y-5 my-8">
             <div className="flex items-center justify-between border-b border-white/10 pb-4">
               <div>
-                <h2 className="text-lg font-semibold text-white">Create New Team</h2>
+                <h2 className="text-xl font-semibold text-white">Create New Team</h2>
                 <p className="text-xs text-slate-400 mt-0.5">Define a territory or squad for field executives.</p>
               </div>
             </div>
@@ -164,7 +175,7 @@ export function TeamsPage() {
               {/* Team Name */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-medium text-slate-300">
+                  <label className="text-sm font-medium text-slate-300">
                     Team Name <span className="text-red-400">*</span>
                   </label>
                   <span className="text-[11px] text-slate-500">e.g. North Zone Alpha</span>
@@ -172,7 +183,7 @@ export function TeamsPage() {
                 <input
                   type="text"
                   placeholder="e.g. North Zone Alpha"
-                  className="w-full rounded-xl border border-white/10 bg-white/[.05] px-4 py-2.5 text-sm text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none"
+                  className="w-full rounded-xl border border-white/10 bg-white/[.05] px-4 py-2.5 text-base text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none"
                   value={teamForm.name}
                   onChange={(e) => setTeamForm((f) => ({ ...f, name: e.target.value }))}
                 />
@@ -194,7 +205,7 @@ export function TeamsPage() {
               {/* Team Code */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-medium text-slate-300">
+                  <label className="text-sm font-medium text-slate-300">
                     Team Code <span className="text-red-400">*</span>
                   </label>
                   <button
@@ -208,7 +219,8 @@ export function TeamsPage() {
                 <input
                   type="text"
                   placeholder="e.g. NZ-ALPHA or EAST-01"
-                  className="w-full rounded-xl border border-white/10 bg-white/[.05] px-4 py-2.5 font-mono text-sm text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none uppercase"
+                  className="w-full rounded-xl border border-white/10 bg-white/[.05] px-4 py-2.5 font-mono text-base
+                   text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none uppercase"
                   value={teamForm.code}
                   onChange={(e) => setTeamForm((f) => ({ ...f, code: e.target.value.toUpperCase() }))}
                 />
@@ -218,11 +230,11 @@ export function TeamsPage() {
               {/* Manager selection (if admin) */}
               {role === "ADMIN" && (
                 <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                  <label className="block text-sm font-medium text-slate-300 mb-1.5">
                     Assigning Manager <span className="text-red-400">*</span>
                   </label>
                   <select
-                    className="w-full rounded-xl border border-white/10 bg-slate-800 px-4 py-2.5 text-sm text-white focus:border-sky-500 focus:outline-none"
+                    className="w-full rounded-xl border border-white/10 bg-slate-800 px-4 py-2.5 text-base text-white focus:border-sky-500 focus:outline-none"
                     value={teamForm.managerId}
                     onChange={(e) => setTeamForm((f) => ({ ...f, managerId: e.target.value }))}
                   >
@@ -238,11 +250,11 @@ export function TeamsPage() {
 
               {/* Description */}
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1.5">Description (optional)</label>
+                <label className="block text-sm font-medium text-slate-300 mb-1.5">Description (optional)</label>
                 <textarea
                   placeholder="e.g. Focuses on downtown B2B leads and enterprise outreach..."
                   rows={2}
-                  className="w-full rounded-xl border border-white/10 bg-white/[.05] px-4 py-2 text-sm text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none resize-none"
+                  className="w-full rounded-xl border border-white/10 bg-white/[.05] px-4 py-2 text-base text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none resize-none"
                   value={teamForm.description ?? ""}
                   onChange={(e) => setTeamForm((f) => ({ ...f, description: e.target.value }))}
                 />
@@ -259,7 +271,7 @@ export function TeamsPage() {
               <button
                 type="button"
                 onClick={() => setShowCreate(false)}
-                className="flex-1 rounded-xl border border-white/10 py-2.5 text-sm text-slate-400 hover:bg-white/5 transition"
+                className="flex-1 rounded-xl border border-white/10 py-2.5 text-base text-slate-400 hover:bg-white/5 transition"
               >
                 Cancel
               </button>
@@ -267,7 +279,7 @@ export function TeamsPage() {
                 type="button"
                 onClick={() => createMutation.mutate(teamForm)}
                 disabled={createMutation.isPending || !teamForm.name || !teamForm.code || !teamForm.managerId}
-                className="flex-1 rounded-xl bg-sky-500 py-2.5 text-sm font-semibold text-white hover:bg-sky-400 transition disabled:opacity-50 shadow-lg shadow-sky-500/20"
+                className="flex-1 rounded-xl bg-sky-500 py-2.5 text-base font-semibold text-white hover:bg-sky-400 transition disabled:opacity-50 shadow-lg shadow-sky-500/20"
               >
                 {createMutation.isPending ? "Creating..." : "Create Team"}
               </button>
@@ -282,7 +294,7 @@ export function TeamsPage() {
           <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-slate-900 p-6 shadow-2xl space-y-5 my-8">
             <div className="flex items-center justify-between border-b border-white/10 pb-4">
               <div>
-                <h2 className="text-lg font-semibold text-white">Add Field Executive</h2>
+                <h2 className="text-xl font-semibold text-white">Add Field Executive</h2>
                 <p className="text-xs text-slate-400 mt-0.5">Register a field executive and generate their access code.</p>
               </div>
             </div>
@@ -291,7 +303,7 @@ export function TeamsPage() {
               {/* Full Name */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-medium text-slate-300">
+                  <label className="text-sm font-medium text-slate-300">
                     Full Name <span className="text-red-400">*</span>
                   </label>
                   <span className="text-[11px] text-slate-500">Field Executive</span>
@@ -299,7 +311,7 @@ export function TeamsPage() {
                 <input
                   type="text"
                   placeholder="e.g. Amit Panda"
-                  className="w-full rounded-xl border border-white/10 bg-white/[.05] px-4 py-2.5 text-sm text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none"
+                  className="w-full rounded-xl border border-white/10 bg-white/[.05] px-4 py-2.5 text-base text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none"
                   value={execForm.displayName}
                   onChange={(e) => setExecForm((f) => ({ ...f, displayName: e.target.value }))}
                 />
@@ -321,7 +333,7 @@ export function TeamsPage() {
               {/* Email Address */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-medium text-slate-300">
+                  <label className="text-sm font-medium text-slate-300">
                     Email Address <span className="text-red-400">*</span>
                   </label>
                   <span className="text-[11px] text-slate-500">Executive login identity</span>
@@ -329,7 +341,7 @@ export function TeamsPage() {
                 <input
                   type="email"
                   placeholder="e.g. amit.panda@leadsphere.io"
-                  className="w-full rounded-xl border border-white/10 bg-white/[.05] px-4 py-2.5 text-sm text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none"
+                  className="w-full rounded-xl border border-white/10 bg-white/[.05] px-4 py-2.5 text-base text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none"
                   value={execForm.email}
                   onChange={(e) => setExecForm((f) => ({ ...f, email: e.target.value }))}
                 />
@@ -354,7 +366,7 @@ export function TeamsPage() {
               {/* Password */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-medium text-slate-300">
+                  <label className="text-sm font-medium text-slate-300">
                     Password <span className="text-red-400">*</span>
                   </label>
                   <button
@@ -368,7 +380,7 @@ export function TeamsPage() {
                 <input
                   type="text"
                   placeholder="Min 12 characters (upper, lower, digit)"
-                  className="w-full rounded-xl border border-white/10 bg-white/[.05] px-4 py-2.5 font-mono text-sm text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none"
+                  className="w-full rounded-xl border border-white/10 bg-white/[.05] px-4 py-2.5 font-mono text-base text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none"
                   value={execForm.password}
                   onChange={(e) => setExecForm((f) => ({ ...f, password: e.target.value }))}
                 />
@@ -378,13 +390,13 @@ export function TeamsPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <label className="text-xs font-medium text-slate-300">Phone</label>
+                    <label className="text-sm font-medium text-slate-300">Phone</label>
                     <span className="text-[10px] text-slate-500">Optional</span>
                   </div>
                   <input
                     type="text"
                     placeholder="e.g. +91 91234 56789"
-                    className="w-full rounded-xl border border-white/10 bg-white/[.05] px-4 py-2.5 text-sm text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none"
+                    className="w-full rounded-xl border border-white/10 bg-white/[.05] px-4 py-2.5 text-base text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none"
                     value={execForm.phone ?? ""}
                     onChange={(e) => setExecForm((f) => ({ ...f, phone: e.target.value }))}
                   />
@@ -399,7 +411,7 @@ export function TeamsPage() {
 
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <label className="text-xs font-medium text-slate-300">Employee ID</label>
+                    <label className="text-sm font-medium text-slate-300">Employee ID</label>
                     <button
                       type="button"
                       onClick={handleSuggestExecId}
@@ -411,7 +423,7 @@ export function TeamsPage() {
                   <input
                     type="text"
                     placeholder="e.g. FE-101"
-                    className="w-full rounded-xl border border-white/10 bg-white/[.05] px-4 py-2.5 font-mono text-sm text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none uppercase"
+                    className="w-full rounded-xl border border-white/10 bg-white/[.05] px-4 py-2.5 font-mono text-base text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none uppercase"
                     value={execForm.employeeId ?? ""}
                     onChange={(e) => setExecForm((f) => ({ ...f, employeeId: e.target.value.toUpperCase() }))}
                   />
@@ -422,7 +434,7 @@ export function TeamsPage() {
               {/* Fixed Access Code */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-medium text-slate-300">Fixed Access Code / Token</label>
+                  <label className="text-sm font-medium text-slate-300">Fixed Access Code / Token</label>
                   <button
                     type="button"
                     onClick={() =>
@@ -439,7 +451,7 @@ export function TeamsPage() {
                 <input
                   type="text"
                   placeholder="e.g. EXEC-101 or EXEC-TOKEN-2026"
-                  className="w-full rounded-xl border border-white/10 bg-white/[.05] px-4 py-2.5 font-mono text-sm text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none"
+                  className="w-full rounded-xl border border-white/10 bg-white/[.05] px-4 py-2.5 font-mono text-base text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none"
                   value={execForm.accessCode ?? ""}
                   onChange={(e) => setExecForm((f) => ({ ...f, accessCode: e.target.value }))}
                 />
@@ -459,7 +471,7 @@ export function TeamsPage() {
               <button
                 type="button"
                 onClick={() => setSelectedTeam(null)}
-                className="flex-1 rounded-xl border border-white/10 py-2.5 text-sm text-slate-400 hover:bg-white/5 transition"
+                className="flex-1 rounded-xl border border-white/10 py-2.5 text-base text-slate-400 hover:bg-white/5 transition"
               >
                 Cancel
               </button>
@@ -467,7 +479,7 @@ export function TeamsPage() {
                 type="button"
                 onClick={() => addExecMutation.mutate({ teamId: selectedTeam, input: execForm })}
                 disabled={addExecMutation.isPending || !execForm.email || !execForm.displayName || !execForm.password}
-                className="flex-1 rounded-xl bg-sky-500 py-2.5 text-sm font-semibold text-white hover:bg-sky-400 transition disabled:opacity-50 shadow-lg shadow-sky-500/20"
+                className="flex-1 rounded-xl bg-sky-500 py-2.5 text-base font-semibold text-white hover:bg-sky-400 transition disabled:opacity-50 shadow-lg shadow-sky-500/20"
               >
                 {addExecMutation.isPending ? "Adding..." : "Add Executive"}
               </button>
@@ -505,6 +517,153 @@ export function TeamsPage() {
             >
               Done & Saved
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* TEAM DETAILS MODAL (MANAGER & MEMBERS) */}
+      {viewingTeam && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 overflow-y-auto">
+          <div className="w-full max-w-2xl rounded-2xl border border-white/10 bg-slate-900 p-6 shadow-2xl space-y-6 my-8">
+            {/* Header */}
+            <div className="flex items-start justify-between border-b border-white/10 pb-4">
+              <div>
+                <div className="flex items-center gap-2.5">
+                  <h2 className="text-xl font-bold text-white">{viewingTeam.name}</h2>
+                  <span className="rounded-full bg-sky-500/15 px-2.5 py-0.5 text-xs font-mono font-medium text-sky-400 border border-sky-500/20">
+                    {viewingTeam.code}
+                  </span>
+                </div>
+                {viewingTeam.description && (
+                  <p className="text-xs text-slate-400 mt-1">{viewingTeam.description}</p>
+                )}
+              </div>
+              <button
+                onClick={() => setViewingTeam(null)}
+                className="rounded-lg border border-white/10 bg-white/5 p-1.5 text-slate-400 hover:bg-white/10 hover:text-white transition"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Manager Information Card */}
+            <div className="space-y-2">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-sky-400 flex items-center gap-1.5">
+                <Shield className="h-4 w-4" /> Assigned Manager Information
+              </h3>
+              {(() => {
+                const mgr = managersData?.find(
+                  (m) => m.id === viewingTeam.managerId || m.displayName === viewingTeam.managerName,
+                );
+                return (
+                  <div className="rounded-xl border border-white/10 bg-white/[.03] p-4 flex items-center justify-between flex-wrap gap-3">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-11 w-11 items-center justify-center rounded-full bg-sky-500/20 text-sky-400 font-bold text-base">
+                        {(viewingTeam.managerName ?? mgr?.displayName ?? "M").charAt(0).toUpperCase()}
+                      </div>
+                      <div>
+                        <p className="font-semibold text-white text-base">
+                          {viewingTeam.managerName ?? mgr?.displayName ?? "Unassigned Manager"}
+                        </p>
+                        <p className="text-xs text-slate-400 flex items-center gap-1 mt-0.5">
+                          <Mail className="h-3 w-3 text-slate-500" />
+                          {viewingTeam.managerEmail ?? mgr?.email ?? "No email available"}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-4 text-xs">
+                      {mgr?.employeeId && (
+                        <div className="rounded-lg bg-sky-500/10 px-2.5 py-1 text-sky-400 font-mono border border-sky-500/20">
+                          ID: {mgr.employeeId}
+                        </div>
+                      )}
+                      {mgr?.phone && (
+                        <div className="flex items-center gap-1 text-slate-300">
+                          <Phone className="h-3 w-3 text-slate-500" /> {mgr.phone}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
+
+            {/* Team Members (Field Executives) Section */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-sky-400 flex items-center gap-1.5">
+                  <Users className="h-4 w-4" /> Team Members & Executives
+                </h3>
+                <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-xs text-slate-300 font-medium">
+                  {
+                    executivesData.filter(
+                      (e) => e.teamId === viewingTeam.id || e.teamName === viewingTeam.name,
+                    ).length
+                  }{" "}
+                  Members
+                </span>
+              </div>
+
+              {(() => {
+                const members = executivesData.filter(
+                  (e) => e.teamId === viewingTeam.id || e.teamName === viewingTeam.name,
+                );
+                if (members.length === 0) {
+                  return (
+                    <div className="rounded-xl border border-white/5 bg-white/[.02] py-8 text-center text-slate-500 text-xs">
+                      No field executives assigned to this team yet. Use "+ Add Executive" to add team members.
+                    </div>
+                  );
+                }
+                return (
+                  <div className="grid gap-3 max-h-[280px] overflow-y-auto pr-1">
+                    {members.map((member) => (
+                      <div
+                        key={member.id}
+                        className="rounded-xl border border-white/10 bg-white/[.03] p-3.5 flex items-center justify-between flex-wrap gap-3 hover:bg-white/[.05] transition"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-800 text-slate-200 font-semibold text-xs border border-white/10">
+                            {member.displayName.charAt(0).toUpperCase()}
+                          </div>
+                          <div>
+                            <p className="font-semibold text-white text-sm">{member.displayName}</p>
+                            <p className="text-xs text-slate-400 flex items-center gap-1">
+                              <Mail className="h-3 w-3 text-slate-500" /> {member.email}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-3 text-xs">
+                          {member.employeeId ? (
+                            <span className="font-mono text-sky-400 bg-sky-500/10 px-2 py-0.5 rounded border border-sky-500/20">
+                              {member.employeeId}
+                            </span>
+                          ) : (
+                            <span className="text-slate-500">—</span>
+                          )}
+                          {member.phone && (
+                            <span className="text-slate-400 flex items-center gap-1">
+                              <Phone className="h-3 w-3 text-slate-500" /> {member.phone}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="pt-2 border-t border-white/10 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setViewingTeam(null)}
+                className="rounded-xl bg-sky-500 px-5 py-2 text-sm font-semibold text-white hover:bg-sky-400 transition"
+              >
+                Close
+              </button>
+            </div>
           </div>
         </div>
       )}

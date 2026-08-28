@@ -201,20 +201,27 @@ export class FieldOpsService {
 
   public async createManager(input: CreateManagerRequest, adminUserId: string): Promise<FieldOpManager & { rawCode: string }> {
     const passwordHash = await hashPassword(input.password);
+    const employeeId = input.employeeId?.trim() ? input.employeeId.trim() : undefined;
+    const phone = input.phone?.trim() ? input.phone.trim() : undefined;
     let doc: ManagerUserDoc;
     try {
       doc = await UserModel.create({
-        email: input.email,
-        displayName: input.displayName,
+        email: input.email.trim().toLowerCase(),
+        displayName: input.displayName.trim(),
         passwordHash,
         role: "LEAD_EXECUTIVE_MANAGER",
-        phone: input.phone ?? null,
-        employeeId: input.employeeId ?? null,
+        ...(phone ? { phone } : {}),
+        ...(employeeId ? { employeeId } : {}),
         status: "ACTIVE",
       });
     } catch (error: unknown) {
-      if ((error as { code?: number })?.code === 11_000)
-        throw new AppError(409, "EMAIL_ALREADY_REGISTERED", "A user with this email already exists.");
+      const errStr = String(error);
+      if (errStr.includes("employeeId")) {
+        throw new AppError(409, "EMPLOYEE_ID_EXISTS", "A manager or user with this Employee ID already exists.");
+      }
+      if ((error as { code?: number })?.code === 11_000) {
+        throw new AppError(409, "EMAIL_ALREADY_REGISTERED", "A user with this email address already exists.");
+      }
       throw error;
     }
 
@@ -349,22 +356,29 @@ export class FieldOpsService {
     }
 
     const passwordHash = await hashPassword(input.password);
+    const employeeId = input.employeeId?.trim() ? input.employeeId.trim() : undefined;
+    const phone = input.phone?.trim() ? input.phone.trim() : undefined;
     let exec: ManagerUserDoc;
     try {
       exec = await UserModel.create({
-        email: input.email,
-        displayName: input.displayName,
+        email: input.email.trim().toLowerCase(),
+        displayName: input.displayName.trim(),
         passwordHash,
         role: "FIELD_EXECUTIVE",
         teamId: new Types.ObjectId(teamId),
         managerId: team.managerId,
-        phone: input.phone ?? null,
-        employeeId: input.employeeId ?? null,
+        ...(phone ? { phone } : {}),
+        ...(employeeId ? { employeeId } : {}),
         status: "ACTIVE",
       });
     } catch (error: unknown) {
-      if ((error as { code?: number })?.code === 11_000)
-        throw new AppError(409, "EMAIL_ALREADY_REGISTERED", "A user with this email already exists.");
+      const errStr = String(error);
+      if (errStr.includes("employeeId")) {
+        throw new AppError(409, "EMPLOYEE_ID_EXISTS", "An executive or user with this Employee ID already exists.");
+      }
+      if ((error as { code?: number })?.code === 11_000) {
+        throw new AppError(409, "EMAIL_ALREADY_REGISTERED", "A user with this email address already exists.");
+      }
       throw error;
     }
 

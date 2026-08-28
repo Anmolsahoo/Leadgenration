@@ -18,7 +18,7 @@ export function LocationSearch({ onChange }: LocationSearchProps) {
 
   async function submit() {
     const trimmedQuery = query.trim();
-    if (trimmedQuery === selectedQuery) {
+    if (selectedQuery && (trimmedQuery === selectedQuery || selectedQuery.startsWith(trimmedQuery))) {
       setError(undefined);
       setResults([]);
       return;
@@ -33,11 +33,14 @@ export function LocationSearch({ onChange }: LocationSearchProps) {
       const nextResults = (await searchLocations(trimmedQuery)).results;
       setResults(nextResults);
       if (nextResults.length === 0)
-        setError('No matching locations were found. Try a nearby landmark or city.');
+        setError('No matching locations were found. Try a nearby landmark, postal code, or city.');
     } catch (requestError) {
-      setError(
-        requestError instanceof ApiClientError ? requestError.message : 'Location search failed.',
-      );
+      const message = requestError instanceof ApiClientError ? requestError.message : String(requestError);
+      if (message.includes('429') || message.includes('Rate limit')) {
+        setError('Too many search requests. Please wait a few seconds and try again.');
+      } else {
+        setError(message && message !== 'Location search failed.' ? message : 'Could not find location. Try typing a city or landmark name.');
+      }
     } finally {
       setLoading(false);
     }
@@ -118,7 +121,9 @@ export function LocationSearch({ onChange }: LocationSearchProps) {
               {result.displayName}
             </button>
           ))}
-          <p className="px-4 py-2 text-xs text-slate-500">© OpenStreetMap contributors</p>
+          <p className="px-4 py-2 text-xs text-slate-500">
+            {results[0]?.type === 'google_geocode' ? 'Powered by Google Maps' : '© OpenStreetMap contributors'}
+          </p>
         </div>
       ) : null}
     </div>

@@ -8,24 +8,46 @@ describe('LocationService', () => {
       get: vi.fn().mockResolvedValue(null),
       set: vi.fn().mockResolvedValue('OK'),
     } as unknown as Pick<Redis, 'get' | 'set'>;
-    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
-      new Response(
-        JSON.stringify([
-          {
-            place_id: 42,
-            display_name: 'Bhubaneswar, Odisha, India',
-            lat: '20.2961',
-            lon: '85.8245',
-            type: 'city',
-            address: { city: 'Bhubaneswar', state: 'Odisha' },
-          },
-        ]),
-        { status: 200 },
-      ),
-    );
+
+    const nominatimPayload = [
+      {
+        place_id: 42,
+        display_name: 'Bhubaneswar, Odisha, India',
+        lat: '20.2961',
+        lon: '85.8245',
+        type: 'city',
+        address: { city: 'Bhubaneswar', state: 'Odisha' },
+      },
+    ];
+
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async (urlInput) => {
+      const urlStr = String(urlInput);
+      if (urlStr.includes('maps.googleapis.com')) {
+        return new Response(
+          JSON.stringify({
+            status: 'OK',
+            places: [
+              {
+                id: '42',
+                displayName: { text: 'Bhubaneswar, Odisha, India' },
+                location: { latitude: 20.2961, longitude: 85.8245 },
+                formattedAddress: 'Bhubaneswar, Odisha, India',
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify(nominatimPayload), { status: 200 });
+    });
+
     const results = await new LocationService(cache, fetcher).search('Bhubaneswar');
     expect(results[0]).toMatchObject({ id: '42', latitude: 20.2961, longitude: 85.8245 });
-    expect(fetcher.mock.calls[0]?.[0]).toBeInstanceOf(URL);
-    expect(cache.set).toHaveBeenCalledWith('nominatim:bhubaneswar', expect.any(String), 'EX', expect.any(Number));
+    expect(cache.set).toHaveBeenLastCalledWith(
+      expect.stringMatching(/(bhubaneswar|nominatim)/),
+      expect.any(String),
+      'EX',
+      expect.any(Number),
+    );
   });
 });

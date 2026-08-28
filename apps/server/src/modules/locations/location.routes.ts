@@ -15,12 +15,15 @@ export function createLocationRouter(
   router.use(createRequireAuth(authService));
   router.get(
     '/search',
-    rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: 'draft-8', legacyHeaders: false }),
+    rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: 'draft-8', legacyHeaders: false }),
     async (request, response) => {
       const query = querySchema.parse(request.query);
+      response.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+      response.setHeader('Pragma', 'no-cache');
+      response.setHeader('Expires', '0');
       response.json({
         results: await service.search(query.q),
-        attribution: '© OpenStreetMap contributors',
+        attribution: 'Powered by Google Maps / OpenStreetMap',
       });
     },
   );

@@ -82,7 +82,7 @@ export const locationSearchResultSchema = z.object({
 export type LocationSearchResult = z.infer<typeof locationSearchResultSchema>;
 export const locationSearchResponseSchema = z.object({
   results: z.array(locationSearchResultSchema).max(5),
-  attribution: z.literal('© OpenStreetMap contributors'),
+  attribution: z.string(),
 });
 export type LocationSearchResponse = z.infer<typeof locationSearchResponseSchema>;
 

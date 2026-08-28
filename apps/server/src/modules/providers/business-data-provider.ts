@@ -5,6 +5,7 @@ export interface BusinessSearchParameters {
   longitude: number;
   radiusMeters: number;
   category: string;
+  businessType?: string;
   scale?: BusinessScale;
   keyword?: string;
 }

@@ -143,12 +143,20 @@ export function BusinessDetailsDrawer({
           </Button>
           <Button asChild variant="outline">
             <a
-              href={`https://www.openstreetmap.org/?mlat=${business.latitude}&mlon=${business.longitude}#map=18/${business.latitude}/${business.longitude}`}
+              href={(() => {
+                // Build the most specific query possible so Google Maps opens the exact business
+                const namePart = business.name;
+                const addressPart = business.address.fullAddress ?? '';
+                const query = addressPart
+                  ? `${namePart} ${addressPart}`
+                  : `${namePart} ${business.latitude},${business.longitude}`;
+                return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}&query_place_id=${encodeURIComponent(business.providerId || '')}`;
+              })()}
               rel="noreferrer"
               target="_blank"
             >
               <MapPin className="h-4 w-4" />
-              View on Map
+              View on Google Maps
             </a>
           </Button>
           <Button onClick={onSave}>

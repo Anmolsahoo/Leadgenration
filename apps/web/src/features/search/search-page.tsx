@@ -59,7 +59,7 @@ export function SearchPage() {
     },
   });
   const radiusMeters = watch('radiusMeters');
-  const selectedCategory = watch('category') as keyof typeof CATEGORY_TYPES;
+  const selectedCategory = watch('category') as string;
 
   function handleLocationChange(value: SelectedLocation | undefined) {
     setLocation(value);
@@ -97,8 +97,8 @@ export function SearchPage() {
           </p>
           <h1 className="mt-2 text-3xl font-bold">Choose your search area</h1>
           <p className="mt-2 text-sm leading-6 text-slate-400">
-            Select an OpenStreetMap location, an industry or keyword, and the radius you want to
-            cover.
+            Select a location, choose an industry and business type, and set the radius. Results are
+            powered by Google Maps and filtered to match your exact selection.
           </p>
 
           <Card className="mt-6 p-5 sm:p-6">
@@ -125,7 +125,7 @@ export function SearchPage() {
               </div>
 
               <div>
-                <label className="mb-2 block text-sm font-semibold" htmlFor="businessType">
+                <label className="mb-2 block text-sm font-semibold" htmlFor="category">
                   Category
                 </label>
                 <select
@@ -133,13 +133,17 @@ export function SearchPage() {
                   id="category"
                   {...register('category', {
                     onChange: (event: ChangeEvent<HTMLSelectElement>) => {
-                      const types =
-                        CATEGORY_TYPES[event.target.value as keyof typeof CATEGORY_TYPES];
-                      setValue('businessType', types?.[0] ?? 'restaurant');
+                      const selected = event.target.value;
+                      if (selected === 'Other') {
+                        setValue('businessType', '');
+                      } else {
+                        const types = CATEGORY_TYPES[selected as keyof typeof CATEGORY_TYPES];
+                        setValue('businessType', types?.[0] ?? 'restaurant');
+                      }
                     },
                   })}
                 >
-                  {Object.keys(CATEGORY_TYPES).map((category) => (
+                  {[...Object.keys(CATEGORY_TYPES), 'Other'].map((category) => (
                     <option key={category} value={category}>
                       {category}
                     </option>
@@ -151,19 +155,27 @@ export function SearchPage() {
                 <label className="mb-2 block text-sm font-semibold" htmlFor="businessType">
                   Business type
                 </label>
-                <select
-                  className="h-11 w-full rounded-xl border border-white/10 bg-slate-950 px-3 text-sm"
-                  id="businessType"
-                  {...register('businessType')}
-                >
-                  {(CATEGORY_TYPES[selectedCategory] ?? CATEGORY_TYPES['Food & Hospitality']).map(
-                    (type) => (
-                      <option key={type} value={type}>
-                        {formatBusinessType(type)}
-                      </option>
-                    ),
-                  )}
-                </select>
+                {selectedCategory === 'Other' ? (
+                  <Input
+                    id="businessType"
+                    placeholder="Type custom business (e.g. software company, boutique, gym equipment)"
+                    {...register('businessType')}
+                  />
+                ) : (
+                  <select
+                    className="h-11 w-full rounded-xl border border-white/10 bg-slate-950 px-3 text-sm"
+                    id="businessType"
+                    {...register('businessType')}
+                  >
+                    {(CATEGORY_TYPES[selectedCategory as keyof typeof CATEGORY_TYPES] ?? CATEGORY_TYPES['Food & Hospitality']).map(
+                      (type: string) => (
+                        <option key={type} value={type}>
+                          {formatBusinessType(type)}
+                        </option>
+                      ),
+                    )}
+                  </select>
+                )}
                 {errors.businessType ? (
                   <p className="mt-2 text-sm text-rose-300">{errors.businessType.message}</p>
                 ) : null}
@@ -253,8 +265,8 @@ export function SearchPage() {
                 {submitting ? 'Starting search…' : 'Find leads'}
               </Button>
               <p className="text-xs leading-5 text-slate-500">
-                Searches use OpenStreetMap data through a controlled background job. Results may not
-                include every real-world business.
+                Results are fetched from Google Maps and filtered by your selected category and
+                business type. Coverage depends on Google's data for the area.
               </p>
               {submitError ? (
                 <p className="text-sm text-rose-300" role="alert">

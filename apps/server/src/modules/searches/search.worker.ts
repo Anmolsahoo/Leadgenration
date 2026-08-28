@@ -53,9 +53,10 @@ export function createSearchWorker() {
         return;
       }
       try {
+        const providerName = provider.name === 'GOOGLE' ? 'Google Maps' : 'OpenStreetMap';
         await transition(searchId, currentStatus, 'SEARCHING', {
           progressPercent: 20,
-          progressMessage: 'Searching OpenStreetMap',
+          progressMessage: `Searching ${providerName}`,
           startedAt: new Date(),
           errorCode: null,
           requestCount: search.requestCount + 1,
@@ -65,7 +66,8 @@ export function createSearchWorker() {
           latitude: search.center.coordinates[1] ?? 0,
           longitude: search.center.coordinates[0] ?? 0,
           radiusMeters: search.radiusMeters,
-          category: search.businessType ?? '',
+          category: search.category ?? search.businessType ?? '',
+          businessType: search.businessType ?? '',
           scale: search.scale ?? 'Unknown',
           ...(search.keyword ? { keyword: search.keyword } : {}),
         });
@@ -144,7 +146,7 @@ export function createSearchWorker() {
         }
         await transition(searchId, currentStatus, 'COMPLETED', {
           progressPercent: 100,
-          progressMessage: `Found ${unique.size} businesses in OpenStreetMap`,
+          progressMessage: `Found ${unique.size} businesses in ${providerName}`,
           uniquePlaces: unique.size,
           withinRadius: unique.size,
           summaryStats: {
@@ -157,7 +159,7 @@ export function createSearchWorker() {
           completedAt: new Date(),
         });
       } catch (error: unknown) {
-        logger.error({ err: error, searchId, jobId: job.id }, 'OSM search job failed');
+        logger.error({ err: error, searchId, jobId: job.id }, 'Search job failed');
         const attempts = job.opts.attempts ?? 1;
         const retryPending = job.attemptsMade + 1 < attempts;
         if (retryPending) {

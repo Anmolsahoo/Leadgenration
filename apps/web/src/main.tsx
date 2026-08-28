@@ -5,7 +5,6 @@ import { AppProviders } from './app/providers';
 import { router } from './app/router';
 import { AppSplash } from './components/app-splash';
 import './styles.css';
-import 'leaflet/dist/leaflet.css';
 
 const rootElement = document.getElementById('root');
 

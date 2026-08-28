@@ -50,10 +50,10 @@ describe('ExportPolicyService', () => {
     expect(columns.slice(0, 4)).toEqual(['Category', 'Type', 'Scale', 'Business Name']);
   });
 
-  it('fails closed for Google-derived business content', () => {
+  it('fails closed for unsupported business content', () => {
     try {
-      new ExportPolicyService().allowedColumnsFor([business('GOOGLE')]);
-      throw new Error('Expected Google export policy to reject the export.');
+      new ExportPolicyService().allowedColumnsFor([business('UNSUPPORTED' as any)]);
+      throw new Error('Expected export policy to reject unsupported provider.');
     } catch (error: unknown) {
       expect(error).toBeInstanceOf(AppError);
       if (error instanceof AppError) expect(error.code).toBe('EXPORT_PROVIDER_RESTRICTED');

@@ -1,3 +1,4 @@
+import { env } from '../../config/env.js';
 import {
   businessResultSchema,
   type CreateSearchRequest,
@@ -39,7 +40,7 @@ export class SearchService {
       userId,
       locationName: input.location.formattedAddress,
       locationPlaceId: input.location.placeId,
-      locationProvider: 'OPENSTREETMAP',
+      locationProvider: env.BUSINESS_DATA_PROVIDER === 'google' ? 'GOOGLE' : 'OPENSTREETMAP',
       center: { type: 'Point', coordinates: [input.location.longitude, input.location.latitude] },
       radiusMeters: input.radiusMeters,
       businessType: input.businessType,

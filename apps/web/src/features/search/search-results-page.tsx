@@ -673,7 +673,7 @@ export function SearchResultsPage() {
             </div>
             {businesses.length === 0 && !activeStatuses.has(search.status) ? (
               <Card className="p-8 text-center text-slate-400">
-                No matching OpenStreetMap businesses were found.
+                No matching businesses were found.
               </Card>
             ) : null}
             {search.pagination.pages > 1 ? (

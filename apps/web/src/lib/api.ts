@@ -65,7 +65,7 @@ import {
   type CompleteFieldVisitRequest,
 } from '@leadsphere/contracts';
 
-const apiOrigin = import.meta.env.VITE_API_URL ?? 'http://localhost:4000/api/v1';
+const apiOrigin = import.meta.env.VITE_API_URL ?? 'http://localhost:4100/api/v1';
 const healthOrigin = apiOrigin.replace(/\/api\/v1\/?$/, '');
 let csrfToken: string | undefined;
 let refreshPromise: Promise<AuthResponse> | undefined;

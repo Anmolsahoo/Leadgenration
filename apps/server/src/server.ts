@@ -1,4 +1,4 @@
-import { createServer } from 'node:http';
+import { createServer, type Server } from 'node:http';
 import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { connectMongo, disconnectMongo } from './infrastructure/database/mongodb.js';
@@ -6,13 +6,41 @@ import { logger } from './infrastructure/logging/logger.js';
 import { closeQueues } from './infrastructure/queues/queues.js';
 import { connectRedis, disconnectRedis } from './infrastructure/redis/redis.js';
 
+function listenWithPortFallback(httpServer: Server, initialPort: number, maxRetries = 10): Promise<number> {
+  return new Promise((resolve, reject) => {
+    let currentPort = initialPort;
+    let attempts = 0;
+
+    const tryListen = () => {
+      const onError = (err: NodeJS.ErrnoException) => {
+        httpServer.off('error', onError);
+        if (err.code === 'EADDRINUSE' && attempts < maxRetries) {
+          attempts++;
+          currentPort++;
+          logger.warn({ occupiedPort: currentPort - 1, nextPort: currentPort }, `Port ${currentPort - 1} in use. Automatically falling back to port ${currentPort}...`);
+          tryListen();
+        } else {
+          reject(err);
+        }
+      };
+
+      httpServer.once('error', onError);
+      httpServer.listen(currentPort, () => {
+        httpServer.off('error', onError);
+        resolve(currentPort);
+      });
+    };
+
+    tryListen();
+  });
+}
+
 async function bootstrap(): Promise<void> {
   await Promise.all([connectMongo(), connectRedis()]);
 
   const server = createServer(createApp());
-  server.listen(env.API_PORT, () => {
-    logger.info({ port: env.API_PORT }, 'LeadSphere API listening');
-  });
+  const boundPort = await listenWithPortFallback(server, env.API_PORT);
+  logger.info({ port: boundPort }, `LeadSphere API listening on port ${boundPort}`);
 
   let shuttingDown = false;
   const shutdown = async (signal: string): Promise<void> => {

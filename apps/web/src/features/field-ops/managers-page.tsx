@@ -50,7 +50,7 @@ function CreateManagerModal({ onClose, onCreated }: { onClose: () => void; onCre
       <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-slate-900 p-6 shadow-2xl space-y-5 my-8">
         <div className="flex items-center justify-between border-b border-white/10 pb-4">
           <div>
-            <h2 className="text-lg font-semibold text-white">Create Lead Executive Manager</h2>
+            <h2 className="text-xl font-semibold text-white">Create Lead Executive Manager</h2>
             <p className="text-xs text-slate-400 mt-0.5">Managers supervise teams, field executives, and visit workflows.</p>
           </div>
           <span className="rounded-full bg-sky-500/10 px-2.5 py-1 text-xs font-medium text-sky-400 border border-sky-500/20">
@@ -62,7 +62,7 @@ function CreateManagerModal({ onClose, onCreated }: { onClose: () => void; onCre
           {/* Full Name */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-medium text-slate-300">
+              <label className="text-base font-medium text-slate-300">
                 Full Name <span className="text-red-400">*</span>
               </label>
               <span className="text-[11px] text-slate-500">e.g. Lead Executive Manager</span>
@@ -70,7 +70,7 @@ function CreateManagerModal({ onClose, onCreated }: { onClose: () => void; onCre
             <input
               type="text"
               placeholder="e.g. Rajesh Sharma"
-              className="w-full rounded-xl border border-white/10 bg-white/[.05] px-4 py-2.5 text-sm text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none"
+              className="w-full rounded-xl border border-white/10 bg-white/[.05] px-4 py-2.5 text-base text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none"
               value={form.displayName}
               onChange={(e) => setForm((f) => ({ ...f, displayName: e.target.value }))}
             />
@@ -92,7 +92,7 @@ function CreateManagerModal({ onClose, onCreated }: { onClose: () => void; onCre
           {/* Email Address */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-medium text-slate-300">
+              <label className="text-base font-medium text-slate-300">
                 Official Email Address <span className="text-red-400">*</span>
               </label>
               <span className="text-[11px] text-slate-500">Corporate email required</span>
@@ -100,7 +100,7 @@ function CreateManagerModal({ onClose, onCreated }: { onClose: () => void; onCre
             <input
               type="email"
               placeholder="e.g. rajesh.sharma@leadsphere.io"
-              className="w-full rounded-xl border border-white/10 bg-white/[.05] px-4 py-2.5 text-sm text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none"
+              className="w-full rounded-xl border border-white/10 bg-white/[.05] px-4 py-2.5 text-base text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none"
               value={form.email}
               onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
             />
@@ -125,7 +125,7 @@ function CreateManagerModal({ onClose, onCreated }: { onClose: () => void; onCre
           {/* Password */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-medium text-slate-300">
+              <label className="text-base font-medium text-slate-300">
                 Password <span className="text-red-400">*</span>
               </label>
               <button
@@ -139,7 +139,7 @@ function CreateManagerModal({ onClose, onCreated }: { onClose: () => void; onCre
             <input
               type="text"
               placeholder="Min 12 characters (upper, lower, digit)"
-              className="w-full rounded-xl border border-white/10 bg-white/[.05] px-4 py-2.5 font-mono text-sm text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none"
+              className="w-full rounded-xl border border-white/10 bg-white/[.05] px-4 py-2.5 font-mono text-base text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none"
               value={form.password}
               onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
             />
@@ -152,13 +152,13 @@ function CreateManagerModal({ onClose, onCreated }: { onClose: () => void; onCre
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-medium text-slate-300">Phone Number</label>
+                <label className="text-base font-medium text-slate-300">Phone Number</label>
                 <span className="text-[10px] text-slate-500">Optional</span>
               </div>
               <input
                 type="text"
                 placeholder="e.g. +91 98765 43210"
-                className="w-full rounded-xl border border-white/10 bg-white/[.05] px-4 py-2.5 text-sm text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none"
+                className="w-full rounded-xl border border-white/10 bg-white/[.05] px-4 py-2.5 text-base text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none"
                 value={form.phone ?? ""}
                 onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
               />
@@ -173,7 +173,7 @@ function CreateManagerModal({ onClose, onCreated }: { onClose: () => void; onCre
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-medium text-slate-300">Employee ID</label>
+                <label className="text-base font-medium text-slate-300">Employee ID</label>
                 <button
                   type="button"
                   onClick={handleSuggestId}
@@ -185,7 +185,7 @@ function CreateManagerModal({ onClose, onCreated }: { onClose: () => void; onCre
               <input
                 type="text"
                 placeholder="e.g. MGR-101"
-                className="w-full rounded-xl border border-white/10 bg-white/[.05] px-4 py-2.5 font-mono text-sm text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none uppercase"
+                className="w-full rounded-xl border border-white/10 bg-white/[.05] px-4 py-2.5 font-mono text-base text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none uppercase"
                 value={form.employeeId ?? ""}
                 onChange={(e) => setForm((f) => ({ ...f, employeeId: e.target.value.toUpperCase() }))}
               />
@@ -196,7 +196,7 @@ function CreateManagerModal({ onClose, onCreated }: { onClose: () => void; onCre
           {/* Fixed Access Code */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-medium text-slate-300">Fixed Access Code / Token</label>
+              <label className="text-base font-medium text-slate-300">Fixed Access Code / Token</label>
               <button
                 type="button"
                 onClick={() =>
@@ -213,7 +213,7 @@ function CreateManagerModal({ onClose, onCreated }: { onClose: () => void; onCre
             <input
               type="text"
               placeholder="e.g. MGR-101 or MGR-TOKEN-2026"
-              className="w-full rounded-xl border border-white/10 bg-white/[.05] px-4 py-2.5 font-mono text-sm text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none"
+              className="w-full rounded-xl border border-white/10 bg-white/[.05] px-4 py-2.5 font-mono text-base text-white placeholder:text-slate-600 focus:border-sky-500 focus:outline-none"
               value={form.accessCode ?? ""}
               onChange={(e) => setForm((f) => ({ ...f, accessCode: e.target.value }))}
             />
@@ -233,7 +233,7 @@ function CreateManagerModal({ onClose, onCreated }: { onClose: () => void; onCre
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 rounded-xl border border-white/10 py-2.5 text-sm text-slate-400 hover:bg-white/5 transition"
+            className="flex-1 rounded-xl border border-white/10 py-2.5 text-base text-slate-400 hover:bg-white/5 transition"
           >
             Cancel
           </button>
@@ -241,7 +241,7 @@ function CreateManagerModal({ onClose, onCreated }: { onClose: () => void; onCre
             type="button"
             onClick={() => mutation.mutate(form)}
             disabled={mutation.isPending || !form.email || !form.displayName || !form.password}
-            className="flex-1 rounded-xl bg-sky-500 py-2.5 text-sm font-semibold text-white hover:bg-sky-400 transition disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-sky-500/20"
+            className="flex-1 rounded-xl bg-sky-500 py-2.5 text-base font-semibold text-white hover:bg-sky-400 transition disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-sky-500/20"
           >
             {mutation.isPending ? "Creating..." : "Create Manager"}
           </button>

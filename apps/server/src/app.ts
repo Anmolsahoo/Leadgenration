@@ -80,6 +80,17 @@ export function createApp(dependencies: AppDependencies = {}): Express {
   app.use(express.json({ limit: '100kb' }));
   app.use(express.urlencoded({ extended: false, limit: '50kb' }));
 
+  app.get('/', (_req, res) => {
+    res.json({
+      name: 'LeadSphere API',
+      version: '1.0.0',
+      status: 'operational',
+      health: '/health',
+      docs: '/api/v1',
+      app: env.APP_URL,
+    });
+  });
+
   app.use('/health', createHealthRouter(healthService));
   app.use('/api/v1/auth', authModule.router);
   app.use(

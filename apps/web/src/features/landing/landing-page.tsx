@@ -24,7 +24,7 @@ const workflowSteps = [
     title: 'Pinpoint Location',
     subtitle: 'Search any city or postal area',
     icon: MapPin,
-    badge: 'OpenStreetMap Powered',
+    badge: 'Google Maps Powered',
     badgeColor: 'text-sky-400 bg-sky-500/10 border-sky-500/20',
     description:
       'Select exact geographic coordinates with radius-controlled geocoding from 500m up to 10km.',
@@ -171,7 +171,7 @@ export function LandingPage() {
             </Button>
           </div>
           <div className="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-sm text-slate-400">
-            {['OpenStreetMap data', 'Radius-aware results', 'Executive Field Tracking', 'User-owned CRM'].map(
+            {['Google Maps data', 'Radius-aware results', 'Executive Field Tracking', 'User-owned CRM'].map(
               (item) => (
                 <span className="flex items-center gap-2 font-medium" key={item}>
                   <CheckCircle2 className="h-4 w-4 text-emerald-400" aria-hidden="true" /> {item}
