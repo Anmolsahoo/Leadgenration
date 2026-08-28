@@ -1370,3 +1370,24 @@ With valid Google credentials, MongoDB, and Redis configured, the project is com
 ## 26. Phase approval gate
 
 Implementation proceeds one phase at a time. Phases 1–9 are complete. Phase 10 begins only when the project owner writes `continue`; after completing that single phase, work stops at the next gate again.
+
+---
+
+## 27. Google API Integration Roadmap & Fetching Guide
+
+For switching `BUSINESS_DATA_PROVIDER=google` or enabling Google OAuth authentication:
+
+### Required Google APIs
+1. **Maps JavaScript API** (Web Vector Maps & Advanced Markers)
+2. **Places API (New)** (Place Autocomplete, Nearby Search & Place Details)
+3. **Google OAuth 2.0 Identity API** (Single Sign-On Authentication)
+4. **Geocoding API (Optional)** (Address String to Coordinates Fallback)
+
+### API Key Setup Quick Guide
+- **Browser API Key**: Restrict to Referrers (`http://localhost:3000/*`) + APIs (*Maps JavaScript API*, *Places API (New)*).
+- **Server API Key**: Restrict to APIs (*Places API (New)*) + Backend IP.
+- **Map ID**: Create Vector Map ID named `LeadSphere Map` in Google Map Management.
+- **OAuth 2.0 Web Client**: Authorized Origin (`http://localhost:3000`), Authorized Redirect URI (`http://localhost:4000/api/v1/auth/google/callback`).
+
+Refer to the complete step-by-step setup guide in [README.md](./README.md#google-api-integration--setup-guide) and [docs/GOOGLE_MAPS_SETUP.md](./docs/GOOGLE_MAPS_SETUP.md).
+

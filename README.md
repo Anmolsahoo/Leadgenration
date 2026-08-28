@@ -98,3 +98,76 @@ When dependencies are available:
 ```
 
 The endpoint returns HTTP 503 with `status: "degraded"` when MongoDB or Redis is unavailable.
+
+---
+
+## Google API Integration & Setup Guide
+
+LeadSphere supports full enterprise integration with Google Cloud Services for location discovery, interactive map rendering, and Google authentication.
+
+### 1. Google APIs Used in LeadSphere
+
+| Google API Service | Tier / Scope | Purpose & Usage in LeadSphere |
+| :--- | :--- | :--- |
+| **Maps JavaScript API** | Frontend (`apps/web`) | Renders interactive vector maps, custom location markers, and 5 KM radius coverage circles. |
+| **Places API (New)** | Frontend & Backend | Powers **Place Autocomplete** location search in the web app, and **Nearby Search & Place Details** in the background worker for B2B lead discovery. |
+| **Google OAuth 2.0 API** | Auth Endpoint (`apps/server`) | Enables **"Continue with Google"** one-click user authentication with verified email verification. |
+| **Geocoding API** *(Optional)* | Backend (`apps/server`) | Fallback utility for converting raw location address strings into exact latitude/longitude coordinates. |
+
+---
+
+### 2. Step-by-Step Guide to Fetch & Setup Google APIs
+
+Follow these step-by-step instructions to create your credentials and enable Google services in LeadSphere:
+
+#### Step 1: Create a Google Cloud Project & Enable Billing
+1. Sign in to the [Google Cloud Console](https://console.cloud.google.com/).
+2. Click the project dropdown at the top bar and select **New Project**.
+3. Name your project **`LeadSphere`** and click **Create**.
+4. Open **Billing** from the left navigation menu and link an active credit/debit card billing account. *(Google Maps Platform requires billing activation to return API responses)*.
+
+#### Step 2: Enable Required Google APIs
+1. Navigate to **APIs & Services > Library**.
+2. Search for and enable each of the following APIs:
+   - **Maps JavaScript API**
+   - **Places API (New)**
+3. Search for and enable **Google Identity / OAuth 2.0 API** if planning to use Google Login.
+
+#### Step 3: Generate & Restrict API Keys
+To protect your account against unauthorized billing, create **two distinct API keys**:
+
+1. **Browser Key (Frontend - Maps & Autocomplete)**:
+   - Go to **APIs & Services > Credentials** > **Create Credentials** > **API Key**. Name it `LeadSphere Browser Key`.
+   - Under **Application restrictions**, choose **Websites (HTTP referrers)** and add `http://localhost:3000/*` (or your domain in production).
+   - Under **API restrictions**, restrict to **Maps JavaScript API** and **Places API (New)**.
+
+2. **Server Key (Backend - Lead Discovery Worker)**:
+   - Click **Create Credentials** > **API Key**. Name it `LeadSphere Server Key`.
+   - Under **API restrictions**, allow only **Places API (New)**.
+   - *(Optional for production)* Under **Application restrictions**, select **IP addresses** and enter your backend server's static IP.
+
+#### Step 4: Create a Google Map ID
+1. Navigate to **Google Maps Platform > Map Management**.
+2. Click **Create Map ID**.
+3. Set Name to `LeadSphere Map`, select Map type **JavaScript**, and select Display option **Vector**.
+4. Copy the generated **Map ID** string.
+
+#### Step 5: Configure Google OAuth 2.0 (For Google Login)
+1. Go to **Google Auth Platform** > **OAuth consent screen**.
+2. Set User Type to **External**, enter App name `LeadSphere`, and add your support email.
+3. Select scopes `openid`, `email`, and `profile`.
+4. Go to **Clients** > **Create Client** > Select **Web application**.
+5. Set **Authorized JavaScript origins**: `http://localhost:3000`
+6. Set **Authorized redirect URIs**: `http://localhost:4000/api/v1/auth/google/callback`
+7. Save and copy your **Client ID** and **Client Secret**.
+
+ 
+
+#### Step 7: Restart Application and Verify
+1. Restart your local server and web client:
+   ```powershell
+   pnpm dev
+   ```
+2. Open `http://localhost:3000` in your browser.
+3. Open **Find Leads**, enter a city name (e.g. `Bhubaneswar`), select a Google Places autocomplete suggestion, and verify that the interactive Google vector map and search execution load correctly!
+
