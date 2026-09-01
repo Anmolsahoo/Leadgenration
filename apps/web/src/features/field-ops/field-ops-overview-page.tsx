@@ -1,12 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BarChart3,
+  Activity,
   Building2,
   Calendar,
   CalendarDays,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Clock,
   KeyRound,
   MapPin,
@@ -21,11 +23,13 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   createFieldVisit,
-  getFieldVisitStats,
+  getDateFieldVisitStats,
+  getMonthVisitSummary,
+  listActivityLogs,
   listExecutives,
   listFieldVisits,
 } from '../../lib/api';
-import type { CreateFieldVisitRequest, FieldVisit } from '@leadsphere/contracts';
+import type { CreateFieldVisitRequest, FieldVisit, MonthVisitSummary } from '@leadsphere/contracts';
 import { useCurrentUser } from '../auth/auth-hooks';
 import { SelectDropdown } from '../../components/ui/select-dropdown';
 import { ManualLeadModal } from '../leads/manual-lead-modal';
@@ -200,19 +204,46 @@ export function FieldOpsOverviewPage() {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [showScheduleModal, setShowScheduleModal] = useState(false);
   const [showManualLeadModal, setShowManualLeadModal] = useState(false);
+  const [showActivityFeed, setShowActivityFeed] = useState(true);
+  const year = currentMonthDate.getFullYear();
+  const month = currentMonthDate.getMonth();
 
   // Queries
-  const { data: stats, isLoading: isStatsLoading } = useQuery({
-    queryKey: ['field-visit-stats'],
-    queryFn: getFieldVisitStats,
+  const { data: dateStats, isLoading: isStatsLoading } = useQuery({
+    queryKey: ['field-visit-date-stats', selectedDate, selectedExecutiveId],
+    queryFn: () =>
+      getDateFieldVisitStats({
+        date: selectedDate,
+        ...(selectedExecutiveId !== 'all' ? { executiveId: selectedExecutiveId } : {}),
+      }),
   });
 
-  const { data: allVisits = [], isLoading: isVisitsLoading } = useQuery({
-    queryKey: ['field-visits', statusFilter, selectedExecutiveId],
+  const { data: monthSummary } = useQuery({
+    queryKey: ['field-visit-month-summary', year, month + 1, selectedExecutiveId],
+    queryFn: () =>
+      getMonthVisitSummary({
+        year,
+        month: month + 1,
+        ...(selectedExecutiveId !== 'all' ? { executiveId: selectedExecutiveId } : {}),
+      }),
+  });
+
+  const { data: selectedDayVisits = [], isLoading: isVisitsLoading } = useQuery({
+    queryKey: ['field-visits', selectedDate, statusFilter, selectedExecutiveId],
     queryFn: () =>
       listFieldVisits({
+        date: selectedDate,
         status: statusFilter !== 'all' ? statusFilter : undefined,
         executiveId: selectedExecutiveId !== 'all' ? selectedExecutiveId : undefined,
+      }),
+  });
+
+  const { data: activityLogs = [] } = useQuery({
+    queryKey: ['activity-logs', selectedDate, selectedExecutiveId],
+    queryFn: () =>
+      listActivityLogs({
+        date: selectedDate,
+        ...(selectedExecutiveId !== 'all' ? { executiveId: selectedExecutiveId } : {}),
       }),
   });
 
@@ -222,21 +253,7 @@ export function FieldOpsOverviewPage() {
     enabled: role === 'ADMIN' || role === 'LEAD_EXECUTIVE_MANAGER',
   });
 
-  // Group visits by day
-  const visitsByDay = useMemo(() => {
-    const map = new Map<string, FieldVisit[]>();
-    for (const v of allVisits) {
-      const day = toDayKey(v.scheduledDate || v.createdAt);
-      const list = map.get(day) || [];
-      list.push(v);
-      map.set(day, list);
-    }
-    return map;
-  }, [allVisits]);
-
   // Calendar calculations for currentMonthDate
-  const year = currentMonthDate.getFullYear();
-  const month = currentMonthDate.getMonth(); // 0-indexed
 
   const calendarDays = useMemo(() => {
     const firstDayOfMonth = new Date(year, month, 1);
@@ -253,7 +270,7 @@ export function FieldOpsOverviewPage() {
       isCurrentMonth: boolean;
       isToday: boolean;
       isSelected: boolean;
-      visits: FieldVisit[];
+      summary: MonthVisitSummary['days'][string] | undefined;
     }> = [];
 
     // Previous month filler days
@@ -266,7 +283,7 @@ export function FieldOpsOverviewPage() {
         isCurrentMonth: false,
         isToday: dateStr === todayKey,
         isSelected: dateStr === selectedDate,
-        visits: visitsByDay.get(dateStr) || [],
+        summary: monthSummary?.days[dateStr],
       });
     }
 
@@ -280,7 +297,7 @@ export function FieldOpsOverviewPage() {
         isCurrentMonth: true,
         isToday: dateStr === todayKey,
         isSelected: dateStr === selectedDate,
-        visits: visitsByDay.get(dateStr) || [],
+        summary: monthSummary?.days[dateStr],
       });
     }
 
@@ -295,12 +312,12 @@ export function FieldOpsOverviewPage() {
         isCurrentMonth: false,
         isToday: dateStr === todayKey,
         isSelected: dateStr === selectedDate,
-        visits: visitsByDay.get(dateStr) || [],
+        summary: monthSummary?.days[dateStr],
       });
     }
 
     return days;
-  }, [year, month, todayKey, selectedDate, visitsByDay]);
+  }, [year, month, todayKey, selectedDate, monthSummary]);
 
   const monthName = currentMonthDate.toLocaleDateString('en-US', {
     month: 'long',
@@ -322,15 +339,12 @@ export function FieldOpsOverviewPage() {
   };
 
   // Selected date visits
-  const selectedDayVisits = visitsByDay.get(selectedDate) || [];
   const selectedDayInfo = formatDayTitle(selectedDate);
 
   // Quick stats for selected date
-  const dayScheduledCount = selectedDayVisits.filter((v) => v.status === 'SCHEDULED').length;
-  const dayCompletedCount = selectedDayVisits.filter((v) => v.status === 'COMPLETED').length;
-  const dayPendingCount = selectedDayVisits.filter(
-    (v) => v.status === 'PENDING' || v.status === 'PENDING_APPROVAL',
-  ).length;
+  const dayScheduledCount = dateStats?.scheduled ?? 0;
+  const dayCompletedCount = dateStats?.completed ?? 0;
+  const dayPendingCount = (dateStats?.pending ?? 0) + (dateStats?.pendingApproval ?? 0);
 
   // New Visit Form state
   const [scheduleForm, setScheduleForm] = useState<CreateFieldVisitRequest>({
@@ -345,7 +359,9 @@ export function FieldOpsOverviewPage() {
     onSuccess: () => {
       setShowScheduleModal(false);
       void queryClient.invalidateQueries({ queryKey: ['field-visits'] });
-      void queryClient.invalidateQueries({ queryKey: ['field-visit-stats'] });
+      void queryClient.invalidateQueries({ queryKey: ['field-visit-date-stats'] });
+      void queryClient.invalidateQueries({ queryKey: ['field-visit-month-summary'] });
+      void queryClient.invalidateQueries({ queryKey: ['activity-logs'] });
     },
   });
 
@@ -437,56 +453,43 @@ export function FieldOpsOverviewPage() {
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatCard
           label="Total Visits"
-          value={stats?.total ?? 0}
+          value={dateStats?.total ?? 0}
           icon={BarChart3}
           color="bg-sky-500/20"
         />
         <StatCard
           label="Scheduled"
-          value={stats?.scheduled ?? 0}
+          value={dateStats?.scheduled ?? 0}
           icon={Calendar}
           color="bg-blue-500/20"
           onClick={() => setStatusFilter(statusFilter === 'SCHEDULED' ? 'all' : 'SCHEDULED')}
         />
         <StatCard
           label="Pending Review"
-          value={stats?.pending ?? 0}
+          value={dayPendingCount}
           icon={Clock}
           color="bg-amber-500/20"
           onClick={() => setStatusFilter(statusFilter === 'PENDING' ? 'all' : 'PENDING')}
         />
         <StatCard
           label="Completed"
-          value={stats?.completed ?? 0}
+          value={dateStats?.completed ?? 0}
           icon={CheckCircle2}
           color="bg-emerald-500/20"
           onClick={() => setStatusFilter(statusFilter === 'COMPLETED' ? 'all' : 'COMPLETED')}
         />
         <StatCard
           label="Cancelled"
-          value={stats?.cancelled ?? 0}
+          value={dateStats?.cancelled ?? 0}
           icon={XCircle}
           color="bg-red-500/20"
         />
         <StatCard
-          label="Today's Visits"
-          value={stats?.todayVisits ?? 0}
-          icon={Calendar}
-          color="bg-violet-500/20"
-          onClick={handleGoToToday}
-        />
-        <StatCard
-          label="This Week"
-          value={stats?.thisWeekVisits ?? 0}
-          icon={Users}
-          color="bg-teal-500/20"
-        />
-        <StatCard
-          label="Completion Rate"
-          value={`${stats?.completionRate ?? 0}%`}
+          label="Day Completion"
+          value={`${dateStats?.completionRate ?? 0}%`}
           icon={CheckCircle2}
           color="bg-emerald-500/20"
-          subtitle="All-time verified"
+          subtitle={`For ${selectedDate}`}
         />
       </div>
 
@@ -594,12 +597,10 @@ export function FieldOpsOverviewPage() {
             {/* 7-Col Date Cells Grid */}
             <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
               {calendarDays.map((day) => {
-                const visitCount = day.visits.length;
-                const hasScheduled = day.visits.some((v) => v.status === 'SCHEDULED');
-                const hasCompleted = day.visits.some((v) => v.status === 'COMPLETED');
-                const hasPending = day.visits.some(
-                  (v) => v.status === 'PENDING' || v.status === 'PENDING_APPROVAL',
-                );
+                const visitCount = day.summary?.total ?? 0;
+                const hasScheduled = (day.summary?.scheduled ?? 0) > 0;
+                const hasCompleted = (day.summary?.completed ?? 0) > 0;
+                const hasPending = (day.summary?.pending ?? 0) > 0;
 
                 return (
                   <button
@@ -843,6 +844,56 @@ export function FieldOpsOverviewPage() {
                 >
                   <Plus className="h-3.5 w-3.5" /> Schedule Field Visit
                 </button>
+              </div>
+            )}
+          </div>
+
+          <div className="border-t border-white/10 pt-3">
+            <button
+              type="button"
+              onClick={() => setShowActivityFeed((visible) => !visible)}
+              className="flex w-full items-center justify-between text-left"
+            >
+              <span className="flex items-center gap-2 text-sm font-semibold text-white">
+                <Activity className="h-4 w-4 text-sky-400" />
+                Activity Feed ({activityLogs.length})
+              </span>
+              <ChevronDown
+                className={`h-4 w-4 text-slate-400 transition ${showActivityFeed ? 'rotate-180' : ''}`}
+              />
+            </button>
+            {showActivityFeed && (
+              <div className="mt-3 space-y-2 max-h-64 overflow-y-auto pr-1">
+                {activityLogs.length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-white/10 p-4 text-center text-xs text-slate-500">
+                    No activity recorded for this date.
+                  </p>
+                ) : (
+                  activityLogs.map((log) => (
+                    <div
+                      key={log.id}
+                      className="rounded-xl border border-white/5 bg-white/[.02] p-3 text-xs"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <p className="font-medium text-slate-200">
+                          {log.performedByName || 'User'}{' '}
+                          <span className="text-slate-500">({log.performedByRole})</span>
+                        </p>
+                        <span className="shrink-0 text-[10px] text-slate-500">
+                          {new Date(log.createdAt).toLocaleTimeString([], {
+                            hour: 'numeric',
+                            minute: '2-digit',
+                          })}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-slate-400">
+                        {log.action.replaceAll('_', ' ')}
+                        {log.targetUserName ? ` → ${log.targetUserName}` : ''}
+                      </p>
+                      {log.notes && <p className="mt-1 text-slate-500 line-clamp-2">{log.notes}</p>}
+                    </div>
+                  ))
+                )}
               </div>
             )}
           </div>

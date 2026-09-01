@@ -1,6 +1,7 @@
 import {
   approveLeadWorkRequestSchema,
   assignLeadRequestSchema,
+  createWorkAssignmentRequestSchema,
   checkLeadDuplicateRequestSchema,
   createLeadActivityRequestSchema,
   createLeadFollowUpRequestSchema,
@@ -10,6 +11,7 @@ import {
   saveLeadRequestSchema,
   updateLeadFollowUpRequestSchema,
   updateLeadRequestSchema,
+  updateWorkAssignmentRequestSchema,
   type AssignLeadRequest,
   type CheckLeadDuplicateRequest,
   type CheckLeadDuplicateResponse,
@@ -130,11 +132,17 @@ export interface LeadOperations {
   delete(userId: string, id: string): Promise<void>;
 }
 
+type WorkAssignmentOperations = Pick<
+  LeadService,
+  'listWorkAssignments' | 'createWorkAssignment' | 'updateWorkAssignment'
+>;
+
 export function createLeadRouter(
   authService: AuthService,
   injectedService?: LeadOperations,
 ): Router {
   const service = injectedService ?? new LeadService();
+  const workService = service as LeadOperations & WorkAssignmentOperations;
   const router = Router();
   router.use(createRequireAuth(authService));
 
@@ -208,6 +216,51 @@ export function createLeadRouter(
       ),
     });
   });
+
+  router.get('/work-assignments', async (request, response) => {
+    response.json({
+      workAssignments: await workService.listWorkAssignments(
+        request.authUser!.id,
+        request.authUser!.role,
+        {
+          ...(typeof request.query.leadId === 'string' ? { leadId: request.query.leadId } : {}),
+          ...(typeof request.query.status === 'string' ? { status: request.query.status } : {}),
+          ...(typeof request.query.assignedToUserId === 'string'
+            ? { assignedToUserId: request.query.assignedToUserId }
+            : {}),
+        },
+      ),
+    });
+  });
+
+  router.post(
+    '/work-assignments',
+    requireCsrf,
+    validateBody(createWorkAssignmentRequestSchema),
+    async (request, response) =>
+      response.status(201).json({
+        workAssignment: await workService.createWorkAssignment(
+          request.authUser!.id,
+          request.authUser!.role,
+          createWorkAssignmentRequestSchema.parse(request.validatedBody),
+        ),
+      }),
+  );
+
+  router.patch(
+    '/work-assignments/:id',
+    requireCsrf,
+    validateBody(updateWorkAssignmentRequestSchema),
+    async (request, response) =>
+      response.json({
+        workAssignment: await workService.updateWorkAssignment(
+          request.authUser!.id,
+          request.authUser!.role,
+          idSchema.parse(request.params.id),
+          updateWorkAssignmentRequestSchema.parse(request.validatedBody),
+        ),
+      }),
+  );
 
   router.post(
     '/followups',

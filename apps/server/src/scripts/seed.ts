@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ArgonPasswordService } from '../modules/auth/password.service.js';
 import { UserModel } from '../modules/users/user.model.js';
+import { AccessCodeModel } from '../modules/field-ops/access-code.model.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -19,6 +20,8 @@ const usersToSeed = [
     displayName: 'Admin User',
     role: 'ADMIN' as const,
     status: 'ACTIVE' as const,
+    accessCode: 'LS-ADMIN1',
+    assignedType: 'MANAGER' as const,
   },
   {
     email: 'senpa@gmail.com',
@@ -26,6 +29,8 @@ const usersToSeed = [
     displayName: 'Ranjan Sharma',
     role: 'LEAD_EXECUTIVE_MANAGER' as const,
     status: 'ACTIVE' as const,
+    accessCode: 'LS-SENPA1',
+    assignedType: 'MANAGER' as const,
   },
   {
     email: 'manager@leadsphere.com',
@@ -33,6 +38,8 @@ const usersToSeed = [
     displayName: 'Lead Executive Manager',
     role: 'LEAD_EXECUTIVE_MANAGER' as const,
     status: 'ACTIVE' as const,
+    accessCode: 'LS-MGR01',
+    assignedType: 'MANAGER' as const,
   },
   {
     email: 'executive@leadsphere.com',
@@ -40,6 +47,8 @@ const usersToSeed = [
     displayName: 'Alex Executive',
     role: 'EXECUTIVE' as const,
     status: 'ACTIVE' as const,
+    accessCode: 'LS-EXEC01',
+    assignedType: 'FIELD_EXECUTIVE' as const,
   },
   {
     email: 'executive2@leadsphere.com',
@@ -47,6 +56,8 @@ const usersToSeed = [
     displayName: 'Sarah Field Lead',
     role: 'FIELD_EXECUTIVE' as const,
     status: 'ACTIVE' as const,
+    accessCode: 'LS-EXEC02',
+    assignedType: 'FIELD_EXECUTIVE' as const,
   },
   {
     email: 'demo@leadsphere.com',
@@ -63,20 +74,21 @@ async function seed() {
   await mongoose.connect(mongoUri);
 
   const passwordService = new ArgonPasswordService();
+  const adminUser = await UserModel.findOne({ email: 'admin@leadsphere.com' });
 
   for (const user of usersToSeed) {
     const passwordHash = await passwordService.hash(user.password);
-    const existing = await UserModel.findOne({ email: user.email });
+    let userRecord = await UserModel.findOne({ email: user.email });
 
-    if (existing) {
-      existing.passwordHash = passwordHash;
-      existing.displayName = user.displayName;
-      existing.role = user.role;
-      existing.status = user.status;
-      await existing.save();
+    if (userRecord) {
+      userRecord.passwordHash = passwordHash;
+      userRecord.displayName = user.displayName;
+      userRecord.role = user.role;
+      userRecord.status = user.status;
+      await userRecord.save();
       console.log(`✓ Updated user: ${user.email} (Role: ${user.role})`);
     } else {
-      await UserModel.create({
+      userRecord = await UserModel.create({
         email: user.email,
         passwordHash,
         displayName: user.displayName,
@@ -85,13 +97,37 @@ async function seed() {
       });
       console.log(`✓ Created user: ${user.email} (Role: ${user.role})`);
     }
+
+    if (user.accessCode && user.assignedType) {
+      const hashedCode = await passwordService.hash(user.accessCode);
+      const createdBy = adminUser?._id ?? userRecord._id;
+      await AccessCodeModel.findOneAndUpdate(
+        { assignedTo: userRecord._id },
+        {
+          $set: {
+            hashedCode,
+            displayIdentifier: user.accessCode,
+            assignedTo: userRecord._id,
+            assignedType: user.assignedType,
+            status: 'ACTIVE',
+            createdBy,
+            failedAttempts: 0,
+            lockedUntil: null,
+          },
+        },
+        { upsert: true, new: true },
+      );
+      console.log(`  └─ Access Code assigned: ${user.accessCode}`);
+    }
   }
 
   console.log('\nSeed completed successfully!');
   console.log('--------------------------------------------------');
-  console.log(`Login Email (Admin): admin@leadsphere.com`);
-  console.log(`Login Email (Demo):  demo@leadsphere.com`);
-  console.log(`Password:            ${DEFAULT_PASSWORD}`);
+  console.log(`Admin Login:          admin@leadsphere.com / ${DEFAULT_PASSWORD}`);
+  console.log(`Manager Login:        manager@leadsphere.com / ${DEFAULT_PASSWORD} (Code: LS-MGR01)`);
+  console.log(`Manager (Senpa):      senpa@gmail.com / ${DEFAULT_PASSWORD} (Code: LS-SENPA1)`);
+  console.log(`Executive Login:      executive@leadsphere.com / ${DEFAULT_PASSWORD} (Code: LS-EXEC01)`);
+  console.log(`Field Exec Login:     executive2@leadsphere.com / ${DEFAULT_PASSWORD} (Code: LS-EXEC02)`);
   console.log('--------------------------------------------------');
 
   await mongoose.disconnect();

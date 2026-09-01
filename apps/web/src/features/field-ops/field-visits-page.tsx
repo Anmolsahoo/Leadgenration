@@ -161,6 +161,9 @@ export function FieldVisitsPage() {
         notes: '',
       });
       void queryClient.invalidateQueries({ queryKey: ['field-visits'] });
+      void queryClient.invalidateQueries({ queryKey: ['field-visit-date-stats'] });
+      void queryClient.invalidateQueries({ queryKey: ['field-visit-month-summary'] });
+      void queryClient.invalidateQueries({ queryKey: ['activity-logs'] });
     },
   });
 
@@ -171,17 +174,30 @@ export function FieldVisitsPage() {
       setCompleteVisitId(null);
       setCompletionNotes('');
       void queryClient.invalidateQueries({ queryKey: ['field-visits'] });
+      void queryClient.invalidateQueries({ queryKey: ['field-visit-date-stats'] });
+      void queryClient.invalidateQueries({ queryKey: ['field-visit-month-summary'] });
+      void queryClient.invalidateQueries({ queryKey: ['activity-logs'] });
     },
   });
 
   const approveMutation = useMutation({
     mutationFn: (id: string) => approveFieldVisit(id),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['field-visits'] }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['field-visits'] });
+      void queryClient.invalidateQueries({ queryKey: ['field-visit-date-stats'] });
+      void queryClient.invalidateQueries({ queryKey: ['field-visit-month-summary'] });
+      void queryClient.invalidateQueries({ queryKey: ['activity-logs'] });
+    },
   });
 
   const cancelMutation = useMutation({
     mutationFn: cancelFieldVisit,
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['field-visits'] }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['field-visits'] });
+      void queryClient.invalidateQueries({ queryKey: ['field-visit-date-stats'] });
+      void queryClient.invalidateQueries({ queryKey: ['field-visit-month-summary'] });
+      void queryClient.invalidateQueries({ queryKey: ['activity-logs'] });
+    },
   });
 
   const handleOpenCreate = () => {

@@ -153,7 +153,10 @@ export class SearchService {
           .lean()
           .exec(),
         SearchPlaceModel.countDocuments(filter).exec(),
-        SavedLeadModel.countDocuments({ userId, sourceSearchId: id }).exec(),
+        SavedLeadModel.countDocuments({
+          ...(user?.role === 'ADMIN' ? {} : { userId }),
+          sourceSearchId: id,
+        }).exec(),
       ]);
       withPhone = summaryStats.withPhone ?? 0;
       withWebsite = summaryStats.withWebsite ?? 0;
@@ -181,7 +184,10 @@ export class SearchService {
           SearchPlaceModel.countDocuments({
             $and: [filter, fullAddressCondition],
           }).exec(),
-          SavedLeadModel.countDocuments({ userId, sourceSearchId: id }).exec(),
+          SavedLeadModel.countDocuments({
+            ...(user?.role === 'ADMIN' ? {} : { userId }),
+            sourceSearchId: id,
+          }).exec(),
         ]);
     }
 

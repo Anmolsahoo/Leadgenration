@@ -125,12 +125,21 @@ export class AuthService {
       );
     }
 
-    const allowedRoles = ['FIELD_EXECUTIVE', 'LEAD_EXECUTIVE_MANAGER'] as const;
-    if (!allowedRoles.includes(userRecord.role as 'FIELD_EXECUTIVE' | 'LEAD_EXECUTIVE_MANAGER')) {
+    const allowedRoles = [
+      'FIELD_EXECUTIVE',
+      'LEAD_EXECUTIVE_MANAGER',
+      'EXECUTIVE',
+      'ADMIN',
+    ] as const;
+    if (
+      !allowedRoles.includes(
+        userRecord.role as 'FIELD_EXECUTIVE' | 'LEAD_EXECUTIVE_MANAGER' | 'EXECUTIVE' | 'ADMIN',
+      )
+    ) {
       throw new AppError(
         403,
         'INSUFFICIENT_PERMISSIONS',
-        'This portal is strictly for Field Executives and Lead Executive Managers.',
+        'This portal is strictly for Field Executives, Managers, and Administrators.',
       );
     }
 

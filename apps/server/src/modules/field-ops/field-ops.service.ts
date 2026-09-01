@@ -2,6 +2,8 @@ import { randomBytes } from 'node:crypto';
 import type {
   AccessCode,
   AccessCodeCreated,
+  ActivityLog,
+  DateFieldVisitStats,
   CompleteFieldVisitRequest,
   CreateAccessCodeRequest,
   CreateFieldExecutiveRequest,
@@ -11,6 +13,7 @@ import type {
   FieldOpManager,
   FieldVisit,
   FieldVisitStats,
+  MonthVisitSummary,
   Team,
   UpdateTeamRequest,
 } from '@leadsphere/contracts';
@@ -20,6 +23,7 @@ import { UserModel } from '../users/user.model.js';
 import { AccessCodeModel } from './access-code.model.js';
 import { FieldVisitModel } from './field-visit.model.js';
 import { FieldOpsTeamModel } from './team.model.js';
+import { ActivityLogModel } from './activity-log.model.js';
 
 async function hashCode(code: string): Promise<string> {
   const { default: argon2 } = await import('argon2');
@@ -113,6 +117,20 @@ interface AccessCodeDoc {
   failedAttempts?: number;
 }
 
+interface ActivityLogDoc {
+  _id: Types.ObjectId | string;
+  visitId: Types.ObjectId | string;
+  action: string;
+  performedBy: Types.ObjectId | string;
+  performedByRole: string;
+  targetUserId?: Types.ObjectId | string | null;
+  previousValue?: string | null;
+  newValue?: string | null;
+  notes?: string;
+  visitDate: string;
+  createdAt: Date | string;
+}
+
 function serializeVisit(
   doc: VisitDoc,
   extra?: {
@@ -195,6 +213,28 @@ function serializeAccessCode(doc: AccessCodeDoc, user?: ManagerUserDoc | null): 
     status: doc.status as 'ACTIVE' | 'REVOKED' | 'EXPIRED',
     expiresAt: doc.expiresAt ? new Date(doc.expiresAt).toISOString() : null,
     lastUsedAt: doc.lastUsedAt ? new Date(doc.lastUsedAt).toISOString() : null,
+    createdAt: new Date(doc.createdAt).toISOString(),
+  };
+}
+
+function serializeActivityLog(
+  doc: ActivityLogDoc,
+  performer?: ManagerUserDoc | null,
+  target?: ManagerUserDoc | null,
+): ActivityLog {
+  return {
+    id: doc._id.toString(),
+    visitId: doc.visitId.toString(),
+    action: doc.action as ActivityLog['action'],
+    performedBy: doc.performedBy.toString(),
+    performedByName: performer?.displayName,
+    performedByRole: doc.performedByRole,
+    targetUserId: doc.targetUserId ? doc.targetUserId.toString() : null,
+    targetUserName: target?.displayName,
+    previousValue: doc.previousValue ?? null,
+    newValue: doc.newValue ?? null,
+    notes: doc.notes ?? '',
+    visitDate: doc.visitDate,
     createdAt: new Date(doc.createdAt).toISOString(),
   };
 }
@@ -828,6 +868,17 @@ export class FieldOpsService {
       status: 'SCHEDULED',
     })) as unknown as VisitDoc;
 
+    await this.logActivity({
+      visitId: doc._id,
+      action: 'CREATED',
+      performedBy: actorId,
+      performedByRole: actorRole,
+      targetUserId: executive._id,
+      newValue: 'SCHEDULED',
+      notes: input.notes ?? '',
+      visitDate: doc.scheduledDate,
+    });
+
     return serializeVisit(doc, {
       executiveName: executive.displayName,
       executiveEmail: executive.email,
@@ -859,7 +910,12 @@ export class FieldOpsService {
 
     if (filters?.status && filters.status !== 'all') query.status = filters.status;
     if (filters?.date) query.scheduledDate = filters.date;
-    if (filters?.executiveId && isValidObjectId(filters.executiveId))
+    if (
+      filters?.executiveId &&
+      isValidObjectId(filters.executiveId) &&
+      actorRole !== 'FIELD_EXECUTIVE' &&
+      actorRole !== 'EXECUTIVE'
+    )
       query.executiveId = new Types.ObjectId(filters.executiveId);
 
     const docs = (await FieldVisitModel.find(query)
@@ -975,6 +1031,18 @@ export class FieldOpsService {
 
     if (!updated) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Field visit not found.');
 
+    await this.logActivity({
+      visitId: updated._id,
+      action: 'COMPLETED',
+      performedBy: executiveId,
+      performedByRole: 'FIELD_EXECUTIVE',
+      targetUserId: updated.managerId ?? null,
+      previousValue: doc.status,
+      newValue: newStatus,
+      notes: input.completionNotes ?? '',
+      visitDate: updated.scheduledDate,
+    });
+
     const exec = (await UserModel.findById(updated.executiveId)
       .lean()
       .exec()) as unknown as ManagerUserDoc | null;
@@ -1026,6 +1094,17 @@ export class FieldOpsService {
       .exec()) as unknown as VisitDoc | null;
 
     if (!updated) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Field visit not found.');
+
+    await this.logActivity({
+      visitId: updated._id,
+      action: 'APPROVED',
+      performedBy: actorId,
+      performedByRole: actorRole,
+      targetUserId: updated.executiveId,
+      previousValue: doc.status,
+      newValue: 'COMPLETED',
+      visitDate: updated.scheduledDate,
+    });
 
     const exec = (await UserModel.findById(updated.executiveId)
       .lean()
@@ -1079,6 +1158,16 @@ export class FieldOpsService {
       .lean()
       .exec()) as unknown as VisitDoc | null;
     if (!updated) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Field visit not found.');
+    await this.logActivity({
+      visitId: updated._id,
+      action: 'CANCELLED',
+      performedBy: actorId,
+      performedByRole: actorRole,
+      targetUserId: updated.executiveId,
+      previousValue: doc.status,
+      newValue: 'CANCELLED',
+      visitDate: updated.scheduledDate,
+    });
     const exec = (await UserModel.findById(updated.executiveId)
       .lean()
       .exec()) as unknown as ManagerUserDoc | null;
@@ -1086,6 +1175,152 @@ export class FieldOpsService {
       executiveName: exec?.displayName,
       executiveEmail: exec?.email,
     });
+  }
+
+  public async getDateStats(
+    date: string,
+    actorId: string,
+    actorRole: string,
+    filters?: { executiveId?: string; teamId?: string },
+  ): Promise<DateFieldVisitStats> {
+    const query = this.buildVisitScope(actorId, actorRole, filters);
+    query.scheduledDate = date;
+    const [total, scheduled, pending, pendingApproval, completed, cancelled] = await Promise.all([
+      FieldVisitModel.countDocuments(query),
+      FieldVisitModel.countDocuments({ ...query, status: 'SCHEDULED' }),
+      FieldVisitModel.countDocuments({ ...query, status: 'PENDING' }),
+      FieldVisitModel.countDocuments({ ...query, status: 'PENDING_APPROVAL' }),
+      FieldVisitModel.countDocuments({ ...query, status: 'COMPLETED' }),
+      FieldVisitModel.countDocuments({ ...query, status: 'CANCELLED' }),
+    ]);
+    return {
+      date,
+      total,
+      scheduled,
+      pending,
+      pendingApproval,
+      completed,
+      cancelled,
+      completionRate: total > 0 ? Math.round((completed / total) * 100) : 0,
+    };
+  }
+
+  public async getMonthSummary(
+    year: number,
+    month: number,
+    actorId: string,
+    actorRole: string,
+    filters?: { executiveId?: string; teamId?: string },
+  ): Promise<MonthVisitSummary> {
+    const start = `${year}-${String(month).padStart(2, '0')}-01`;
+    const endDate = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const end = `${year}-${String(month).padStart(2, '0')}-${String(endDate).padStart(2, '0')}`;
+    const rows = await FieldVisitModel.aggregate<{
+      _id: { date: string; status: string };
+      count: number;
+    }>([
+      {
+        $match: {
+          ...this.buildVisitScope(actorId, actorRole, filters),
+          scheduledDate: { $gte: start, $lte: end },
+        },
+      },
+      { $group: { _id: { date: '$scheduledDate', status: '$status' }, count: { $sum: 1 } } },
+    ]).exec();
+    const days: MonthVisitSummary['days'] = {};
+    for (const row of rows) {
+      const day = (days[row._id.date] ??= { total: 0, scheduled: 0, pending: 0, completed: 0 });
+      day.total += row.count;
+      if (row._id.status === 'SCHEDULED') day.scheduled += row.count;
+      if (row._id.status === 'PENDING' || row._id.status === 'PENDING_APPROVAL')
+        day.pending += row.count;
+      if (row._id.status === 'COMPLETED') day.completed += row.count;
+    }
+    return { month: `${year}-${String(month).padStart(2, '0')}`, days };
+  }
+
+  public async listActivityLogs(
+    date: string,
+    actorId: string,
+    actorRole: string,
+    filters?: { executiveId?: string },
+  ): Promise<ActivityLog[]> {
+    const scope = this.buildVisitScope(
+      actorId,
+      actorRole,
+      filters?.executiveId ? { executiveId: filters.executiveId } : undefined,
+    );
+    const visits = await FieldVisitModel.find(scope).select('_id').lean().exec();
+    // Some legacy visits have malformed string ids. Mongoose's
+    // isValidObjectId() is intentionally permissive, so validate the exact
+    // Mongo ObjectId format before matching activity records.
+    const visitIds = visits
+      .map((visit) => String(visit._id))
+      .filter((id) => /^[a-f\d]{24}$/i.test(id))
+      .map((id) => new Types.ObjectId(id));
+    if (!visitIds.length) return [];
+    const allowedVisitIds = new Set(visitIds.map((id) => id.toString()));
+    const logs = (await ActivityLogModel.find({ visitDate: date })
+      .sort({ createdAt: -1 })
+      .limit(500)
+      .lean()
+      .exec()) as unknown as ActivityLogDoc[];
+    const scopedLogs = logs.filter((log) => allowedVisitIds.has(String(log.visitId))).slice(0, 100);
+    const userIds = [
+      ...new Set(
+        scopedLogs.flatMap((log) => [log.performedBy, log.targetUserId].filter(Boolean).map(String)),
+      ),
+    ];
+    const users = userIds.length
+      ? await UserModel.find({ _id: { $in: userIds } })
+          .lean()
+          .exec()
+      : [];
+    const userMap = new Map(
+      users.map((user) => [user._id.toString(), user as unknown as ManagerUserDoc]),
+    );
+    return scopedLogs.map((log) =>
+      serializeActivityLog(
+        log,
+        userMap.get(log.performedBy.toString()),
+        log.targetUserId ? userMap.get(log.targetUserId.toString()) : null,
+      ),
+    );
+  }
+
+  private buildVisitScope(
+    actorId: string,
+    actorRole: string,
+    filters?: { executiveId?: string; teamId?: string },
+  ): Record<string, unknown> {
+    const query: Record<string, unknown> = {};
+    if (actorRole === 'FIELD_EXECUTIVE' || actorRole === 'EXECUTIVE')
+      query.executiveId = new Types.ObjectId(actorId);
+    else if (actorRole === 'LEAD_EXECUTIVE_MANAGER') query.managerId = new Types.ObjectId(actorId);
+    if (
+      filters?.executiveId &&
+      isValidObjectId(filters.executiveId) &&
+      actorRole !== 'FIELD_EXECUTIVE' &&
+      actorRole !== 'EXECUTIVE'
+    )
+      query.executiveId = new Types.ObjectId(filters.executiveId);
+    if (filters?.teamId && isValidObjectId(filters.teamId))
+      query.teamId = new Types.ObjectId(filters.teamId);
+    return query;
+  }
+
+  private async logActivity(input: {
+    visitId: Types.ObjectId | string;
+    action: ActivityLog['action'];
+    performedBy: Types.ObjectId | string;
+    performedByRole: string;
+    targetUserId?: Types.ObjectId | string | null;
+    previousValue?: string | null;
+    newValue?: string | null;
+    notes?: string;
+    visitDate: string;
+  }): Promise<void> {
+    await ActivityLogModel.create(input);
   }
 
   public async getFieldVisitStats(actorId: string, actorRole: string): Promise<FieldVisitStats> {

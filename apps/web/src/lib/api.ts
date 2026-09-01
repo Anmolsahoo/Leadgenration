@@ -56,6 +56,12 @@ import {
   type AccessCodeCreated,
   type FieldVisit,
   type FieldVisitStats,
+  type DateFieldVisitStats,
+  type MonthVisitSummary,
+  type ActivityLog,
+  dateFieldVisitStatsSchema,
+  monthVisitSummarySchema,
+  activityLogSchema,
   type CreateManagerRequest,
   type CreateTeamRequest,
   type UpdateTeamRequest,
@@ -63,6 +69,10 @@ import {
   type CreateAccessCodeRequest,
   type CreateFieldVisitRequest,
   type CompleteFieldVisitRequest,
+  type CreateWorkAssignmentRequest,
+  type UpdateWorkAssignmentRequest,
+  type WorkAssignment,
+  workAssignmentSchema,
 } from '@leadsphere/contracts';
 
 const apiOrigin = import.meta.env.VITE_API_URL ?? 'http://localhost:4100/api/v1';
@@ -572,6 +582,54 @@ export async function reassignLead(id: string, input: AssignLeadRequest): Promis
   );
   if (!response.ok) throw await parseError(response);
   return savedLeadSchema.parse(((await response.json()) as { lead: unknown }).lead);
+}
+
+export async function getWorkAssignments(
+  options?: { leadId?: string; status?: string; assignedToUserId?: string },
+  signal?: AbortSignal,
+): Promise<WorkAssignment[]> {
+  const params = new URLSearchParams();
+  if (options?.leadId) params.set('leadId', options.leadId);
+  if (options?.status) params.set('status', options.status);
+  if (options?.assignedToUserId) params.set('assignedToUserId', options.assignedToUserId);
+  const qs = params.toString();
+  const response = await request(
+    `/leads/work-assignments${qs ? `?${qs}` : ''}`,
+    { ...(signal ? { signal } : {}) },
+    { refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  const payload = (await response.json()) as { workAssignments: unknown[] };
+  return payload.workAssignments.map((item) => workAssignmentSchema.parse(item));
+}
+
+export async function createWorkAssignment(
+  input: CreateWorkAssignmentRequest,
+): Promise<WorkAssignment> {
+  const response = await request(
+    '/leads/work-assignments',
+    { method: 'POST', body: JSON.stringify(input) },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  return workAssignmentSchema.parse(
+    ((await response.json()) as { workAssignment: unknown }).workAssignment,
+  );
+}
+
+export async function updateWorkAssignment(
+  id: string,
+  input: UpdateWorkAssignmentRequest,
+): Promise<WorkAssignment> {
+  const response = await request(
+    `/leads/work-assignments/${encodeURIComponent(id)}`,
+    { method: 'PATCH', body: JSON.stringify(input) },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  return workAssignmentSchema.parse(
+    ((await response.json()) as { workAssignment: unknown }).workAssignment,
+  );
 }
 
 export async function approveLeadWork(id: string, note?: string): Promise<SavedLead> {
@@ -1096,4 +1154,55 @@ export async function getFieldVisitStats(): Promise<FieldVisitStats> {
   if (!response.ok) throw await parseError(response);
   const data = (await response.json()) as { stats: FieldVisitStats };
   return data.stats;
+}
+
+export async function getDateFieldVisitStats(params: {
+  date: string;
+  executiveId?: string;
+  teamId?: string;
+}): Promise<DateFieldVisitStats> {
+  const query = new URLSearchParams({ date: params.date });
+  if (params.executiveId) query.set('executiveId', params.executiveId);
+  if (params.teamId) query.set('teamId', params.teamId);
+  const response = await request(
+    `/field-ops/field-visits/date-stats?${query}`,
+    {},
+    { refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  return dateFieldVisitStatsSchema.parse(await response.json());
+}
+
+export async function getMonthVisitSummary(params: {
+  year: number;
+  month: number;
+  executiveId?: string;
+  teamId?: string;
+}): Promise<MonthVisitSummary> {
+  const query = new URLSearchParams({ year: String(params.year), month: String(params.month) });
+  if (params.executiveId) query.set('executiveId', params.executiveId);
+  if (params.teamId) query.set('teamId', params.teamId);
+  const response = await request(
+    `/field-ops/field-visits/month-summary?${query}`,
+    {},
+    { refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  return monthVisitSummarySchema.parse(await response.json());
+}
+
+export async function listActivityLogs(params: {
+  date: string;
+  executiveId?: string;
+}): Promise<ActivityLog[]> {
+  const query = new URLSearchParams({ date: params.date });
+  if (params.executiveId) query.set('executiveId', params.executiveId);
+  const response = await request(
+    `/field-ops/activity-logs?${query}`,
+    {},
+    { refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  const data = (await response.json()) as { logs: unknown[] };
+  return data.logs.map((log) => activityLogSchema.parse(log));
 }

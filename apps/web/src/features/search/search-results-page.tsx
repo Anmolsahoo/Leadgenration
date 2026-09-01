@@ -623,6 +623,7 @@ export function SearchResultsPage() {
                             );
                             void queryClient.invalidateQueries({ queryKey: ['saved-leads'] });
                             void queryClient.invalidateQueries({ queryKey: ['lead-overview'] });
+                            void queryClient.invalidateQueries({ queryKey: ['search', searchId] });
                           })
                           .catch((err) => {
                             const msg = err instanceof Error ? err.message : 'Could not save lead.';
@@ -660,6 +661,7 @@ export function SearchResultsPage() {
                         toast.success('Lead Saved', `${business.name} has been added to your CRM.`);
                         void queryClient.invalidateQueries({ queryKey: ['saved-leads'] });
                         void queryClient.invalidateQueries({ queryKey: ['lead-overview'] });
+                        void queryClient.invalidateQueries({ queryKey: ['search', searchId] });
                       })
                       .catch((err) => {
                         const msg = err instanceof Error ? err.message : 'Could not save lead.';
@@ -726,6 +728,7 @@ export function SearchResultsPage() {
                 toast.success('Lead Saved', `${selectedBusiness.name} has been added to your CRM.`);
                 void queryClient.invalidateQueries({ queryKey: ['saved-leads'] });
                 void queryClient.invalidateQueries({ queryKey: ['lead-overview'] });
+                void queryClient.invalidateQueries({ queryKey: ['search', searchId] });
               })
               .catch((err) => {
                 const msg = err instanceof Error ? err.message : 'Could not save lead.';

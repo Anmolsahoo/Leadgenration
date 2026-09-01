@@ -18,10 +18,14 @@ import {
   type SavedLead,
   type UpdateLeadFollowUpRequest,
   type UpdateLeadRequest,
+  type CreateWorkAssignmentRequest,
+  type UpdateWorkAssignmentRequest,
+  type WorkAssignment,
 } from '@leadsphere/contracts';
 import mongoose, { Types } from 'mongoose';
 import { AppError } from '../../shared/errors/app-error.js';
 import { SearchModel } from '../searches/search.model.js';
+import { SearchPlaceModel } from '../searches/search-place.model.js';
 import { UserModel } from '../users/user.model.js';
 import { DuplicateDetectionService } from './duplicate-detection.service.js';
 import { LeadActivityModel } from './lead-activity.model.js';
@@ -31,6 +35,7 @@ import { LeadNoteModel } from './lead-note.model.js';
 import { LeadTagModel } from './lead-tag.model.js';
 import { LeadVisitModel } from './lead-visit.model.js';
 import { SavedLeadModel } from './saved-lead.model.js';
+import { WorkAssignmentModel } from './work-assignment.model.js';
 
 export class LeadService {
   private duplicateService = new DuplicateDetectionService();
@@ -185,13 +190,28 @@ export class LeadService {
         : await SearchModel.exists({ _id: input.searchId, userId: new Types.ObjectId(userId) });
     if (!ownsSearch) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Search not found.');
 
+    // Keep the CRM relationship anchored to a real result from this search.
+    // The browser sends a snapshot, but the provider identity must come from
+    // the persisted search result to avoid orphaned leads in Lead Operations.
+    const searchPlace = await SearchPlaceModel.findOne({
+      searchId: new Types.ObjectId(input.searchId),
+      provider: input.business.provider,
+      providerPlaceId: input.business.providerId,
+    })
+      .select('provider providerPlaceId')
+      .lean()
+      .exec();
+    if (!searchPlace) {
+      throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Business result not found in this search.');
+    }
+
     const isManager = user?.role === 'LEAD_EXECUTIVE_MANAGER';
 
     const document = await SavedLeadModel.findOneAndUpdate(
       {
         userId: new Types.ObjectId(userId),
-        provider: input.business.provider,
-        providerPlaceId: input.business.providerId,
+        provider: searchPlace.provider,
+        providerPlaceId: searchPlace.providerPlaceId,
       },
       {
         $set: {
@@ -1414,6 +1434,249 @@ export class LeadService {
       title: `Follow-up cancelled: ${followUp.reason}`,
       occurredAt: new Date(),
     });
+  }
+
+  public async listWorkAssignments(
+    userId: string,
+    role: string,
+    filters?: { leadId?: string; status?: string; assignedToUserId?: string },
+  ): Promise<WorkAssignment[]> {
+    const query: Record<string, unknown> = {};
+    if (filters?.leadId) this.assertValidId(filters.leadId);
+    if (role === 'LEAD_EXECUTIVE_MANAGER') query.managerId = new Types.ObjectId(userId);
+    else if (role === 'FIELD_EXECUTIVE' || role === 'EXECUTIVE')
+      query.assignedToUserId = new Types.ObjectId(userId);
+    else if (role !== 'ADMIN') throw new AppError(403, 'FORBIDDEN', 'Access denied.');
+    if (filters?.leadId) query.leadId = new Types.ObjectId(filters.leadId);
+    if (filters?.status) query.status = filters.status;
+    if (filters?.assignedToUserId && role !== 'FIELD_EXECUTIVE' && role !== 'EXECUTIVE') {
+      this.assertValidId(filters.assignedToUserId);
+      query.assignedToUserId = new Types.ObjectId(filters.assignedToUserId);
+    }
+    const docs = await WorkAssignmentModel.find(query)
+      .sort({ dueAt: 1, createdAt: -1 })
+      .limit(500)
+      .lean()
+      .exec();
+    const ids = [
+      ...new Set(
+        docs.flatMap((doc) =>
+          [doc.leadId, doc.managerId, doc.assignedToUserId, doc.assignedByUserId].map(String),
+        ),
+      ),
+    ];
+    const [leads, users] = await Promise.all([
+      docs.length
+        ? SavedLeadModel.find({ _id: { $in: docs.map((doc) => doc.leadId) } })
+            .select('businessSnapshot')
+            .lean()
+            .exec()
+        : [],
+      ids.length
+        ? UserModel.find({ _id: { $in: ids } })
+            .select('displayName email')
+            .lean()
+            .exec()
+        : [],
+    ]);
+    const leadMap = new Map(leads.map((lead) => [lead._id.toString(), lead]));
+    const userMap = new Map(users.map((user) => [user._id.toString(), user]));
+    return docs.map((doc) => this.serializeWorkAssignment(doc, leadMap, userMap));
+  }
+
+  public async createWorkAssignment(
+    userId: string,
+    role: string,
+    input: CreateWorkAssignmentRequest,
+  ): Promise<WorkAssignment> {
+    if (role !== 'LEAD_EXECUTIVE_MANAGER' && role !== 'ADMIN')
+      throw new AppError(403, 'FORBIDDEN', 'Only a Manager can assign team work.');
+    this.assertValidId(input.leadId);
+    this.assertValidId(input.assignedToUserId);
+    const lead = await this.findLeadWithAuth(userId, role, input.leadId);
+    const target = await UserModel.findOne({
+      _id: new Types.ObjectId(input.assignedToUserId),
+      role: 'FIELD_EXECUTIVE',
+      status: 'ACTIVE',
+    })
+      .lean()
+      .exec();
+    if (!target) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Active Sub-Executive not found.');
+    const managerId =
+      role === 'LEAD_EXECUTIVE_MANAGER' ? new Types.ObjectId(userId) : lead.assignedManagerId;
+    if (!managerId)
+      throw new AppError(409, 'INVALID_STATE', 'Lead must have a Manager before work is assigned.');
+    if (target.managerId?.toString() !== managerId.toString())
+      throw new AppError(403, 'FORBIDDEN', 'Sub-Executive is not in this Manager team.');
+    const doc = await WorkAssignmentModel.create({
+      leadId: new Types.ObjectId(input.leadId),
+      managerId,
+      assignedToUserId: target._id,
+      assignedByUserId: new Types.ObjectId(userId),
+      type: input.type,
+      priority: input.priority,
+      scheduledAt: input.scheduledAt ? new Date(input.scheduledAt) : null,
+      dueAt: input.dueAt ? new Date(input.dueAt) : null,
+      instructions: input.instructions,
+      status: 'ASSIGNED',
+    });
+    await SavedLeadModel.findByIdAndUpdate(input.leadId, {
+      $set: {
+        assignedToUserId: target._id,
+        assignedPerson: target.displayName,
+        assignedManagerId: managerId,
+        assignedByUserId: new Types.ObjectId(userId),
+        assignedAt: new Date(),
+        lastActivityAt: new Date(),
+      },
+    }).exec();
+    await LeadActivityModel.create({
+      leadId: input.leadId,
+      userId,
+      activityType: 'ASSIGNED',
+      title: `${input.type.replace('_', ' ')} assigned to ${target.displayName}`,
+      description: input.instructions,
+      newValue: target.displayName,
+      occurredAt: new Date(),
+      metadata: { workAssignmentId: doc._id.toString(), workType: input.type },
+    });
+    const [leadDoc, users] = await Promise.all([
+      SavedLeadModel.findById(input.leadId).select('businessSnapshot').lean().exec(),
+      UserModel.find({ _id: { $in: [managerId, target._id, new Types.ObjectId(userId)] } })
+        .select('displayName email')
+        .lean()
+        .exec(),
+    ]);
+    return this.serializeWorkAssignment(
+      doc.toObject(),
+      new Map(leadDoc ? [[leadDoc._id.toString(), leadDoc]] : []),
+      new Map(users.map((user) => [user._id.toString(), user])),
+    );
+  }
+
+  public async updateWorkAssignment(
+    userId: string,
+    role: string,
+    id: string,
+    input: UpdateWorkAssignmentRequest,
+  ): Promise<WorkAssignment> {
+    this.assertValidId(id);
+    const doc = await WorkAssignmentModel.findById(id).lean().exec();
+    if (!doc) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Work assignment not found.');
+    const isManager = role === 'LEAD_EXECUTIVE_MANAGER' && doc.managerId.toString() === userId;
+    const isAssignee =
+      (role === 'FIELD_EXECUTIVE' || role === 'EXECUTIVE') &&
+      doc.assignedToUserId.toString() === userId;
+    if (role !== 'ADMIN' && !isManager && !isAssignee)
+      throw new AppError(403, 'FORBIDDEN', 'You cannot update this work assignment.');
+    const set: Record<string, unknown> = {};
+    if (input.status) {
+      if (!isManager && !['IN_PROGRESS', 'COMPLETED', 'PENDING_REVIEW'].includes(input.status))
+        throw new AppError(403, 'FORBIDDEN', 'Only the Manager can review or reassign work.');
+      set.status = input.status;
+      if (input.status === 'COMPLETED' || input.status === 'APPROVED') set.completedAt = new Date();
+    }
+    if (input.completionNotes !== undefined) set.completionNotes = input.completionNotes;
+    if (
+      isManager &&
+      input.assignedToUserId &&
+      input.assignedToUserId !== doc.assignedToUserId.toString()
+    ) {
+      this.assertValidId(input.assignedToUserId);
+      const target = await UserModel.findOne({
+        _id: input.assignedToUserId,
+        role: 'FIELD_EXECUTIVE',
+        status: 'ACTIVE',
+        managerId: doc.managerId,
+      })
+        .lean()
+        .exec();
+      if (!target)
+        throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Sub-Executive is not in this Manager team.');
+      set.assignedToUserId = target._id;
+      set.previousAssigneeId = doc.assignedToUserId;
+      set.status = 'ASSIGNED';
+    }
+    for (const key of ['scheduledAt', 'dueAt']) {
+      const value = input[key as 'scheduledAt' | 'dueAt'];
+      if (value !== undefined) set[key] = value ? new Date(value) : null;
+    }
+    if (input.instructions !== undefined) set.instructions = input.instructions;
+    if (input.priority) set.priority = input.priority;
+    const updated = await WorkAssignmentModel.findByIdAndUpdate(id, { $set: set }, { new: true })
+      .lean()
+      .exec();
+    if (!updated) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Work assignment not found.');
+    if (set.assignedToUserId) {
+      const assignee = await UserModel.findById(set.assignedToUserId)
+        .select('displayName')
+        .lean()
+        .exec();
+      await SavedLeadModel.findByIdAndUpdate(doc.leadId, {
+        $set: {
+          assignedToUserId: set.assignedToUserId,
+          assignedPerson: assignee?.displayName ?? 'Sub-Executive',
+          assignedManagerId: doc.managerId,
+          assignedByUserId: new Types.ObjectId(userId),
+          assignedAt: new Date(),
+          lastActivityAt: new Date(),
+        },
+      }).exec();
+    }
+    const activityType = set.assignedToUserId ? 'REASSIGNED' : 'STATUS_CHANGED';
+    await LeadActivityModel.create({
+      leadId: doc.leadId,
+      userId,
+      activityType,
+      title: set.assignedToUserId
+        ? 'Work reassigned to Sub-Executive'
+        : `Work status changed to ${updated.status}`,
+      description: input.completionNotes ?? '',
+      oldValue: doc.status,
+      newValue: updated.status,
+      occurredAt: new Date(),
+      metadata: { workAssignmentId: id },
+    });
+    return (
+      (await this.listWorkAssignments(userId, role, { leadId: doc.leadId.toString() })).find(
+        (item) => item.id === id,
+      ) ??
+      (await this.listWorkAssignments('' + userId, role, { leadId: doc.leadId.toString() })).find(
+        (item) => item.id === id,
+      )!
+    );
+  }
+
+  private serializeWorkAssignment(
+    doc: any,
+    leads: Map<string, any>,
+    users: Map<string, any>,
+  ): WorkAssignment {
+    const snapshot = leads.get(String(doc.leadId))?.businessSnapshot as
+      Record<string, unknown> | undefined;
+    const user = (id: unknown) => users.get(String(id));
+    return {
+      id: String(doc._id),
+      leadId: String(doc.leadId),
+      leadName: (snapshot?.name as string) ?? undefined,
+      managerId: String(doc.managerId),
+      managerName: user(doc.managerId)?.displayName,
+      assignedToUserId: String(doc.assignedToUserId),
+      assignedToName: user(doc.assignedToUserId)?.displayName,
+      assignedByUserId: String(doc.assignedByUserId),
+      assignedByName: user(doc.assignedByUserId)?.displayName,
+      type: doc.type,
+      status: doc.status,
+      priority: doc.priority,
+      scheduledAt: doc.scheduledAt?.toISOString?.() ?? null,
+      dueAt: doc.dueAt?.toISOString?.() ?? null,
+      instructions: doc.instructions ?? '',
+      completionNotes: doc.completionNotes ?? null,
+      previousAssigneeId: doc.previousAssigneeId ? String(doc.previousAssigneeId) : null,
+      completedAt: doc.completedAt?.toISOString?.() ?? null,
+      createdAt: doc.createdAt.toISOString(),
+      updatedAt: doc.updatedAt.toISOString(),
+    };
   }
 
   public async getOverviewStats(userId: string, role: string): Promise<LeadOverviewStats> {

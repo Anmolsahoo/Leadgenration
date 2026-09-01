@@ -324,6 +324,75 @@ export const leadAssignmentSchema = z.object({
 });
 export type LeadAssignment = z.infer<typeof leadAssignmentSchema>;
 
+export const workAssignmentTypeSchema = z.enum([
+  'VISIT',
+  'CALL',
+  'FOLLOW_UP',
+  'EMAIL',
+  'WHATSAPP',
+  'TASK',
+]);
+export type WorkAssignmentType = z.infer<typeof workAssignmentTypeSchema>;
+
+export const workAssignmentStatusSchema = z.enum([
+  'ASSIGNED',
+  'IN_PROGRESS',
+  'COMPLETED',
+  'PENDING_REVIEW',
+  'APPROVED',
+  'NEEDS_CORRECTION',
+  'REASSIGNED',
+  'CANCELLED',
+  'OVERDUE',
+]);
+export type WorkAssignmentStatus = z.infer<typeof workAssignmentStatusSchema>;
+
+export const workAssignmentSchema = z.object({
+  id: z.string(),
+  leadId: z.string(),
+  leadName: z.string().optional(),
+  managerId: z.string(),
+  managerName: z.string().optional(),
+  assignedToUserId: z.string(),
+  assignedToName: z.string().optional(),
+  assignedByUserId: z.string(),
+  assignedByName: z.string().optional(),
+  type: workAssignmentTypeSchema,
+  status: workAssignmentStatusSchema,
+  priority: leadPrioritySchema,
+  scheduledAt: z.string().datetime().nullable().default(null),
+  dueAt: z.string().datetime().nullable().default(null),
+  instructions: z.string().default(''),
+  completionNotes: z.string().nullable().default(null),
+  previousAssigneeId: z.string().nullable().default(null),
+  completedAt: z.string().datetime().nullable().default(null),
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
+});
+export type WorkAssignment = z.infer<typeof workAssignmentSchema>;
+
+export const createWorkAssignmentRequestSchema = z.object({
+  leadId: z.string().min(1),
+  assignedToUserId: z.string().min(1),
+  type: workAssignmentTypeSchema,
+  priority: leadPrioritySchema.default('MEDIUM'),
+  scheduledAt: z.string().datetime().optional(),
+  dueAt: z.string().datetime().optional(),
+  instructions: z.string().trim().max(5000).default(''),
+});
+export type CreateWorkAssignmentRequest = z.infer<typeof createWorkAssignmentRequestSchema>;
+
+export const updateWorkAssignmentRequestSchema = z.object({
+  status: workAssignmentStatusSchema.optional(),
+  assignedToUserId: z.string().min(1).optional(),
+  completionNotes: z.string().trim().max(5000).optional(),
+  scheduledAt: z.string().datetime().nullable().optional(),
+  dueAt: z.string().datetime().nullable().optional(),
+  instructions: z.string().trim().max(5000).optional(),
+  priority: leadPrioritySchema.optional(),
+});
+export type UpdateWorkAssignmentRequest = z.infer<typeof updateWorkAssignmentRequestSchema>;
+
 export const leadActivityTypeSchema = z.enum([
   'ASSIGNED',
   'REASSIGNED',
@@ -938,6 +1007,59 @@ export const fieldVisitStatsSchema = z.object({
   completionRate: z.number(),
 });
 export type FieldVisitStats = z.infer<typeof fieldVisitStatsSchema>;
+
+export const dateFieldVisitStatsSchema = z.object({
+  date: z.string(),
+  total: z.number().int().nonnegative(),
+  scheduled: z.number().int().nonnegative(),
+  pending: z.number().int().nonnegative(),
+  pendingApproval: z.number().int().nonnegative(),
+  completed: z.number().int().nonnegative(),
+  cancelled: z.number().int().nonnegative(),
+  completionRate: z.number(),
+});
+export type DateFieldVisitStats = z.infer<typeof dateFieldVisitStatsSchema>;
+
+export const monthVisitSummarySchema = z.object({
+  month: z.string(),
+  days: z.record(
+    z.string(),
+    z.object({
+      total: z.number().int().nonnegative(),
+      scheduled: z.number().int().nonnegative(),
+      pending: z.number().int().nonnegative(),
+      completed: z.number().int().nonnegative(),
+    }),
+  ),
+});
+export type MonthVisitSummary = z.infer<typeof monthVisitSummarySchema>;
+
+export const activityLogActionSchema = z.enum([
+  'CREATED',
+  'ASSIGNED',
+  'RESCHEDULED',
+  'STATUS_CHANGED',
+  'COMPLETED',
+  'APPROVED',
+  'CANCELLED',
+  'NOTES_ADDED',
+]);
+export const activityLogSchema = z.object({
+  id: z.string(),
+  visitId: z.string(),
+  action: activityLogActionSchema,
+  performedBy: z.string(),
+  performedByName: z.string().optional(),
+  performedByRole: z.string(),
+  targetUserId: z.string().nullable().default(null),
+  targetUserName: z.string().optional(),
+  previousValue: z.string().nullable().default(null),
+  newValue: z.string().nullable().default(null),
+  notes: z.string().default(''),
+  visitDate: z.string(),
+  createdAt: z.string().datetime(),
+});
+export type ActivityLog = z.infer<typeof activityLogSchema>;
 
 export const resetUserPasswordRequestSchema = z.object({
   newPassword: passwordSchema,

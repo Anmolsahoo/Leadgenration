@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   Calendar,
   CalendarPlus,
@@ -18,7 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { useState } from 'react';
-import type { LeadFollowUp } from '@leadsphere/contracts';
+import type { LeadFollowUp, WorkAssignment } from '@leadsphere/contracts';
 import { Button } from '../../components/ui/button';
 import { toast } from '../../components/ui/toast';
 import {
@@ -29,11 +29,15 @@ import {
   getLeadFollowUps,
   getLeadVisits,
   getSavedLead,
+  getWorkAssignments,
+  updateWorkAssignment,
 } from '../../lib/api';
 import { LeadActivityModal } from './lead-activity-modal';
 import { LeadAssignmentModal } from './lead-assignment-modal';
 import { LeadFollowUpModal } from './lead-followup-modal';
 import { LeadVisitModal } from './lead-visit-modal';
+import { WorkAssignmentModal } from './work-assignment-modal';
+import { useCurrentUser } from '../auth/auth-hooks';
 
 interface LeadDetailDrawerProps {
   leadId: string;
@@ -42,13 +46,17 @@ interface LeadDetailDrawerProps {
 }
 
 export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawerProps) {
+  const authQuery = useCurrentUser();
+  const currentUserId = authQuery.data?.user.id;
   const [activeTab, setActiveTab] = useState<
-    'timeline' | 'visits' | 'assignments' | 'followups' | 'notes'
+    'timeline' | 'visits' | 'assignments' | 'followups' | 'work' | 'notes'
   >('timeline');
   const [showAssignModal, setShowAssignModal] = useState<boolean>(false);
   const [showActivityModal, setShowActivityModal] = useState<boolean>(false);
   const [showVisitModal, setShowVisitModal] = useState<boolean>(false);
   const [showFollowUpModal, setShowFollowUpModal] = useState<boolean>(false);
+  const [showWorkAssignmentModal, setShowWorkAssignmentModal] = useState<boolean>(false);
+  const [editingWork, setEditingWork] = useState<WorkAssignment | null>(null);
   const [editingFollowUp, setEditingFollowUp] = useState<LeadFollowUp | null>(null);
   const [newNote, setNewNote] = useState<string>('');
 
@@ -75,6 +83,26 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
   const followUpsQuery = useQuery({
     queryKey: ['lead-followups', leadId],
     queryFn: ({ signal }) => getLeadFollowUps({ leadId }, signal),
+  });
+
+  const workAssignmentsQuery = useQuery({
+    queryKey: ['work-assignments', leadId],
+    queryFn: ({ signal }) => getWorkAssignments({ leadId }, signal),
+    refetchInterval: 3000,
+  });
+
+  const workStatusMutation = useMutation({
+    mutationFn: ({
+      id,
+      status,
+    }: {
+      id: string;
+      status: 'IN_PROGRESS' | 'PENDING_REVIEW' | 'APPROVED' | 'NEEDS_CORRECTION';
+    }) => updateWorkAssignment(id, { status }),
+    onSuccess: () => {
+      void workAssignmentsQuery.refetch();
+      void activitiesQuery.refetch();
+    },
   });
 
   const lead = leadQuery.data;
@@ -179,6 +207,19 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
             <CalendarPlus className="mr-1.5 h-3.5 w-3.5" />
             Schedule Follow-up
           </Button>
+          {userRole === 'LEAD_EXECUTIVE_MANAGER' && lead && (
+            <Button
+              variant="outline"
+              className="border-purple-500/30 text-purple-300 hover:bg-purple-500/10 text-xs h-8"
+              onClick={() => {
+                setEditingWork(null);
+                setShowWorkAssignmentModal(true);
+              }}
+            >
+              <UserCheck className="mr-1.5 h-3.5 w-3.5" />
+              Assign Work
+            </Button>
+          )}
         </div>
 
         {/* Lead Summary Cards */}
@@ -293,6 +334,16 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
                 Assignments ({assignmentsQuery.data?.length ?? 0})
               </button>
             )}
+            <button
+              onClick={() => setActiveTab('work')}
+              className={`border-b-2 px-4 py-2 font-medium transition-all ${
+                activeTab === 'work'
+                  ? 'border-purple-400 text-purple-400'
+                  : 'border-transparent text-slate-400 hover:text-white'
+              }`}
+            >
+              Team Work ({workAssignmentsQuery.data?.length ?? 0})
+            </button>
             <button
               onClick={() => setActiveTab('notes')}
               className={`border-b-2 px-4 py-2 font-medium transition-all ${
@@ -516,6 +567,90 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
               </div>
             )}
 
+            {/* Team Work Tab */}
+            {activeTab === 'work' && (
+              <div className="space-y-3">
+                {workAssignmentsQuery.data?.length === 0 && (
+                  <p className="py-6 text-center text-xs text-slate-500">
+                    No team work assigned for this lead.
+                  </p>
+                )}
+                {workAssignmentsQuery.data?.map((work) => (
+                  <div
+                    key={work.id}
+                    className="rounded-xl border border-white/10 bg-slate-950/40 p-3.5 space-y-2 text-xs"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-white">
+                        {work.type.replace('_', ' ')}
+                      </span>
+                      <span className="rounded px-1.5 py-0.5 text-[10px] font-semibold text-sky-300 bg-sky-500/15">
+                        {work.status}
+                      </span>
+                    </div>
+                    <p className="text-slate-300">
+                      Assigned to: {work.assignedToName ?? 'Sub-Executive'}
+                    </p>
+                    {work.instructions && (
+                      <p className="text-slate-400 whitespace-pre-wrap">{work.instructions}</p>
+                    )}
+                    <p className="text-[10px] text-slate-500">
+                      {work.dueAt ? `Due ${new Date(work.dueAt).toLocaleString()}` : 'No due date'}
+                    </p>
+                    {userRole === 'LEAD_EXECUTIVE_MANAGER' &&
+                      !['COMPLETED', 'APPROVED', 'CANCELLED'].includes(work.status) && (
+                        <Button
+                          variant="outline"
+                          className="h-7 px-2 text-[11px] border-purple-500/30 text-purple-300"
+                          onClick={() => {
+                            setEditingWork(work);
+                            setShowWorkAssignmentModal(true);
+                          }}
+                        >
+                          Reassign
+                        </Button>
+                      )}
+                    {userRole === 'LEAD_EXECUTIVE_MANAGER' && work.status === 'PENDING_REVIEW' && (
+                      <div className="flex gap-2">
+                        <Button
+                          className="h-7 px-2 text-[11px] bg-emerald-600 hover:bg-emerald-500"
+                          onClick={() =>
+                            workStatusMutation.mutate({ id: work.id, status: 'APPROVED' })
+                          }
+                        >
+                          Approve
+                        </Button>
+                        <Button
+                          variant="outline"
+                          className="h-7 px-2 text-[11px] border-amber-500/30 text-amber-300"
+                          onClick={() =>
+                            workStatusMutation.mutate({ id: work.id, status: 'NEEDS_CORRECTION' })
+                          }
+                        >
+                          Request Correction
+                        </Button>
+                      </div>
+                    )}
+                    {(userRole === 'FIELD_EXECUTIVE' || userRole === 'EXECUTIVE') &&
+                      work.assignedToUserId === currentUserId &&
+                      !['COMPLETED', 'APPROVED', 'CANCELLED'].includes(work.status) && (
+                        <Button
+                          className="h-7 px-2 text-[11px]"
+                          onClick={() =>
+                            workStatusMutation.mutate({
+                              id: work.id,
+                              status: work.status === 'ASSIGNED' ? 'IN_PROGRESS' : 'PENDING_REVIEW',
+                            })
+                          }
+                        >
+                          {work.status === 'ASSIGNED' ? 'Start Work' : 'Submit for Review'}
+                        </Button>
+                      )}
+                  </div>
+                ))}
+              </div>
+            )}
+
             {/* Notes Tab */}
             {activeTab === 'notes' && (
               <div className="space-y-4">
@@ -600,6 +735,20 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
           onSuccess={() => {
             void leadQuery.refetch();
             void followUpsQuery.refetch();
+            void activitiesQuery.refetch();
+          }}
+        />
+      )}
+      {showWorkAssignmentModal && lead && (
+        <WorkAssignmentModal
+          lead={lead}
+          {...(editingWork ? { existingWork: editingWork } : {})}
+          onClose={() => {
+            setShowWorkAssignmentModal(false);
+            setEditingWork(null);
+          }}
+          onSuccess={() => {
+            void workAssignmentsQuery.refetch();
             void activitiesQuery.refetch();
           }}
         />

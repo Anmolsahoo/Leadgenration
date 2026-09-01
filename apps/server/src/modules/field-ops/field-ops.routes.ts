@@ -15,6 +15,7 @@ import { validateBody } from '../../shared/middleware/validate.js';
 import { createRequireAuth, requireRole } from '../auth/auth.middleware.js';
 import type { AuthService } from '../auth/auth.service.js';
 import { requireCsrf } from '../auth/csrf.middleware.js';
+import { AppError } from '../../shared/errors/app-error.js';
 import { FieldOpsService } from './field-ops.service.js';
 
 export function createFieldOpsRouter(authService: AuthService): Router {
@@ -89,7 +90,7 @@ export function createFieldOpsRouter(authService: AuthService): Router {
   router.get(
     '/teams',
     requireAuth,
-    requireRole('ADMIN', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE'),
+    requireRole('ADMIN', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE', 'EXECUTIVE'),
     async (request, response) => {
       const teams = await service.listTeams(request.authUser!.id, request.authUser!.role);
       response.json({ teams });
@@ -227,10 +228,74 @@ export function createFieldOpsRouter(authService: AuthService): Router {
   router.get(
     '/field-visits/stats',
     requireAuth,
-    requireRole('ADMIN', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE'),
+    requireRole('ADMIN', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE', 'EXECUTIVE'),
     async (request, response) => {
       const stats = await service.getFieldVisitStats(request.authUser!.id, request.authUser!.role);
       response.json({ stats });
+    },
+  );
+
+  router.get(
+    '/field-visits/date-stats',
+    requireAuth,
+    requireRole('ADMIN', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE', 'EXECUTIVE'),
+    async (request, response) => {
+      const { date, executiveId, teamId } = request.query as Record<string, string | undefined>;
+      if (!date) throw new AppError(400, 'INVALID_DATE', 'date is required.');
+      const stats = await service.getDateStats(date, request.authUser!.id, request.authUser!.role, {
+        ...(executiveId ? { executiveId } : {}),
+        ...(teamId ? { teamId } : {}),
+      });
+      response.json(stats);
+    },
+  );
+
+  router.get(
+    '/field-visits/month-summary',
+    requireAuth,
+    requireRole('ADMIN', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE', 'EXECUTIVE'),
+    async (request, response) => {
+      const { year, month, executiveId, teamId } = request.query as Record<
+        string,
+        string | undefined
+      >;
+      const parsedYear = Number(year);
+      const parsedMonth = Number(month);
+      if (
+        !Number.isInteger(parsedYear) ||
+        !Number.isInteger(parsedMonth) ||
+        parsedMonth < 1 ||
+        parsedMonth > 12
+      )
+        throw new AppError(400, 'INVALID_MONTH', 'Valid year and month are required.');
+      const summary = await service.getMonthSummary(
+        parsedYear,
+        parsedMonth,
+        request.authUser!.id,
+        request.authUser!.role,
+        {
+          ...(executiveId ? { executiveId } : {}),
+          ...(teamId ? { teamId } : {}),
+        },
+      );
+      response.json(summary);
+    },
+  );
+
+  router.get(
+    '/activity-logs',
+    requireAuth,
+    requireRole('ADMIN', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE', 'EXECUTIVE'),
+    async (request, response) => {
+      const { date, executiveId } = request.query as Record<string, string | undefined>;
+      if (!date) throw new AppError(400, 'INVALID_DATE', 'date is required.');
+      const logs = await service.listActivityLogs(
+        date,
+        request.authUser!.id,
+        request.authUser!.role,
+        executiveId ? { executiveId } : undefined,
+      );
+      response.json({ logs });
     },
   );
 
@@ -253,7 +318,7 @@ export function createFieldOpsRouter(authService: AuthService): Router {
   router.get(
     '/field-visits',
     requireAuth,
-    requireRole('ADMIN', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE'),
+    requireRole('ADMIN', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE', 'EXECUTIVE'),
     async (request, response) => {
       const { status, date, executiveId, managerId, teamId } = request.query as Record<
         string,
@@ -283,7 +348,7 @@ export function createFieldOpsRouter(authService: AuthService): Router {
   router.get(
     '/field-visits/:id',
     requireAuth,
-    requireRole('ADMIN', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE'),
+    requireRole('ADMIN', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE', 'EXECUTIVE'),
     async (request, response) => {
       const visit = await service.getFieldVisit(
         String(request.params.id),
