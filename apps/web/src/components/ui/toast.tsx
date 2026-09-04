@@ -59,16 +59,32 @@ export const toast = {
     notifySubscribers();
     return id;
   },
-  success: (title: string, description?: string | undefined, duration?: number | undefined): string => {
+  success: (
+    title: string,
+    description?: string | undefined,
+    duration?: number | undefined,
+  ): string => {
     return toast.show({ type: 'success', title, description, duration });
   },
-  error: (title: string, description?: string | undefined, duration?: number | undefined): string => {
+  error: (
+    title: string,
+    description?: string | undefined,
+    duration?: number | undefined,
+  ): string => {
     return toast.show({ type: 'error', title, description, duration });
   },
-  info: (title: string, description?: string | undefined, duration?: number | undefined): string => {
+  info: (
+    title: string,
+    description?: string | undefined,
+    duration?: number | undefined,
+  ): string => {
     return toast.show({ type: 'info', title, description, duration });
   },
-  warning: (title: string, description?: string | undefined, duration?: number | undefined): string => {
+  warning: (
+    title: string,
+    description?: string | undefined,
+    duration?: number | undefined,
+  ): string => {
     return toast.show({ type: 'warning', title, description, duration });
   },
   dismiss: (id: string) => {

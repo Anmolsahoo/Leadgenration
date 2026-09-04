@@ -48,7 +48,10 @@ function CreateManagerModal({
       onCreated(data.rawCode, data.manager.displayName);
     },
     onError: (err) => {
-      toast.error('Creation Failed', err instanceof Error ? err.message : 'Could not create manager.');
+      toast.error(
+        'Creation Failed',
+        err instanceof Error ? err.message : 'Could not create manager.',
+      );
     },
   });
 

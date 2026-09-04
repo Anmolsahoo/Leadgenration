@@ -18,7 +18,6 @@ interface LeadMapProps {
   onSelectBusiness?: ((id: string) => void) | undefined;
 }
 
-
 function MapController({ selectedBusiness }: { selectedBusiness: BusinessResult | undefined }) {
   const map = useMap();
 

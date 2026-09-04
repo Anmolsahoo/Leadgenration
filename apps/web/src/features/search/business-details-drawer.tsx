@@ -6,6 +6,7 @@ import { Input } from '../../components/ui/input';
 import { toast } from '../../components/ui/toast';
 import { copyToClipboard } from '../../lib/clipboard';
 import { formatDistance } from './map-utils';
+import { PhoneActionDropdown } from './phone-action-dropdown';
 
 function websiteUrl(value: string): string {
   return /^https?:\/\//i.test(value) ? value : `https://${value}`;
@@ -124,13 +125,7 @@ export function BusinessDetailsDrawer({
           <Detail label="Search Date" value={new Date(business.searchDate).toLocaleString()} />
         </Section>
         <div className="mt-7 grid gap-2 sm:grid-cols-2">
-          <Button
-            disabled={!business.phone}
-            onClick={() => void copyToClipboard(business.phone, 'Phone Number')}
-            variant="outline"
-          >
-            Copy Phone
-          </Button>
+          <PhoneActionDropdown businessName={business.name} phone={business.phone} />
           <Button
             disabled={!business.email}
             onClick={() => void copyToClipboard(business.email, 'Email Address')}
@@ -155,9 +150,7 @@ export function BusinessDetailsDrawer({
                 href={websiteUrl(business.website)}
                 rel="noreferrer"
                 target="_blank"
-                onClick={() =>
-                  toast.info('Opening Website', `Opening ${business.website}`)
-                }
+                onClick={() => toast.info('Opening Website', `Opening ${business.website}`)}
               >
                 <ExternalLink className="h-4 w-4" />
                 Visit Website
@@ -171,9 +164,7 @@ export function BusinessDetailsDrawer({
               href={mapsQuery}
               rel="noreferrer"
               target="_blank"
-              onClick={() =>
-                toast.info('Opening Google Maps', `Navigating to ${business.name}...`)
-              }
+              onClick={() => toast.info('Opening Google Maps', `Navigating to ${business.name}...`)}
             >
               <MapPin className="h-4 w-4" />
               View on Google Maps
@@ -215,10 +206,7 @@ export function BusinessDetailsDrawer({
               }
             }}
           />
-          <Button
-            disabled={!note.trim()}
-            onClick={() => void handleAddNote()}
-          >
+          <Button disabled={!note.trim()} onClick={() => void handleAddNote()}>
             Add Note
           </Button>
         </div>

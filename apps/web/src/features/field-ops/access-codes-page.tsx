@@ -43,7 +43,10 @@ export function AccessCodesPage() {
       void queryClient.invalidateQueries({ queryKey: ['access-codes'] });
     },
     onError: (err) => {
-      toast.error('Creation Failed', err instanceof Error ? err.message : 'Could not create access code.');
+      toast.error(
+        'Creation Failed',
+        err instanceof Error ? err.message : 'Could not create access code.',
+      );
     },
   });
 
@@ -57,7 +60,10 @@ export function AccessCodesPage() {
       void queryClient.invalidateQueries({ queryKey: ['access-codes'] });
     },
     onError: (err) => {
-      toast.error('Update Failed', err instanceof Error ? err.message : 'Could not update access code.');
+      toast.error(
+        'Update Failed',
+        err instanceof Error ? err.message : 'Could not update access code.',
+      );
     },
   });
 
@@ -69,7 +75,10 @@ export function AccessCodesPage() {
       void queryClient.invalidateQueries({ queryKey: ['access-codes'] });
     },
     onError: (err) => {
-      toast.error('Regeneration Failed', err instanceof Error ? err.message : 'Could not regenerate code.');
+      toast.error(
+        'Regeneration Failed',
+        err instanceof Error ? err.message : 'Could not regenerate code.',
+      );
     },
   });
 

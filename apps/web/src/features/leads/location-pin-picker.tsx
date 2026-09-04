@@ -118,7 +118,10 @@ export function LocationPinPicker({ latitude, longitude, onChange }: LocationPin
 
       {geoError ? <p className="text-xs text-rose-400">{geoError}</p> : null}
       <p className="text-xs text-slate-400">
-        💡 {hasGoogleKey ? 'Click or drag the pin on the Google Map to pinpoint location.' : 'GPS location pin centered at coordinates. Click "Use My Location" to detect GPS.'}
+        💡{' '}
+        {hasGoogleKey
+          ? 'Click or drag the pin on the Google Map to pinpoint location.'
+          : 'GPS location pin centered at coordinates. Click "Use My Location" to detect GPS.'}
       </p>
     </div>
   );

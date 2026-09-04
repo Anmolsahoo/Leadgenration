@@ -264,10 +264,7 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
                 type="button"
                 className="flex items-center gap-2 text-slate-300 hover:text-white text-left transition"
                 onClick={() =>
-                  void copyToClipboard(
-                    lead.business.phone || lead.business.mobile,
-                    'Phone Number',
-                  )
+                  void copyToClipboard(lead.business.phone || lead.business.mobile, 'Phone Number')
                 }
                 title="Click to copy phone"
               >

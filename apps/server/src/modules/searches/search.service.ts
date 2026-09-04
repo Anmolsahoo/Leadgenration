@@ -130,45 +130,6 @@ export class SearchService {
           .lean()
           .exec(),
         SearchPlaceModel.countDocuments(filter).exec(),
-<<<<<<< HEAD
-        SavedLeadModel.countDocuments({
-          ...(user?.role === 'ADMIN' ? {} : { userId }),
-          sourceSearchId: id,
-        }).exec(),
-      ]);
-      withPhone = summaryStats.withPhone ?? 0;
-      withWebsite = summaryStats.withWebsite ?? 0;
-      withEmail = summaryStats.withEmail ?? 0;
-      withFullAddress = summaryStats.withFullAddress ?? 0;
-    } else {
-      [documents, total, withPhone, withWebsite, withEmail, withFullAddress, savedLeads] =
-        await Promise.all([
-          SearchPlaceModel.find(filter)
-            .sort(sort)
-            .skip((query.page - 1) * query.limit)
-            .limit(query.limit)
-            .lean()
-            .exec(),
-          SearchPlaceModel.countDocuments(filter).exec(),
-          SearchPlaceModel.countDocuments({
-            $and: [filter, { 'providerSnapshot.phone': mongoose.trusted({ $nin: [null, ''] }) }],
-          }).exec(),
-          SearchPlaceModel.countDocuments({
-            $and: [filter, { 'providerSnapshot.website': mongoose.trusted({ $nin: [null, ''] }) }],
-          }).exec(),
-          SearchPlaceModel.countDocuments({
-            $and: [filter, { 'providerSnapshot.email': mongoose.trusted({ $nin: [null, ''] }) }],
-          }).exec(),
-          SearchPlaceModel.countDocuments({
-            $and: [filter, fullAddressCondition],
-          }).exec(),
-          SavedLeadModel.countDocuments({
-            ...(user?.role === 'ADMIN' ? {} : { userId }),
-            sourceSearchId: id,
-          }).exec(),
-        ]);
-    }
-=======
         SearchPlaceModel.countDocuments({
           $and: [filter, { 'providerSnapshot.phone': mongoose.trusted({ $nin: [null, ''] }) }],
         }).exec(),
@@ -181,9 +142,11 @@ export class SearchService {
         SearchPlaceModel.countDocuments({
           $and: [filter, fullAddressCondition],
         }).exec(),
-        SavedLeadModel.countDocuments({ userId, sourceSearchId: id }).exec(),
+        SavedLeadModel.countDocuments({
+          ...(user?.role === 'ADMIN' ? {} : { userId }),
+          sourceSearchId: id,
+        }).exec(),
       ]);
->>>>>>> e2e0d97 (change in find lead toast msg)
 
     const identities = documents.map((document) => ({
       provider: document.provider,
@@ -234,8 +197,8 @@ export class SearchService {
           parsed.scale && parsed.scale !== 'Unknown' && parsed.scale !== 'Any Scale'
             ? parsed.scale
             : resolvedScale !== 'Any Scale'
-            ? resolvedScale
-            : 'Unknown',
+              ? resolvedScale
+              : 'Unknown',
         dataQuality: calculateDataQuality(parsed),
         crmStatus: lead?.status ?? 'NEW',
         notes: lead

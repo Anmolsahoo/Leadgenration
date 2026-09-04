@@ -821,11 +821,15 @@ export class FieldOpsService {
     const cleanId = (input.executiveId || actorId).trim();
 
     if (isValidObjectId(cleanId)) {
-      executive = (await UserModel.findOne({ _id: cleanId }).lean().exec()) as unknown as ManagerUserDoc | null;
+      executive = (await UserModel.findOne({ _id: cleanId })
+        .lean()
+        .exec()) as unknown as ManagerUserDoc | null;
     }
 
     if (!executive && isValidObjectId(actorId)) {
-      executive = (await UserModel.findById(actorId).lean().exec()) as unknown as ManagerUserDoc | null;
+      executive = (await UserModel.findById(actorId)
+        .lean()
+        .exec()) as unknown as ManagerUserDoc | null;
     }
 
     if (!executive) {
@@ -1268,7 +1272,9 @@ export class FieldOpsService {
     const scopedLogs = logs.filter((log) => allowedVisitIds.has(String(log.visitId))).slice(0, 100);
     const userIds = [
       ...new Set(
-        scopedLogs.flatMap((log) => [log.performedBy, log.targetUserId].filter(Boolean).map(String)),
+        scopedLogs.flatMap((log) =>
+          [log.performedBy, log.targetUserId].filter(Boolean).map(String),
+        ),
       ),
     ];
     const users = userIds.length
@@ -1325,8 +1331,13 @@ export class FieldOpsService {
 
   public async getFieldVisitStats(actorId: string, actorRole: string): Promise<FieldVisitStats> {
     const query: Record<string, unknown> = {};
-    if (actorRole === 'FIELD_EXECUTIVE' || actorRole === 'EXECUTIVE') query.executiveId = new Types.ObjectId(actorId);
-    else if (actorRole === 'USER') query.$or = [{ createdBy: new Types.ObjectId(actorId) }, { executiveId: new Types.ObjectId(actorId) }];
+    if (actorRole === 'FIELD_EXECUTIVE' || actorRole === 'EXECUTIVE')
+      query.executiveId = new Types.ObjectId(actorId);
+    else if (actorRole === 'USER')
+      query.$or = [
+        { createdBy: new Types.ObjectId(actorId) },
+        { executiveId: new Types.ObjectId(actorId) },
+      ];
     else if (actorRole === 'LEAD_EXECUTIVE_MANAGER') query.managerId = new Types.ObjectId(actorId);
 
     const now = new Date();

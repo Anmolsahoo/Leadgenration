@@ -93,7 +93,8 @@ export function DashboardPage() {
               Welcome back, {user?.displayName || 'User'}
             </h1>
             <p className="mt-1.5 text-xs sm:text-sm text-slate-400">
-              Real-time summary of saved leads, assigned managers, scheduled site meetings & field visits.
+              Real-time summary of saved leads, assigned managers, scheduled site meetings & field
+              visits.
             </p>
           </div>
 
@@ -120,7 +121,9 @@ export function DashboardPage() {
               key={label}
               className="rounded-2xl border border-white/10 bg-slate-900/60 p-4 sm:p-5 backdrop-blur shadow-lg flex items-center gap-3.5"
             >
-              <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${colorClass}`}>
+              <div
+                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${colorClass}`}
+              >
                 <Icon className="h-5 w-5" />
               </div>
               <div>
@@ -189,7 +192,9 @@ export function DashboardPage() {
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <h3 className="font-bold text-sm text-white truncate">{lead.business.name}</h3>
+                      <h3 className="font-bold text-sm text-white truncate">
+                        {lead.business.name}
+                      </h3>
                       <p className="text-xs text-slate-400 truncate">
                         {lead.business.category} • {lead.business.type}
                       </p>
@@ -229,7 +234,9 @@ export function DashboardPage() {
               {savedLeads.length === 0 && (
                 <div className="rounded-2xl border border-dashed border-white/10 p-8 text-center space-y-3">
                   <p className="text-sm font-semibold text-white">No saved leads found yet</p>
-                  <p className="text-xs text-slate-400">Search for local businesses and click Save Lead to track them here.</p>
+                  <p className="text-xs text-slate-400">
+                    Search for local businesses and click Save Lead to track them here.
+                  </p>
                   <Button asChild size="sm">
                     <Link to="/search">Find Leads Now</Link>
                   </Button>
@@ -270,7 +277,8 @@ export function DashboardPage() {
                         {visit.leadName || visit.purpose || 'Client Visit'}
                       </h3>
                       <p className="text-xs text-sky-300 font-medium">
-                        🗓️ {visit.scheduledDate} {visit.scheduledTime ? `at ${visit.scheduledTime}` : ''}
+                        🗓️ {visit.scheduledDate}{' '}
+                        {visit.scheduledTime ? `at ${visit.scheduledTime}` : ''}
                       </p>
                     </div>
                     <span className="rounded-full bg-blue-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-blue-400 border border-blue-500/20 shrink-0">
@@ -297,7 +305,9 @@ export function DashboardPage() {
               {upcomingVisits.length === 0 && (
                 <div className="rounded-2xl border border-dashed border-white/10 p-8 text-center space-y-3">
                   <p className="text-sm font-semibold text-white">No upcoming meetings scheduled</p>
-                  <p className="text-xs text-slate-400">Schedule in-person site visits and meetings from the Field Ops Hub.</p>
+                  <p className="text-xs text-slate-400">
+                    Schedule in-person site visits and meetings from the Field Ops Hub.
+                  </p>
                   <Button asChild size="sm">
                     <Link to="/field-ops">Schedule Meeting</Link>
                   </Button>
@@ -314,9 +324,12 @@ export function DashboardPage() {
               <ShieldCheck className="h-5 w-5" />
             </span>
             <div>
-              <h2 className="text-sm font-semibold text-white">Automated Real-Time Synchronization Active</h2>
+              <h2 className="text-sm font-semibold text-white">
+                Automated Real-Time Synchronization Active
+              </h2>
               <p className="mt-0.5 text-xs text-slate-400">
-                All saved leads, assigned managers, follow-ups, and scheduled site meetings update dynamically across your workspace.
+                All saved leads, assigned managers, follow-ups, and scheduled site meetings update
+                dynamically across your workspace.
               </p>
               <p className="mt-2 text-xs font-mono text-slate-300">{user?.email}</p>
             </div>

@@ -168,7 +168,10 @@ export function FieldVisitsPage() {
       void queryClient.invalidateQueries({ queryKey: ['activity-logs'] });
     },
     onError: (err) => {
-      toast.error('Scheduling Failed', err instanceof Error ? err.message : 'Could not schedule visit.');
+      toast.error(
+        'Scheduling Failed',
+        err instanceof Error ? err.message : 'Could not schedule visit.',
+      );
     },
   });
 
@@ -185,7 +188,10 @@ export function FieldVisitsPage() {
       void queryClient.invalidateQueries({ queryKey: ['activity-logs'] });
     },
     onError: (err) => {
-      toast.error('Completion Failed', err instanceof Error ? err.message : 'Could not complete visit.');
+      toast.error(
+        'Completion Failed',
+        err instanceof Error ? err.message : 'Could not complete visit.',
+      );
     },
   });
 
@@ -199,7 +205,10 @@ export function FieldVisitsPage() {
       void queryClient.invalidateQueries({ queryKey: ['activity-logs'] });
     },
     onError: (err) => {
-      toast.error('Approval Failed', err instanceof Error ? err.message : 'Could not approve visit.');
+      toast.error(
+        'Approval Failed',
+        err instanceof Error ? err.message : 'Could not approve visit.',
+      );
     },
   });
 
@@ -213,7 +222,10 @@ export function FieldVisitsPage() {
       void queryClient.invalidateQueries({ queryKey: ['activity-logs'] });
     },
     onError: (err) => {
-      toast.error('Cancellation Failed', err instanceof Error ? err.message : 'Could not cancel visit.');
+      toast.error(
+        'Cancellation Failed',
+        err instanceof Error ? err.message : 'Could not cancel visit.',
+      );
     },
   });
 

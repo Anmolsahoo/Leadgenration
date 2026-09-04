@@ -221,7 +221,9 @@ export function FieldOpsOverviewPage() {
   const [showManualLeadModal, setShowManualLeadModal] = useState(false);
   const [showActivityFeed, setShowActivityFeed] = useState(true);
   const [completingVisitId, setCompletingVisitId] = useState<string | null>(null);
-  const [completionNotesInput, setCompletionNotesInput] = useState<string>('Visit completed successfully.');
+  const [completionNotesInput, setCompletionNotesInput] = useState<string>(
+    'Visit completed successfully.',
+  );
   const year = currentMonthDate.getFullYear();
   const month = currentMonthDate.getMonth();
 
@@ -389,7 +391,10 @@ export function FieldOpsOverviewPage() {
       void queryClient.invalidateQueries({ queryKey: ['activity-logs'] });
     },
     onError: (err) => {
-      toast.error('Schedule Failed', err instanceof Error ? err.message : 'Could not schedule field visit.');
+      toast.error(
+        'Schedule Failed',
+        err instanceof Error ? err.message : 'Could not schedule field visit.',
+      );
     },
   });
 
@@ -404,7 +409,10 @@ export function FieldOpsOverviewPage() {
       void queryClient.invalidateQueries({ queryKey: ['field-visit-stats'] });
     },
     onError: (err) => {
-      toast.error('Completion Failed', err instanceof Error ? err.message : 'Could not complete visit.');
+      toast.error(
+        'Completion Failed',
+        err instanceof Error ? err.message : 'Could not complete visit.',
+      );
     },
   });
 
@@ -416,7 +424,10 @@ export function FieldOpsOverviewPage() {
       void queryClient.invalidateQueries({ queryKey: ['field-visit-stats'] });
     },
     onError: (err) => {
-      toast.error('Approval Failed', err instanceof Error ? err.message : 'Could not approve visit.');
+      toast.error(
+        'Approval Failed',
+        err instanceof Error ? err.message : 'Could not approve visit.',
+      );
     },
   });
 
@@ -811,7 +822,8 @@ export function FieldOpsOverviewPage() {
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              Active & Scheduled ({selectedDayVisits.filter((v) => v.status !== 'COMPLETED').length})
+              Active & Scheduled ({selectedDayVisits.filter((v) => v.status !== 'COMPLETED').length}
+              )
             </button>
             <button
               type="button"
@@ -822,22 +834,30 @@ export function FieldOpsOverviewPage() {
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              📁 Completed Folder ({selectedDayVisits.filter((v) => v.status === 'COMPLETED').length})
+              📁 Completed Folder (
+              {selectedDayVisits.filter((v) => v.status === 'COMPLETED').length})
             </button>
           </div>
 
           {/* Visits List for the Date */}
           <div className="space-y-3 max-h-[500px] overflow-y-auto pr-1">
             {selectedDayVisits
-              .filter((v) => (folderTab === 'completed' ? v.status === 'COMPLETED' : v.status !== 'COMPLETED'))
+              .filter((v) =>
+                folderTab === 'completed' ? v.status === 'COMPLETED' : v.status !== 'COMPLETED',
+              )
               .map((visit) => {
                 const status = statusConfig[visit.status] || statusConfig.PENDING;
                 const StatusIcon = status.icon;
                 const linkedLead = savedLeads.find((l) => l.id === visit.leadId);
-                const leadName = linkedLead?.business.name || visit.leadName || visit.purpose || 'Client Visit';
+                const leadName =
+                  linkedLead?.business.name || visit.leadName || visit.purpose || 'Client Visit';
                 const leadCategory = linkedLead?.business.category;
                 const leadPhone = linkedLead?.business.phone;
-                const managerName = linkedLead?.assignedPerson || linkedLead?.assignedToName || visit.managerName || visit.teamName;
+                const managerName =
+                  linkedLead?.assignedPerson ||
+                  linkedLead?.assignedToName ||
+                  visit.managerName ||
+                  visit.teamName;
 
                 return (
                   <div
@@ -847,9 +867,7 @@ export function FieldOpsOverviewPage() {
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <p className="font-semibold text-sm text-white truncate">
-                            {leadName}
-                          </p>
+                          <p className="font-semibold text-sm text-white truncate">{leadName}</p>
                           {leadCategory && (
                             <span className="rounded-md bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-medium text-sky-300 border border-sky-500/20">
                               {leadCategory}
@@ -857,7 +875,9 @@ export function FieldOpsOverviewPage() {
                           )}
                         </div>
                         {visit.purpose && visit.purpose !== leadName && (
-                          <p className="text-[11px] text-slate-400 truncate mt-0.5">{visit.purpose}</p>
+                          <p className="text-[11px] text-slate-400 truncate mt-0.5">
+                            {visit.purpose}
+                          </p>
                         )}
                       </div>
                       <span
@@ -875,7 +895,8 @@ export function FieldOpsOverviewPage() {
                         <Calendar className="h-3.5 w-3.5 text-sky-400 shrink-0" />
                         <span className="text-slate-400 text-[11px]">Visit Date:</span>
                         <span className="font-medium text-sky-300 truncate text-[11px]">
-                          {visit.scheduledDate} {visit.scheduledTime ? `(${visit.scheduledTime})` : ''}
+                          {visit.scheduledDate}{' '}
+                          {visit.scheduledTime ? `(${visit.scheduledTime})` : ''}
                         </span>
                       </div>
 
@@ -987,16 +1008,17 @@ export function FieldOpsOverviewPage() {
                         Time: {visit.scheduledTime || 'Full Day'}
                       </span>
                       <div className="flex items-center gap-2">
-                        {visit.status === 'PENDING_APPROVAL' && (role === 'ADMIN' || role === 'LEAD_EXECUTIVE_MANAGER') && (
-                          <button
-                            type="button"
-                            disabled={approveVisitMutation.isPending}
-                            onClick={() => approveVisitMutation.mutate(visit.id)}
-                            className="rounded-lg bg-amber-500/20 border border-amber-500/30 px-2.5 py-1 text-[11px] font-semibold text-amber-300 hover:bg-amber-500/30 transition"
-                          >
-                            ✓ Approve Visit
-                          </button>
-                        )}
+                        {visit.status === 'PENDING_APPROVAL' &&
+                          (role === 'ADMIN' || role === 'LEAD_EXECUTIVE_MANAGER') && (
+                            <button
+                              type="button"
+                              disabled={approveVisitMutation.isPending}
+                              onClick={() => approveVisitMutation.mutate(visit.id)}
+                              className="rounded-lg bg-amber-500/20 border border-amber-500/30 px-2.5 py-1 text-[11px] font-semibold text-amber-300 hover:bg-amber-500/30 transition"
+                            >
+                              ✓ Approve Visit
+                            </button>
+                          )}
                         {visit.status !== 'COMPLETED' && completingVisitId !== visit.id && (
                           <button
                             type="button"
@@ -1124,7 +1146,8 @@ export function FieldOpsOverviewPage() {
             <div className="overflow-y-auto p-4 sm:p-6 space-y-4 flex-1">
               <div>
                 <label className="text-xs sm:text-sm font-medium text-slate-300">
-                  Select Saved Lead <span className="text-slate-500 font-normal">(Optional Auto-Fill)</span>
+                  Select Saved Lead{' '}
+                  <span className="text-slate-500 font-normal">(Optional Auto-Fill)</span>
                 </label>
                 <SelectDropdown
                   value={scheduleForm.leadId || 'none'}
@@ -1138,7 +1161,9 @@ export function FieldOpsOverviewPage() {
                     setScheduleForm((f) => ({
                       ...f,
                       leadId: lead.id,
-                      visitAddress: lead.business.address.fullAddress || `${lead.business.name}, ${lead.business.address.city || ''}`,
+                      visitAddress:
+                        lead.business.address.fullAddress ||
+                        `${lead.business.name}, ${lead.business.address.city || ''}`,
                       latitude: lead.business.latitude,
                       longitude: lead.business.longitude,
                       purpose: `In-Person Visit: ${lead.business.name}`,
@@ -1170,9 +1195,7 @@ export function FieldOpsOverviewPage() {
                   placeholder="e.g. Plot 42, Janpath Road, Saheed Nagar, Bhubaneswar"
                   className="mt-1.5 w-full rounded-xl border border-white/10 bg-white/[.05] px-3.5 py-2 sm:py-2.5 text-xs sm:text-sm text-white placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
                   value={scheduleForm.visitAddress ?? ''}
-                  onChange={(e) =>
-                    setScheduleForm((f) => ({ ...f, visitAddress: e.target.value }))
-                  }
+                  onChange={(e) => setScheduleForm((f) => ({ ...f, visitAddress: e.target.value }))}
                 />
               </div>
 
