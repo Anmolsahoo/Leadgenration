@@ -107,21 +107,7 @@ export class SearchService {
       'providerSnapshot.address.pincode': mongoose.trusted({ $nin: [null, ''] }),
     };
 
-    let documents: Array<{
-      provider: 'GOOGLE' | 'OPENSTREETMAP';
-      providerPlaceId: string;
-      distanceMeters: number;
-      leadScore: number;
-      providerSnapshot: unknown;
-    }> = [];
-    let total = 0;
-    let withPhone = 0;
-    let withWebsite = 0;
-    let withEmail = 0;
-    let withFullAddress = 0;
-    let savedLeads = 0;
-
-    [documents, total, withPhone, withWebsite, withEmail, withFullAddress, savedLeads] =
+    const [documents, total, withPhone, withWebsite, withEmail, withFullAddress, savedLeads] =
       await Promise.all([
         SearchPlaceModel.find(filter)
           .sort(sort)
@@ -130,45 +116,6 @@ export class SearchService {
           .lean()
           .exec(),
         SearchPlaceModel.countDocuments(filter).exec(),
-<<<<<<< HEAD
-        SavedLeadModel.countDocuments({
-          ...(user?.role === 'ADMIN' ? {} : { userId }),
-          sourceSearchId: id,
-        }).exec(),
-      ]);
-      withPhone = summaryStats.withPhone ?? 0;
-      withWebsite = summaryStats.withWebsite ?? 0;
-      withEmail = summaryStats.withEmail ?? 0;
-      withFullAddress = summaryStats.withFullAddress ?? 0;
-    } else {
-      [documents, total, withPhone, withWebsite, withEmail, withFullAddress, savedLeads] =
-        await Promise.all([
-          SearchPlaceModel.find(filter)
-            .sort(sort)
-            .skip((query.page - 1) * query.limit)
-            .limit(query.limit)
-            .lean()
-            .exec(),
-          SearchPlaceModel.countDocuments(filter).exec(),
-          SearchPlaceModel.countDocuments({
-            $and: [filter, { 'providerSnapshot.phone': mongoose.trusted({ $nin: [null, ''] }) }],
-          }).exec(),
-          SearchPlaceModel.countDocuments({
-            $and: [filter, { 'providerSnapshot.website': mongoose.trusted({ $nin: [null, ''] }) }],
-          }).exec(),
-          SearchPlaceModel.countDocuments({
-            $and: [filter, { 'providerSnapshot.email': mongoose.trusted({ $nin: [null, ''] }) }],
-          }).exec(),
-          SearchPlaceModel.countDocuments({
-            $and: [filter, fullAddressCondition],
-          }).exec(),
-          SavedLeadModel.countDocuments({
-            ...(user?.role === 'ADMIN' ? {} : { userId }),
-            sourceSearchId: id,
-          }).exec(),
-        ]);
-    }
-=======
         SearchPlaceModel.countDocuments({
           $and: [filter, { 'providerSnapshot.phone': mongoose.trusted({ $nin: [null, ''] }) }],
         }).exec(),
@@ -181,9 +128,11 @@ export class SearchService {
         SearchPlaceModel.countDocuments({
           $and: [filter, fullAddressCondition],
         }).exec(),
-        SavedLeadModel.countDocuments({ userId, sourceSearchId: id }).exec(),
+        SavedLeadModel.countDocuments({
+          ...(user?.role === 'ADMIN' ? {} : { userId }),
+          sourceSearchId: id,
+        }).exec(),
       ]);
->>>>>>> e2e0d97 (change in find lead toast msg)
 
     const identities = documents.map((document) => ({
       provider: document.provider,

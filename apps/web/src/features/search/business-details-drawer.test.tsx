@@ -168,4 +168,49 @@ describe('BusinessDetailsDrawer Buttons & Toasts', () => {
 
     expect(handleAddNote).toHaveBeenCalledWith('High interest in annual plan');
   });
+
+  it('calls onClose when clicking the top Back button or bottom Back button', () => {
+    const handleClose = vi.fn();
+    render(
+      <ToastProvider>
+        <BusinessDetailsDrawer
+          business={mockBusiness}
+          enriching={false}
+          onClose={handleClose}
+          onEnrich={vi.fn()}
+          onSave={vi.fn()}
+          onAddNote={vi.fn()}
+          onChangeStatus={vi.fn()}
+        />
+      </ToastProvider>,
+    );
+
+    const topBackBtn = screen.getByRole('button', { name: /back to results/i });
+    fireEvent.click(topBackBtn);
+    expect(handleClose).toHaveBeenCalledTimes(1);
+
+    const bottomBackBtn = screen.getByRole('button', { name: /back to search results/i });
+    fireEvent.click(bottomBackBtn);
+    expect(handleClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('calls onClose when pressing Escape key', () => {
+    const handleClose = vi.fn();
+    render(
+      <ToastProvider>
+        <BusinessDetailsDrawer
+          business={mockBusiness}
+          enriching={false}
+          onClose={handleClose}
+          onEnrich={vi.fn()}
+          onSave={vi.fn()}
+          onAddNote={vi.fn()}
+          onChangeStatus={vi.fn()}
+        />
+      </ToastProvider>,
+    );
+
+    fireEvent.keyDown(window, { key: 'Escape', code: 'Escape' });
+    expect(handleClose).toHaveBeenCalledOnce();
+  });
 });

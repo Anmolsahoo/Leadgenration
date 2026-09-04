@@ -1,5 +1,5 @@
 import type { DashboardSummary } from '@leadsphere/contracts';
-import mongoose, { Types } from 'mongoose';
+import { Types } from 'mongoose';
 import { SavedLeadModel } from '../leads/saved-lead.model.js';
 import { SearchModel } from '../searches/search.model.js';
 import { SearchPlaceModel } from '../searches/search-place.model.js';
