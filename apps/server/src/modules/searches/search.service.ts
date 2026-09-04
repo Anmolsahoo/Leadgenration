@@ -82,7 +82,12 @@ export class SearchService {
     // provider snapshots created before those normalized fields were introduced.
     if (query.category === resolvedCategory) delete filter['providerSnapshot.category'];
     if (query.type === resolvedType) delete filter['providerSnapshot.type'];
-    if (query.scale === resolvedScale) delete filter['providerSnapshot.scale'];
+    const targetScale = query.scale || resolvedScale;
+    if (targetScale && targetScale !== 'Any Scale' && targetScale !== 'Unknown') {
+      filter['providerSnapshot.scale'] = targetScale;
+    } else {
+      delete filter['providerSnapshot.scale'];
+    }
     if (query.crmStatus && query.crmStatus !== 'all') {
       const matchingLeads = await SavedLeadModel.find({
         ...(user?.role === 'ADMIN' ? {} : { userId }),
@@ -102,23 +107,6 @@ export class SearchService {
       'providerSnapshot.address.pincode': mongoose.trusted({ $nin: [null, ''] }),
     };
 
-    const hasCustomFilter =
-      Boolean(query.name?.trim()) ||
-      Boolean(query.category?.trim()) ||
-      Boolean(query.type?.trim()) ||
-      Boolean(query.scale?.trim()) ||
-      Boolean(query.city?.trim()) ||
-      Boolean(query.district?.trim()) ||
-      Boolean(query.state?.trim()) ||
-      Boolean(query.pincode?.trim()) ||
-      query.maxDistanceMeters !== undefined ||
-      query.minLeadScore !== undefined ||
-      query.minDataQuality !== undefined ||
-      (query.contact && query.contact !== 'all') ||
-      (query.website && query.website !== 'all') ||
-      (query.addressQuality && query.addressQuality !== 'all') ||
-      (query.crmStatus && query.crmStatus !== 'all');
-
     let documents: Array<{
       provider: 'GOOGLE' | 'OPENSTREETMAP';
       providerPlaceId: string;
@@ -133,19 +121,8 @@ export class SearchService {
     let withFullAddress = 0;
     let savedLeads = 0;
 
-    const summaryStats = (
-      search as {
-        summaryStats?: {
-          withPhone?: number;
-          withWebsite?: number;
-          withEmail?: number;
-          withFullAddress?: number;
-        };
-      }
-    ).summaryStats;
-
-    if (!hasCustomFilter && summaryStats) {
-      [documents, total, savedLeads] = await Promise.all([
+    [documents, total, withPhone, withWebsite, withEmail, withFullAddress, savedLeads] =
+      await Promise.all([
         SearchPlaceModel.find(filter)
           .sort(sort)
           .skip((query.page - 1) * query.limit)
@@ -153,6 +130,7 @@ export class SearchService {
           .lean()
           .exec(),
         SearchPlaceModel.countDocuments(filter).exec(),
+<<<<<<< HEAD
         SavedLeadModel.countDocuments({
           ...(user?.role === 'ADMIN' ? {} : { userId }),
           sourceSearchId: id,
@@ -190,6 +168,22 @@ export class SearchService {
           }).exec(),
         ]);
     }
+=======
+        SearchPlaceModel.countDocuments({
+          $and: [filter, { 'providerSnapshot.phone': mongoose.trusted({ $nin: [null, ''] }) }],
+        }).exec(),
+        SearchPlaceModel.countDocuments({
+          $and: [filter, { 'providerSnapshot.website': mongoose.trusted({ $nin: [null, ''] }) }],
+        }).exec(),
+        SearchPlaceModel.countDocuments({
+          $and: [filter, { 'providerSnapshot.email': mongoose.trusted({ $nin: [null, ''] }) }],
+        }).exec(),
+        SearchPlaceModel.countDocuments({
+          $and: [filter, fullAddressCondition],
+        }).exec(),
+        SavedLeadModel.countDocuments({ userId, sourceSearchId: id }).exec(),
+      ]);
+>>>>>>> e2e0d97 (change in find lead toast msg)
 
     const identities = documents.map((document) => ({
       provider: document.provider,
@@ -236,7 +230,12 @@ export class SearchService {
           parsed.type === 'Business'
             ? humanizeType(search.businessType ?? 'Business')
             : parsed.type,
-        scale: resolvedScale ?? parsed.scale ?? 'Unknown',
+        scale:
+          parsed.scale && parsed.scale !== 'Unknown' && parsed.scale !== 'Any Scale'
+            ? parsed.scale
+            : resolvedScale !== 'Any Scale'
+            ? resolvedScale
+            : 'Unknown',
         dataQuality: calculateDataQuality(parsed),
         crmStatus: lead?.status ?? 'NEW',
         notes: lead
@@ -271,7 +270,7 @@ export class SearchService {
       summary: {
         discovered: search.placesDiscovered,
         duplicatesRemoved: search.duplicatesRemoved,
-        withinRadius: search.withinRadius,
+        withinRadius: total,
         withPhone,
         withWebsite,
         withoutWebsite: Math.max(0, total - withWebsite),

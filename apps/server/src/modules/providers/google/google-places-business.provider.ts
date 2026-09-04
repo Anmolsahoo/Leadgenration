@@ -1,6 +1,6 @@
 import type { BusinessAddress, BusinessResult } from '@leadsphere/contracts';
 import { env } from '../../../config/env.js';
-import { calculateLeadScore } from '../../leads/lead-scoring.service.js';
+import { calculateLeadScore, calculateBusinessScale } from '../../leads/lead-scoring.service.js';
 import { AppError } from '../../../shared/errors/app-error.js';
 import type { BusinessDataProvider, BusinessSearchParameters } from '../business-data-provider.js';
 
@@ -196,6 +196,10 @@ export class GooglePlacesBusinessProvider implements BusinessDataProvider {
       openingHours,
     };
 
+    const reviewCount = place.userRatingCount || 0;
+    const rating = place.rating || 0;
+    const scale = calculateBusinessScale({ reviewCount, branchCount: 1, employeeCount: 0 });
+
     const dataQuality = this.calculateQuality(rawData);
     const partialResult = {
       id: `google_${place.id || Math.random().toString(36).substring(2, 9)}`,
@@ -204,7 +208,11 @@ export class GooglePlacesBusinessProvider implements BusinessDataProvider {
       name: rawData.name,
       category: rawData.category,
       type: rawData.type,
-      scale: 'Any Scale' as const,
+      scale,
+      reviewCount,
+      rating,
+      employeeCount: 0,
+      branchCount: 1,
       phone,
       mobile: null,
       website,

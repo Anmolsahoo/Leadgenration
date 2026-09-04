@@ -11,6 +11,7 @@ import {
 import type { CreateTeamRequest, CreateFieldExecutiveRequest, Team } from '@leadsphere/contracts';
 import { useCurrentUser } from '../auth/auth-hooks';
 import { SelectDropdown } from '../../components/ui/select-dropdown';
+import { toast } from '../../components/ui/toast';
 
 function generateSecurePassword(): string {
   const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -61,7 +62,11 @@ export function TeamsPage() {
     mutationFn: createTeam,
     onSuccess: () => {
       setShowCreate(false);
+      toast.success('Team Created', 'The new team has been created successfully.');
       void queryClient.invalidateQueries({ queryKey: ['teams'] });
+    },
+    onError: (err) => {
+      toast.error('Team Creation Failed', err instanceof Error ? err.message : 'Could not create team.');
     },
   });
 
@@ -74,7 +79,11 @@ export function TeamsPage() {
         code: data.rawCode,
         name: (data.user.displayName as string) ?? 'Executive',
       });
+      toast.success('Executive Added', `${data.user.displayName ?? 'Executive'} added to team.`);
       void queryClient.invalidateQueries({ queryKey: ['teams'] });
+    },
+    onError: (err) => {
+      toast.error('Failed to Add Executive', err instanceof Error ? err.message : 'Could not add executive.');
     },
   });
 

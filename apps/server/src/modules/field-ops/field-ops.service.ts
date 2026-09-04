@@ -818,19 +818,14 @@ export class FieldOpsService {
     actorRole: string,
   ): Promise<FieldVisit> {
     let executive: ManagerUserDoc | null = null;
-    const cleanId = input.executiveId.trim();
+    const cleanId = (input.executiveId || actorId).trim();
 
     if (isValidObjectId(cleanId)) {
-      executive = await UserModel.findOne({ _id: cleanId, status: 'ACTIVE' }).lean().exec();
+      executive = (await UserModel.findOne({ _id: cleanId }).lean().exec()) as unknown as ManagerUserDoc | null;
     }
 
-    if (!executive) {
-      executive = await UserModel.findOne({
-        $or: [{ employeeId: cleanId }, { email: cleanId.toLowerCase() }],
-        status: 'ACTIVE',
-      })
-        .lean()
-        .exec();
+    if (!executive && isValidObjectId(actorId)) {
+      executive = (await UserModel.findById(actorId).lean().exec()) as unknown as ManagerUserDoc | null;
     }
 
     if (!executive) {
@@ -897,8 +892,13 @@ export class FieldOpsService {
     },
   ): Promise<FieldVisit[]> {
     const query: Record<string, unknown> = {};
-    if (actorRole === 'FIELD_EXECUTIVE') {
+    if (actorRole === 'FIELD_EXECUTIVE' || actorRole === 'EXECUTIVE') {
       query.executiveId = new Types.ObjectId(actorId);
+    } else if (actorRole === 'USER') {
+      query.$or = [
+        { createdBy: new Types.ObjectId(actorId) },
+        { executiveId: new Types.ObjectId(actorId) },
+      ];
     } else if (actorRole === 'LEAD_EXECUTIVE_MANAGER') {
       query.managerId = new Types.ObjectId(actorId);
     } else if (actorRole === 'ADMIN') {
@@ -1325,13 +1325,22 @@ export class FieldOpsService {
 
   public async getFieldVisitStats(actorId: string, actorRole: string): Promise<FieldVisitStats> {
     const query: Record<string, unknown> = {};
-    if (actorRole === 'FIELD_EXECUTIVE') query.executiveId = new Types.ObjectId(actorId);
+    if (actorRole === 'FIELD_EXECUTIVE' || actorRole === 'EXECUTIVE') query.executiveId = new Types.ObjectId(actorId);
+    else if (actorRole === 'USER') query.$or = [{ createdBy: new Types.ObjectId(actorId) }, { executiveId: new Types.ObjectId(actorId) }];
     else if (actorRole === 'LEAD_EXECUTIVE_MANAGER') query.managerId = new Types.ObjectId(actorId);
 
-    const today = new Date().toISOString().slice(0, 10);
-    const weekStart = new Date();
-    weekStart.setDate(weekStart.getDate() - weekStart.getDay());
-    const weekStartStr = weekStart.toISOString().slice(0, 10);
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    const today = `${y}-${m}-${day}`;
+
+    const weekStart = new Date(now);
+    weekStart.setDate(now.getDate() - now.getDay());
+    const wy = weekStart.getFullYear();
+    const wm = String(weekStart.getMonth() + 1).padStart(2, '0');
+    const wday = String(weekStart.getDate()).padStart(2, '0');
+    const weekStartStr = `${wy}-${wm}-${wday}`;
 
     const [total, scheduled, pending, completed, cancelled, todayVisits, thisWeekVisits] =
       await Promise.all([

@@ -3,7 +3,9 @@ import { ExternalLink, MapPin, RefreshCw, Save, X } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
-import { formatDistance } from './lead-map';
+import { toast } from '../../components/ui/toast';
+import { copyToClipboard } from '../../lib/clipboard';
+import { formatDistance } from './map-utils';
 
 function websiteUrl(value: string): string {
   return /^https?:\/\//i.test(value) ? value : `https://${value}`;
@@ -35,7 +37,23 @@ export function BusinessDetailsDrawer({
   const [note, setNote] = useState('');
   const [status, setStatus] = useState(business.crmStatus);
   const address = business.address;
-  const copy = (value: string | null) => value && navigator.clipboard.writeText(value);
+
+  const handleAddNote = async () => {
+    if (!note.trim()) return;
+    const noteContent = note.trim();
+    setNote('');
+    await onAddNote(noteContent);
+  };
+
+  const mapsQuery = (() => {
+    const namePart = business.name;
+    const addressPart = business.address.fullAddress ?? '';
+    const query = addressPart
+      ? `${namePart} ${addressPart}`
+      : `${namePart} ${business.latitude},${business.longitude}`;
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}&query_place_id=${encodeURIComponent(business.providerId || '')}`;
+  })();
+
   return (
     <div className="fixed inset-0 z-[1000] flex justify-end bg-black/55" role="presentation">
       <button
@@ -108,21 +126,21 @@ export function BusinessDetailsDrawer({
         <div className="mt-7 grid gap-2 sm:grid-cols-2">
           <Button
             disabled={!business.phone}
-            onClick={() => void copy(business.phone)}
+            onClick={() => void copyToClipboard(business.phone, 'Phone Number')}
             variant="outline"
           >
             Copy Phone
           </Button>
           <Button
             disabled={!business.email}
-            onClick={() => void copy(business.email)}
+            onClick={() => void copyToClipboard(business.email, 'Email Address')}
             variant="outline"
           >
             Copy Email
           </Button>
           <Button
             disabled={!address.fullAddress}
-            onClick={() => void copy(address.fullAddress)}
+            onClick={() => void copyToClipboard(address.fullAddress, 'Address')}
             variant="outline"
           >
             Copy Address
@@ -133,7 +151,14 @@ export function BusinessDetailsDrawer({
             variant="outline"
           >
             {business.website ? (
-              <a href={websiteUrl(business.website)} rel="noreferrer" target="_blank">
+              <a
+                href={websiteUrl(business.website)}
+                rel="noreferrer"
+                target="_blank"
+                onClick={() =>
+                  toast.info('Opening Website', `Opening ${business.website}`)
+                }
+              >
                 <ExternalLink className="h-4 w-4" />
                 Visit Website
               </a>
@@ -143,17 +168,12 @@ export function BusinessDetailsDrawer({
           </Button>
           <Button asChild variant="outline">
             <a
-              href={(() => {
-                // Build the most specific query possible so Google Maps opens the exact business
-                const namePart = business.name;
-                const addressPart = business.address.fullAddress ?? '';
-                const query = addressPart
-                  ? `${namePart} ${addressPart}`
-                  : `${namePart} ${business.latitude},${business.longitude}`;
-                return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}&query_place_id=${encodeURIComponent(business.providerId || '')}`;
-              })()}
+              href={mapsQuery}
               rel="noreferrer"
               target="_blank"
+              onClick={() =>
+                toast.info('Opening Google Maps', `Navigating to ${business.name}...`)
+              }
             >
               <MapPin className="h-4 w-4" />
               View on Google Maps
@@ -168,7 +188,7 @@ export function BusinessDetailsDrawer({
             {enriching ? 'Loading…' : 'Refresh Details'}
           </Button>
           <select
-            className="h-11 rounded-xl border border-white/10 bg-slate-900 px-3 text-sm"
+            className="h-11 rounded-xl border border-white/10 bg-slate-900 px-3 text-sm text-white focus:border-sky-500 focus:outline-none"
             value={status}
             onChange={(event) => {
               const next = event.target.value as BusinessResult['crmStatus'];
@@ -177,19 +197,27 @@ export function BusinessDetailsDrawer({
             }}
           >
             {statuses.map((item) => (
-              <option key={item}>{item}</option>
+              <option key={item} value={item}>
+                {item}
+              </option>
             ))}
           </select>
         </div>
         <div className="mt-3 flex gap-2">
           <Input
-            placeholder="Add a note"
+            placeholder="Add a note (press Enter to save)"
             value={note}
             onChange={(event) => setNote(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                void handleAddNote();
+              }
+            }}
           />
           <Button
             disabled={!note.trim()}
-            onClick={() => void onAddNote(note.trim()).then(() => setNote(''))}
+            onClick={() => void handleAddNote()}
           >
             Add Note
           </Button>

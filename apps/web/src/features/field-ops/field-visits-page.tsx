@@ -24,6 +24,7 @@ import type { CreateFieldVisitRequest, FieldVisit } from '@leadsphere/contracts'
 import { useCurrentUser } from '../auth/auth-hooks';
 import { ManualLeadModal } from '../leads/manual-lead-modal';
 import { SelectDropdown } from '../../components/ui/select-dropdown';
+import { toast } from '../../components/ui/toast';
 
 const statusConfig: Record<
   FieldVisit['status'],
@@ -160,10 +161,14 @@ export function FieldVisitsPage() {
         purpose: 'Client Visit',
         notes: '',
       });
+      toast.success('Visit Scheduled', 'The field visit has been assigned.');
       void queryClient.invalidateQueries({ queryKey: ['field-visits'] });
       void queryClient.invalidateQueries({ queryKey: ['field-visit-date-stats'] });
       void queryClient.invalidateQueries({ queryKey: ['field-visit-month-summary'] });
       void queryClient.invalidateQueries({ queryKey: ['activity-logs'] });
+    },
+    onError: (err) => {
+      toast.error('Scheduling Failed', err instanceof Error ? err.message : 'Could not schedule visit.');
     },
   });
 
@@ -173,30 +178,42 @@ export function FieldVisitsPage() {
     onSuccess: () => {
       setCompleteVisitId(null);
       setCompletionNotes('');
+      toast.success('Visit Completed', 'Field visit outcome has been recorded.');
       void queryClient.invalidateQueries({ queryKey: ['field-visits'] });
       void queryClient.invalidateQueries({ queryKey: ['field-visit-date-stats'] });
       void queryClient.invalidateQueries({ queryKey: ['field-visit-month-summary'] });
       void queryClient.invalidateQueries({ queryKey: ['activity-logs'] });
+    },
+    onError: (err) => {
+      toast.error('Completion Failed', err instanceof Error ? err.message : 'Could not complete visit.');
     },
   });
 
   const approveMutation = useMutation({
     mutationFn: (id: string) => approveFieldVisit(id),
     onSuccess: () => {
+      toast.success('Visit Approved', 'Field visit outcome has been approved.');
       void queryClient.invalidateQueries({ queryKey: ['field-visits'] });
       void queryClient.invalidateQueries({ queryKey: ['field-visit-date-stats'] });
       void queryClient.invalidateQueries({ queryKey: ['field-visit-month-summary'] });
       void queryClient.invalidateQueries({ queryKey: ['activity-logs'] });
+    },
+    onError: (err) => {
+      toast.error('Approval Failed', err instanceof Error ? err.message : 'Could not approve visit.');
     },
   });
 
   const cancelMutation = useMutation({
     mutationFn: cancelFieldVisit,
     onSuccess: () => {
+      toast.success('Visit Cancelled', 'Field visit has been cancelled.');
       void queryClient.invalidateQueries({ queryKey: ['field-visits'] });
       void queryClient.invalidateQueries({ queryKey: ['field-visit-date-stats'] });
       void queryClient.invalidateQueries({ queryKey: ['field-visit-month-summary'] });
       void queryClient.invalidateQueries({ queryKey: ['activity-logs'] });
+    },
+    onError: (err) => {
+      toast.error('Cancellation Failed', err instanceof Error ? err.message : 'Could not cancel visit.');
     },
   });
 

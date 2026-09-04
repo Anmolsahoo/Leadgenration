@@ -10,6 +10,8 @@ import {
 } from '../../lib/api';
 import type { AccessCode, CreateAccessCodeRequest } from '@leadsphere/contracts';
 import { SelectDropdown } from '../../components/ui/select-dropdown';
+import { toast } from '../../components/ui/toast';
+import { copyToClipboard } from '../../lib/clipboard';
 
 export function AccessCodesPage() {
   const { data: codes = [], isLoading } = useQuery({
@@ -37,7 +39,11 @@ export function AccessCodesPage() {
     onSuccess: (data) => {
       setShowCreate(false);
       setRawCodeInfo({ code: data.accessCode.rawCode });
+      toast.success('Access Code Created', 'New access code has been generated.');
       void queryClient.invalidateQueries({ queryKey: ['access-codes'] });
+    },
+    onError: (err) => {
+      toast.error('Creation Failed', err instanceof Error ? err.message : 'Could not create access code.');
     },
   });
 
@@ -47,7 +53,11 @@ export function AccessCodesPage() {
       setEditingCode(null);
       setCustomCodeInput('');
       setRawCodeInfo({ code: data.accessCode.rawCode });
+      toast.success('Fixed Code Set', 'Access token has been successfully updated.');
       void queryClient.invalidateQueries({ queryKey: ['access-codes'] });
+    },
+    onError: (err) => {
+      toast.error('Update Failed', err instanceof Error ? err.message : 'Could not update access code.');
     },
   });
 
@@ -55,18 +65,28 @@ export function AccessCodesPage() {
     mutationFn: (id: string) => regenerateAccessCode(id),
     onSuccess: (data) => {
       setRawCodeInfo({ code: data.accessCode.rawCode });
+      toast.success('Code Regenerated', 'A fresh access code has been generated.');
       void queryClient.invalidateQueries({ queryKey: ['access-codes'] });
+    },
+    onError: (err) => {
+      toast.error('Regeneration Failed', err instanceof Error ? err.message : 'Could not regenerate code.');
     },
   });
 
   const statusMutation = useMutation({
     mutationFn: ({ id, status }: { id: string; status: 'ACTIVE' | 'REVOKED' }) =>
       updateAccessCodeStatus(id, status),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['access-codes'] }),
+    onSuccess: (_, variables) => {
+      toast.success('Status Updated', `Access code status changed to ${variables.status}.`);
+      void queryClient.invalidateQueries({ queryKey: ['access-codes'] });
+    },
+    onError: (err) => {
+      toast.error('Status Failed', err instanceof Error ? err.message : 'Could not update status.');
+    },
   });
 
   const handleCopy = (id: string, text: string) => {
-    void navigator.clipboard.writeText(text);
+    void copyToClipboard(text, 'Access Code');
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 2000);
   };

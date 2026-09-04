@@ -21,6 +21,7 @@ import { useState } from 'react';
 import type { LeadFollowUp, WorkAssignment } from '@leadsphere/contracts';
 import { Button } from '../../components/ui/button';
 import { toast } from '../../components/ui/toast';
+import { copyToClipboard } from '../../lib/clipboard';
 import {
   addLeadNote,
   completeLeadFollowUp,
@@ -259,19 +260,45 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
               Contact Info
             </p>
             <div className="grid gap-2 text-xs sm:grid-cols-2">
-              <div className="flex items-center gap-2 text-slate-300">
+              <button
+                type="button"
+                className="flex items-center gap-2 text-slate-300 hover:text-white text-left transition"
+                onClick={() =>
+                  void copyToClipboard(
+                    lead.business.phone || lead.business.mobile,
+                    'Phone Number',
+                  )
+                }
+                title="Click to copy phone"
+              >
                 <Phone className="h-3.5 w-3.5 text-slate-500" />
                 {lead.business.phone || lead.business.mobile || 'No phone listed'}
-              </div>
-              <div className="flex items-center gap-2 text-slate-300">
+              </button>
+              <button
+                type="button"
+                className="flex items-center gap-2 text-slate-300 hover:text-white text-left transition"
+                onClick={() => void copyToClipboard(lead.business.email, 'Email Address')}
+                title="Click to copy email"
+              >
                 <Mail className="h-3.5 w-3.5 text-slate-500" />
                 {lead.business.email || 'No email listed'}
-              </div>
-              <div className="flex items-center gap-2 text-slate-300 col-span-2">
+              </button>
+              <button
+                type="button"
+                className="flex items-center gap-2 text-slate-300 hover:text-white text-left col-span-2 transition"
+                onClick={() =>
+                  void copyToClipboard(
+                    lead.business.address.fullAddress ||
+                      `${lead.business.address.city || ''}, ${lead.business.address.state || ''}`,
+                    'Address',
+                  )
+                }
+                title="Click to copy address"
+              >
                 <MapPin className="h-3.5 w-3.5 text-slate-500" />
                 {lead.business.address.fullAddress ||
                   `${lead.business.address.city || ''}, ${lead.business.address.state || ''}`}
-              </div>
+              </button>
               {lead.business.website && (
                 <div className="flex items-center gap-2 text-sky-400 col-span-2">
                   <ExternalLink className="h-3.5 w-3.5" />
@@ -279,6 +306,9 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
                     href={lead.business.website}
                     target="_blank"
                     rel="noreferrer"
+                    onClick={() =>
+                      toast.info('Opening Website', `Opening ${lead.business.website}`)
+                    }
                     className="hover:underline truncate"
                   >
                     {lead.business.website}
@@ -700,6 +730,7 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
             void leadQuery.refetch();
             void assignmentsQuery.refetch();
             void activitiesQuery.refetch();
+            toast.success('Assignment Updated', 'The lead has been assigned successfully.');
           }}
         />
       )}
@@ -710,6 +741,7 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
           onSuccess={() => {
             void leadQuery.refetch();
             void activitiesQuery.refetch();
+            toast.success('Activity Logged', 'The executive activity has been recorded.');
           }}
         />
       )}
@@ -721,6 +753,7 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
             void leadQuery.refetch();
             void visitsQuery.refetch();
             void activitiesQuery.refetch();
+            toast.success('Visit Recorded', 'The field visit details have been saved.');
           }}
         />
       )}
@@ -736,6 +769,7 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
             void leadQuery.refetch();
             void followUpsQuery.refetch();
             void activitiesQuery.refetch();
+            toast.success('Follow-up Saved', 'The follow-up schedule has been updated.');
           }}
         />
       )}

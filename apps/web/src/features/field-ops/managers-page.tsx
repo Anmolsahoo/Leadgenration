@@ -3,6 +3,7 @@ import { KeyRound, Plus, Sparkles, Users, X } from 'lucide-react';
 import { useState } from 'react';
 import { createManager, listManagers, resetUserPassword } from '../../lib/api';
 import type { CreateManagerRequest } from '@leadsphere/contracts';
+import { toast } from '../../components/ui/toast';
 
 function generateSecurePassword(): string {
   const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -43,7 +44,11 @@ function CreateManagerModal({
   const mutation = useMutation({
     mutationFn: createManager,
     onSuccess: (data) => {
+      toast.success('Manager Created', `${data.manager.displayName} has been created.`);
       onCreated(data.rawCode, data.manager.displayName);
+    },
+    onError: (err) => {
+      toast.error('Creation Failed', err instanceof Error ? err.message : 'Could not create manager.');
     },
   });
 
@@ -300,11 +305,15 @@ export function ManagersPage() {
       resetUserPassword(userId, password),
     onSuccess: () => {
       setResetSuccessMessage('Password updated successfully!');
+      toast.success('Password Updated', 'Manager password has been reset.');
       setTimeout(() => {
         setResettingUser(null);
         setNewPasswordInput('');
         setResetSuccessMessage(null);
       }, 1500);
+    },
+    onError: (err) => {
+      toast.error('Reset Failed', err instanceof Error ? err.message : 'Could not reset password.');
     },
   });
 

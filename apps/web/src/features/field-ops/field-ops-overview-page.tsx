@@ -12,6 +12,7 @@ import {
   Clock,
   KeyRound,
   MapPin,
+  Phone,
   Plus,
   ShieldCheck,
   User,
@@ -22,10 +23,13 @@ import {
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  approveFieldVisit,
+  completeFieldVisit,
   createFieldVisit,
   getDateFieldVisitStats,
   getMonthVisitSummary,
   listActivityLogs,
+  getSavedLeads,
   listExecutives,
   listFieldVisits,
 } from '../../lib/api';
@@ -33,6 +37,7 @@ import type { CreateFieldVisitRequest, FieldVisit, MonthVisitSummary } from '@le
 import { useCurrentUser } from '../auth/auth-hooks';
 import { SelectDropdown } from '../../components/ui/select-dropdown';
 import { ManualLeadModal } from '../leads/manual-lead-modal';
+import { toast } from '../../components/ui/toast';
 
 const statusConfig: Record<
   FieldVisit['status'],
@@ -75,9 +80,18 @@ const statusConfig: Record<
   },
 };
 
-function toDayKey(dateStr?: string | null): string {
+function toDayKey(dateStr?: string | Date | null): string {
   if (!dateStr) return 'unknown';
-  const d = new Date(dateStr);
+  if (dateStr instanceof Date) {
+    const y = dateStr.getFullYear();
+    const m = String(dateStr.getMonth() + 1).padStart(2, '0');
+    const day = String(dateStr.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+  const clean = dateStr.trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(clean);
+  if (match) return `${match[1]}-${match[2]}-${match[3]}`;
+  const d = new Date(clean);
   if (isNaN(d.getTime())) return 'unknown';
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
@@ -105,15 +119,15 @@ function formatDayTitle(dateKey: string): {
   const targetDate = new Date(Number(y), Number(m) - 1, Number(d));
 
   const now = new Date();
-  const todayKey = toDayKey(now.toISOString());
+  const todayKey = toDayKey(now);
 
   const yest = new Date();
   yest.setDate(now.getDate() - 1);
-  const yestKey = toDayKey(yest.toISOString());
+  const yestKey = toDayKey(yest);
 
   const tmrw = new Date();
   tmrw.setDate(now.getDate() + 1);
-  const tmrwKey = toDayKey(tmrw.toISOString());
+  const tmrwKey = toDayKey(tmrw);
 
   const weekday = targetDate.toLocaleDateString('en-US', { weekday: 'long' });
   const formatted = targetDate.toLocaleDateString('en-US', {
@@ -202,9 +216,12 @@ export function FieldOpsOverviewPage() {
   const [currentMonthDate, setCurrentMonthDate] = useState<Date>(new Date());
   const [selectedExecutiveId, setSelectedExecutiveId] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [folderTab, setFolderTab] = useState<'active' | 'completed'>('active');
   const [showScheduleModal, setShowScheduleModal] = useState(false);
   const [showManualLeadModal, setShowManualLeadModal] = useState(false);
   const [showActivityFeed, setShowActivityFeed] = useState(true);
+  const [completingVisitId, setCompletingVisitId] = useState<string | null>(null);
+  const [completionNotesInput, setCompletionNotesInput] = useState<string>('Visit completed successfully.');
   const year = currentMonthDate.getFullYear();
   const month = currentMonthDate.getMonth();
 
@@ -216,6 +233,7 @@ export function FieldOpsOverviewPage() {
         date: selectedDate,
         ...(selectedExecutiveId !== 'all' ? { executiveId: selectedExecutiveId } : {}),
       }),
+    refetchInterval: 3000,
   });
 
   const { data: monthSummary } = useQuery({
@@ -236,6 +254,7 @@ export function FieldOpsOverviewPage() {
         status: statusFilter !== 'all' ? statusFilter : undefined,
         executiveId: selectedExecutiveId !== 'all' ? selectedExecutiveId : undefined,
       }),
+    refetchInterval: 3000,
   });
 
   const { data: activityLogs = [] } = useQuery({
@@ -253,6 +272,11 @@ export function FieldOpsOverviewPage() {
     enabled: role === 'ADMIN' || role === 'LEAD_EXECUTIVE_MANAGER',
   });
 
+  const { data: savedLeads = [] } = useQuery({
+    queryKey: ['saved-leads'],
+    queryFn: () => getSavedLeads(),
+    refetchInterval: 5000,
+  });
   // Calendar calculations for currentMonthDate
 
   const calendarDays = useMemo(() => {
@@ -276,7 +300,7 @@ export function FieldOpsOverviewPage() {
     // Previous month filler days
     for (let i = startDayOfWeek - 1; i >= 0; i--) {
       const prevDate = new Date(year, month - 1, prevMonthLastDay - i);
-      const dateStr = toDayKey(prevDate.toISOString());
+      const dateStr = toDayKey(prevDate);
       days.push({
         dateStr,
         dayNumber: prevMonthLastDay - i,
@@ -290,7 +314,7 @@ export function FieldOpsOverviewPage() {
     // Current month days
     for (let day = 1; day <= daysInMonth; day++) {
       const curDate = new Date(year, month, day);
-      const dateStr = toDayKey(curDate.toISOString());
+      const dateStr = toDayKey(curDate);
       days.push({
         dateStr,
         dayNumber: day,
@@ -305,7 +329,7 @@ export function FieldOpsOverviewPage() {
     const remaining = (7 - (days.length % 7)) % 7;
     for (let i = 1; i <= remaining; i++) {
       const nextDate = new Date(year, month + 1, i);
-      const dateStr = toDayKey(nextDate.toISOString());
+      const dateStr = toDayKey(nextDate);
       days.push({
         dateStr,
         dayNumber: i,
@@ -357,11 +381,42 @@ export function FieldOpsOverviewPage() {
   const createVisitMutation = useMutation({
     mutationFn: createFieldVisit,
     onSuccess: () => {
+      toast.success('Field Visit Scheduled', 'The field visit has been booked successfully.');
       setShowScheduleModal(false);
       void queryClient.invalidateQueries({ queryKey: ['field-visits'] });
       void queryClient.invalidateQueries({ queryKey: ['field-visit-date-stats'] });
       void queryClient.invalidateQueries({ queryKey: ['field-visit-month-summary'] });
       void queryClient.invalidateQueries({ queryKey: ['activity-logs'] });
+    },
+    onError: (err) => {
+      toast.error('Schedule Failed', err instanceof Error ? err.message : 'Could not schedule field visit.');
+    },
+  });
+
+  const completeVisitMutation = useMutation({
+    mutationFn: ({ id, notes }: { id: string; notes: string }) =>
+      completeFieldVisit(id, { completionNotes: notes }),
+    onSuccess: () => {
+      toast.success('Visit Completed', 'Field visit notes submitted successfully.');
+      setCompletingVisitId(null);
+      setCompletionNotesInput('Visit completed successfully.');
+      void queryClient.invalidateQueries({ queryKey: ['field-visits'] });
+      void queryClient.invalidateQueries({ queryKey: ['field-visit-stats'] });
+    },
+    onError: (err) => {
+      toast.error('Completion Failed', err instanceof Error ? err.message : 'Could not complete visit.');
+    },
+  });
+
+  const approveVisitMutation = useMutation({
+    mutationFn: (id: string) => approveFieldVisit(id),
+    onSuccess: () => {
+      toast.success('Visit Approved', 'Field visit has been approved and verified.');
+      void queryClient.invalidateQueries({ queryKey: ['field-visits'] });
+      void queryClient.invalidateQueries({ queryKey: ['field-visit-stats'] });
+    },
+    onError: (err) => {
+      toast.error('Approval Failed', err instanceof Error ? err.message : 'Could not approve visit.');
     },
   });
 
@@ -451,6 +506,12 @@ export function FieldOpsOverviewPage() {
 
       {/* Metric Cards Grid */}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <StatCard
+          label="Total Saved Leads"
+          value={savedLeads.length}
+          icon={Building2}
+          color="bg-emerald-500/20"
+        />
         <StatCard
           label="Total Visits"
           value={dateStats?.total ?? 0}
@@ -739,88 +800,227 @@ export function FieldOpsOverviewPage() {
             </div>
           </div>
 
+          {/* Active vs Completed Folder Tabs */}
+          <div className="flex items-center rounded-xl bg-white/[.04] p-1 border border-white/10 text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => setFolderTab('active')}
+              className={`flex-1 py-1.5 rounded-lg transition ${
+                folderTab === 'active'
+                  ? 'bg-sky-500 text-white shadow'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              Active & Scheduled ({selectedDayVisits.filter((v) => v.status !== 'COMPLETED').length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setFolderTab('completed')}
+              className={`flex-1 py-1.5 rounded-lg transition ${
+                folderTab === 'completed'
+                  ? 'bg-emerald-500 text-white shadow'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              📁 Completed Folder ({selectedDayVisits.filter((v) => v.status === 'COMPLETED').length})
+            </button>
+          </div>
+
           {/* Visits List for the Date */}
           <div className="space-y-3 max-h-[500px] overflow-y-auto pr-1">
-            {selectedDayVisits.map((visit) => {
-              const status = statusConfig[visit.status] || statusConfig.PENDING;
-              const StatusIcon = status.icon;
+            {selectedDayVisits
+              .filter((v) => (folderTab === 'completed' ? v.status === 'COMPLETED' : v.status !== 'COMPLETED'))
+              .map((visit) => {
+                const status = statusConfig[visit.status] || statusConfig.PENDING;
+                const StatusIcon = status.icon;
+                const linkedLead = savedLeads.find((l) => l.id === visit.leadId);
+                const leadName = linkedLead?.business.name || visit.leadName || visit.purpose || 'Client Visit';
+                const leadCategory = linkedLead?.business.category;
+                const leadPhone = linkedLead?.business.phone;
+                const managerName = linkedLead?.assignedPerson || linkedLead?.assignedToName || visit.managerName || visit.teamName;
 
-              return (
-                <div
-                  key={visit.id}
-                  className="rounded-xl border border-white/10 bg-white/[.02] hover:bg-white/[.04] p-3.5 space-y-2.5 transition"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <p className="font-semibold text-sm text-white truncate">
-                          {visit.leadName || visit.purpose || 'Client Visit'}
-                        </p>
+                return (
+                  <div
+                    key={visit.id}
+                    className="rounded-xl border border-white/10 bg-white/[.02] hover:bg-white/[.04] p-3.5 space-y-2.5 transition"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <p className="font-semibold text-sm text-white truncate">
+                            {leadName}
+                          </p>
+                          {leadCategory && (
+                            <span className="rounded-md bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-medium text-sky-300 border border-sky-500/20">
+                              {leadCategory}
+                            </span>
+                          )}
+                        </div>
+                        {visit.purpose && visit.purpose !== leadName && (
+                          <p className="text-[11px] text-slate-400 truncate mt-0.5">{visit.purpose}</p>
+                        )}
                       </div>
-                      {visit.purpose && visit.leadName && (
-                        <p className="text-[11px] text-slate-400 truncate">{visit.purpose}</p>
-                      )}
-                    </div>
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold shrink-0 ${status.bg} ${status.color}`}
-                    >
-                      <StatusIcon className="h-3 w-3" />
-                      {status.label}
-                    </span>
-                  </div>
-
-                  {/* Visit Attributes */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-300 pt-1 border-t border-white/5">
-                    {/* Executive */}
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <User className="h-3.5 w-3.5 text-sky-400 shrink-0" />
-                      <span className="text-slate-400 text-[11px]">Executive:</span>
-                      <span className="font-medium text-white truncate text-[11px]">
-                        {visit.executiveName || 'Unassigned'}
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold shrink-0 ${status.bg} ${status.color}`}
+                      >
+                        <StatusIcon className="h-3 w-3" />
+                        {status.label}
                       </span>
                     </div>
 
-                    {/* Manager / Team */}
-                    {(visit.managerName || visit.teamName) && (
+                    {/* Visit Attributes */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-300 pt-1 border-t border-white/5">
+                      {/* Meeting & Visit Date */}
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <ShieldCheck className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-                        <span className="text-slate-400 text-[11px]">Team/Manager:</span>
+                        <Calendar className="h-3.5 w-3.5 text-sky-400 shrink-0" />
+                        <span className="text-slate-400 text-[11px]">Visit Date:</span>
+                        <span className="font-medium text-sky-300 truncate text-[11px]">
+                          {visit.scheduledDate} {visit.scheduledTime ? `(${visit.scheduledTime})` : ''}
+                        </span>
+                      </div>
+
+                      {/* Executive */}
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <User className="h-3.5 w-3.5 text-purple-400 shrink-0" />
+                        <span className="text-slate-400 text-[11px]">Executive:</span>
                         <span className="font-medium text-white truncate text-[11px]">
-                          {visit.teamName || visit.managerName}
+                          {visit.executiveName || 'Unassigned'}
                         </span>
+                      </div>
+
+                      {/* Assigned Manager */}
+                      {managerName && (
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <ShieldCheck className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                          <span className="text-slate-400 text-[11px]">Manager:</span>
+                          <span className="font-medium text-white truncate text-[11px]">
+                            {managerName}
+                          </span>
+                        </div>
+                      )}
+
+                      {/* Phone Number */}
+                      {leadPhone && (
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <Phone className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                          <span className="text-slate-400 text-[11px]">Phone:</span>
+                          <a
+                            href={`tel:${leadPhone}`}
+                            className="font-medium text-emerald-300 hover:underline truncate text-[11px]"
+                          >
+                            {leadPhone}
+                          </a>
+                        </div>
+                      )}
+
+                      {/* Address / Location */}
+                      {(visit.visitAddress || linkedLead?.business.address.fullAddress) && (
+                        <div className="flex items-center gap-1.5 col-span-1 sm:col-span-2 min-w-0">
+                          <MapPin className="h-3.5 w-3.5 text-rose-400 shrink-0" />
+                          <span className="text-[11px] text-slate-300 truncate">
+                            {visit.visitAddress || linkedLead?.business.address.fullAddress}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Notes / Purpose */}
+                    {visit.notes && (
+                      <p className="text-[11px] text-slate-400 bg-white/[.02] p-2 rounded-lg border border-white/5 line-clamp-2">
+                        {visit.notes}
+                      </p>
+                    )}
+
+                    {/* Completion Notes display in Completed Folder */}
+                    {visit.completionNotes && (
+                      <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-2 text-[11px] text-emerald-300">
+                        <strong>Completion Record:</strong> {visit.completionNotes}
+                        {visit.completedAt && (
+                          <span className="block text-[10px] text-emerald-400/70 mt-0.5">
+                            Completed on {new Date(visit.completedAt).toLocaleString()}
+                          </span>
+                        )}
                       </div>
                     )}
 
-                    {/* Address / Location */}
-                    {visit.visitAddress && (
-                      <div className="flex items-center gap-1.5 col-span-1 sm:col-span-2 min-w-0">
-                        <MapPin className="h-3.5 w-3.5 text-rose-400 shrink-0" />
-                        <span className="text-[11px] text-slate-300 truncate">
-                          {visit.visitAddress}
-                        </span>
+                    {/* Inline Complete Quick Input Form */}
+                    {completingVisitId === visit.id && (
+                      <div className="space-y-2 pt-2 border-t border-sky-500/30 bg-sky-500/10 p-2.5 rounded-xl">
+                        <label className="text-[11px] font-semibold text-sky-300">
+                          Add Meeting / Visit Completion Remarks:
+                        </label>
+                        <input
+                          type="text"
+                          className="w-full rounded-lg border border-sky-500/30 bg-slate-900 px-2.5 py-1.5 text-xs text-white focus:outline-none"
+                          value={completionNotesInput}
+                          onChange={(e) => setCompletionNotesInput(e.target.value)}
+                          placeholder="e.g. Discussed pricing, customer requested follow-up proposal next week."
+                        />
+                        <div className="flex items-center gap-2 pt-1">
+                          <button
+                            type="button"
+                            disabled={completeVisitMutation.isPending}
+                            onClick={() =>
+                              completeVisitMutation.mutate({
+                                id: visit.id,
+                                notes: completionNotesInput,
+                              })
+                            }
+                            className="flex-1 rounded-lg bg-emerald-500 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-400 transition"
+                          >
+                            {completeVisitMutation.isPending ? 'Saving...' : '✓ Confirm Complete'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setCompletingVisitId(null)}
+                            className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-slate-300 hover:bg-white/10"
+                          >
+                            Cancel
+                          </button>
+                        </div>
                       </div>
                     )}
-                  </div>
 
-                  {/* Notes / Purpose */}
-                  {visit.notes && (
-                    <p className="text-[11px] text-slate-400 bg-white/[.02] p-2 rounded-lg border border-white/5 line-clamp-2">
-                      {visit.notes}
-                    </p>
-                  )}
-
-                  {/* Card bottom info */}
-                  <div className="flex items-center justify-between pt-1 border-t border-white/5 text-[11px]">
-                    <span className="text-slate-500">
-                      Time: {visit.scheduledTime || 'Full Day'}
-                    </span>
-                    <span className="text-slate-400 font-medium text-[10px]">
-                      {visit.completionNotes ? 'Notes recorded' : status.label}
-                    </span>
+                    {/* Action Footer Bar */}
+                    <div className="flex items-center justify-between pt-1 border-t border-white/5 text-[11px]">
+                      <span className="text-slate-500">
+                        Time: {visit.scheduledTime || 'Full Day'}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        {visit.status === 'PENDING_APPROVAL' && (role === 'ADMIN' || role === 'LEAD_EXECUTIVE_MANAGER') && (
+                          <button
+                            type="button"
+                            disabled={approveVisitMutation.isPending}
+                            onClick={() => approveVisitMutation.mutate(visit.id)}
+                            className="rounded-lg bg-amber-500/20 border border-amber-500/30 px-2.5 py-1 text-[11px] font-semibold text-amber-300 hover:bg-amber-500/30 transition"
+                          >
+                            ✓ Approve Visit
+                          </button>
+                        )}
+                        {visit.status !== 'COMPLETED' && completingVisitId !== visit.id && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCompletingVisitId(visit.id);
+                              setCompletionNotesInput(
+                                `Meeting & Visit completed with ${visit.executiveName || 'executive'}.`,
+                              );
+                            }}
+                            className="rounded-lg bg-emerald-500/20 border border-emerald-500/40 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/30 transition"
+                          >
+                            ✓ Mark Complete
+                          </button>
+                        )}
+                        {visit.status === 'COMPLETED' && (
+                          <span className="text-emerald-400 font-semibold text-[10px]">
+                            ✓ Moved to Completed Folder
+                          </span>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })}
 
             {/* Empty State when no visits for selected date */}
             {selectedDayVisits.length === 0 && (
@@ -922,6 +1122,60 @@ export function FieldOpsOverviewPage() {
             </div>
 
             <div className="overflow-y-auto p-4 sm:p-6 space-y-4 flex-1">
+              <div>
+                <label className="text-xs sm:text-sm font-medium text-slate-300">
+                  Select Saved Lead <span className="text-slate-500 font-normal">(Optional Auto-Fill)</span>
+                </label>
+                <SelectDropdown
+                  value={scheduleForm.leadId || 'none'}
+                  onChange={(val) => {
+                    if (val === 'none') {
+                      setScheduleForm((f) => ({ ...f, leadId: undefined }));
+                      return;
+                    }
+                    const lead = savedLeads.find((l) => l.id === val);
+                    if (!lead) return;
+                    setScheduleForm((f) => ({
+                      ...f,
+                      leadId: lead.id,
+                      visitAddress: lead.business.address.fullAddress || `${lead.business.name}, ${lead.business.address.city || ''}`,
+                      latitude: lead.business.latitude,
+                      longitude: lead.business.longitude,
+                      purpose: `In-Person Visit: ${lead.business.name}`,
+                      notes: `Category: ${lead.business.category} | Phone: ${lead.business.phone || 'N/A'} | City: ${lead.business.address.city || 'N/A'}`,
+                    }));
+                  }}
+                  size="default"
+                  className="w-full mt-1.5"
+                  buttonClassName="w-full justify-between bg-slate-800 px-3.5 py-2.5 text-xs sm:text-sm border-sky-500/30"
+                  menuClassName="w-full max-w-full"
+                  align="left"
+                  options={[
+                    { value: 'none', label: '-- Manual Entry (No Saved Lead Linked) --' },
+                    ...savedLeads.map((l) => ({
+                      value: l.id,
+                      label: `${l.business.name} (${l.business.category})`,
+                      badge: l.business.address.city || 'Saved Lead',
+                    })),
+                  ]}
+                />
+              </div>
+
+              <div>
+                <label className="text-xs sm:text-sm font-medium text-slate-300">
+                  Target Visit Location / Address
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Plot 42, Janpath Road, Saheed Nagar, Bhubaneswar"
+                  className="mt-1.5 w-full rounded-xl border border-white/10 bg-white/[.05] px-3.5 py-2 sm:py-2.5 text-xs sm:text-sm text-white placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+                  value={scheduleForm.visitAddress ?? ''}
+                  onChange={(e) =>
+                    setScheduleForm((f) => ({ ...f, visitAddress: e.target.value }))
+                  }
+                />
+              </div>
+
               <div>
                 <label className="text-xs sm:text-sm font-medium text-slate-300">
                   Assign Field Executive <span className="text-red-400">*</span>

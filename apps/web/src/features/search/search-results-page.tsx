@@ -7,6 +7,7 @@ import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
 import { toast } from '../../components/ui/toast';
+import { copyToClipboard } from '../../lib/clipboard';
 import {
   ApiClientError,
   cancelSearch,
@@ -20,7 +21,8 @@ import {
   subscribeToSearchProgress,
   type SearchResultQuery,
 } from '../../lib/api';
-import { formatDistance, LeadMap } from './lead-map';
+import { LeadMap } from './lead-map';
+import { formatDistance } from './map-utils';
 import { BusinessDetailsDrawer } from './business-details-drawer';
 
 const activeStatuses = new Set([
@@ -183,13 +185,13 @@ export function SearchResultsPage() {
             }
           : await enrichBusinesses(searchId, providerIds);
       await queryClient.invalidateQueries({ queryKey: ['search', searchId] });
-      setActionMessage(
-        `Details ready for ${result.businesses.length} ${result.businesses.length === 1 ? 'business' : 'businesses'}${result.cached ? ` (${result.cached} cached)` : ''}.`,
-      );
+      const msg = `Details ready for ${result.businesses.length} ${result.businesses.length === 1 ? 'business' : 'businesses'}${result.cached ? ` (${result.cached} cached)` : ''}.`;
+      setActionMessage(msg);
+      toast.success('Details Refreshed', msg);
     } catch (error) {
-      setActionMessage(
-        error instanceof ApiClientError ? error.message : 'Business details could not be loaded.',
-      );
+      const msg = error instanceof ApiClientError ? error.message : 'Business details could not be loaded.';
+      setActionMessage(msg);
+      toast.error('Refresh Failed', msg);
     } finally {
       setEnrichingIds((current) => {
         const next = new Set(current);
@@ -231,15 +233,16 @@ export function SearchResultsPage() {
     try {
       const allResults = await getSearch(searchId, { ...resultQuery, page: 1, limit: 100 });
       setSelectedProviderIds(new Set(allResults.places.map((business) => business.providerId)));
-      setActionMessage(
+      const msg =
         allResults.pagination.total > 100
           ? 'Selected the first 100 filtered results, which is the maximum per export.'
-          : `Selected all ${allResults.places.length} filtered results.`,
-      );
+          : `Selected all ${allResults.places.length} filtered results.`;
+      setActionMessage(msg);
+      toast.info('Results Selected', msg);
     } catch (error) {
-      setActionMessage(
-        error instanceof ApiClientError ? error.message : 'Results could not be selected.',
-      );
+      const msg = error instanceof ApiClientError ? error.message : 'Results could not be selected.';
+      setActionMessage(msg);
+      toast.error('Selection Failed', msg);
     } finally {
       setIsSelectingAll(false);
     }
@@ -254,11 +257,13 @@ export function SearchResultsPage() {
       } else {
         await exportSearchXlsx(searchId, undefined, currentExportFilters());
       }
-      setActionMessage('Your XLSX export was generated and added to export history.');
+      const msg = 'Your XLSX export was generated and added to export history.';
+      setActionMessage(msg);
+      toast.success('Export Ready', 'Your XLSX export has been generated and downloaded.');
     } catch (error) {
-      setActionMessage(
-        error instanceof ApiClientError ? error.message : 'The XLSX export could not be generated.',
-      );
+      const msg = error instanceof ApiClientError ? error.message : 'The XLSX export could not be generated.';
+      setActionMessage(msg);
+      toast.error('Export Failed', msg);
     } finally {
       setIsExporting(false);
     }
@@ -323,7 +328,13 @@ export function SearchResultsPage() {
                   {isSelectingAll ? 'Selecting…' : 'Select all results'}
                 </Button>
                 {selectedProviderIds.size ? (
-                  <Button onClick={() => setSelectedProviderIds(new Set())} variant="ghost">
+                  <Button
+                    onClick={() => {
+                      setSelectedProviderIds(new Set());
+                      toast.info('Selection Cleared', 'All business selections have been cleared.');
+                    }}
+                    variant="ghost"
+                  >
                     Clear selection
                   </Button>
                 ) : null}
@@ -348,9 +359,10 @@ export function SearchResultsPage() {
             {activeStatuses.has(search.status) ? (
               <Button
                 onClick={() =>
-                  void cancelSearch(search.id).then(() =>
-                    queryClient.invalidateQueries({ queryKey: ['search', searchId] }),
-                  )
+                  void cancelSearch(search.id).then(() => {
+                    toast.info('Search Cancelled', 'The search operation was cancelled.');
+                    void queryClient.invalidateQueries({ queryKey: ['search', searchId] });
+                  })
                 }
                 variant="outline"
               >
@@ -854,7 +866,7 @@ function BusinessRow({
             disabled={!business.phone}
             onClick={(event) => {
               event.stopPropagation();
-              if (business.phone) void navigator.clipboard.writeText(business.phone);
+              void copyToClipboard(business.phone, 'Phone Number');
             }}
             type="button"
           >
@@ -865,8 +877,7 @@ function BusinessRow({
             disabled={!business.address.fullAddress}
             onClick={(event) => {
               event.stopPropagation();
-              if (business.address.fullAddress)
-                void navigator.clipboard.writeText(business.address.fullAddress);
+              void copyToClipboard(business.address.fullAddress, 'Address');
             }}
             type="button"
           >
@@ -876,7 +887,10 @@ function BusinessRow({
             <a
               className="text-sky-300"
               href={contactLink(business.website)}
-              onClick={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                toast.info('Opening Website', `Opening ${business.website}`);
+              }}
               rel="noreferrer"
               target="_blank"
             >

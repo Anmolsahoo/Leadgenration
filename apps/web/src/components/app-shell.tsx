@@ -1,6 +1,5 @@
 import {
   Briefcase,
-  Calendar,
   FileSpreadsheet,
   History,
   LayoutDashboard,
@@ -30,7 +29,6 @@ const navigation = [
 
 const fieldOpsNavigation = [
   { label: 'Field Ops', to: '/field-ops', icon: Briefcase, end: true },
-  { label: 'Field Visits', to: '/field-ops/visits', icon: Calendar, end: false },
   { label: 'Teams', to: '/field-ops/teams', icon: Users, end: false },
 ] as const;
 

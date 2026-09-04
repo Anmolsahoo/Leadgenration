@@ -22,6 +22,7 @@ import {
   type UpdateWorkAssignmentRequest,
   type WorkAssignment,
 } from '@leadsphere/contracts';
+import { calculateBusinessScale } from './lead-scoring.service.js';
 import mongoose, { Types } from 'mongoose';
 import { AppError } from '../../shared/errors/app-error.js';
 import { SearchModel } from '../searches/search.model.js';
@@ -64,7 +65,7 @@ export class LeadService {
       name: input.businessName,
       category: input.category || 'Other',
       type: input.type || 'Business',
-      scale: 'Unknown',
+      scale: calculateBusinessScale({ employeeCount: 0, branchCount: 1, reviewCount: 0 }),
       phone: input.phoneNumber || input.mobile || null,
       mobile: input.mobile || null,
       website: input.website || null,

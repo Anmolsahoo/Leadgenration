@@ -3,6 +3,7 @@ import { Download, FileSpreadsheet } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
+import { toast } from '../../components/ui/toast';
 import { ApiClientError, downloadExport, getExportHistory } from '../../lib/api';
 
 export function ExportsPage() {
@@ -18,10 +19,12 @@ export function ExportsPage() {
     setMessage(undefined);
     try {
       await downloadExport(id);
+      toast.success('Download Started', 'Your export file is downloading.');
     } catch (error) {
-      setMessage(
-        error instanceof ApiClientError ? error.message : 'The export could not be downloaded.',
-      );
+      const msg =
+        error instanceof ApiClientError ? error.message : 'The export could not be downloaded.';
+      setMessage(msg);
+      toast.error('Download Failed', msg);
     } finally {
       setDownloadingId(undefined);
     }

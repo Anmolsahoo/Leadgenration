@@ -146,6 +146,10 @@ export const businessResultSchema = z.object({
   category: z.string(),
   type: z.string().default('Business'),
   scale: businessScaleSchema.default('Unknown'),
+  reviewCount: z.number().int().nonnegative().default(0).optional(),
+  rating: z.number().nonnegative().default(0).optional(),
+  employeeCount: z.number().int().nonnegative().default(0).optional(),
+  branchCount: z.number().int().nonnegative().default(1).optional(),
   phone: z.string().nullable().default(null),
   mobile: z.string().nullable().default(null),
   website: z.string().nullable().default(null),
@@ -230,6 +234,14 @@ export const dashboardSummarySchema = z.object({
   businessesDiscovered: z.number().int().nonnegative(),
   savedLeads: z.number().int().nonnegative(),
   hotLeads: z.number().int().nonnegative(),
+  scaleBreakdown: z
+    .object({
+      micro: z.number().int().nonnegative().default(0),
+      small: z.number().int().nonnegative().default(0),
+      medium: z.number().int().nonnegative().default(0),
+      large: z.number().int().nonnegative().default(0),
+    })
+    .default({ micro: 0, small: 0, medium: 0, large: 0 }),
 });
 export type DashboardSummary = z.infer<typeof dashboardSummarySchema>;
 
@@ -591,7 +603,7 @@ export const createManualLeadRequestSchema = z.object({
   type: z.string().trim().max(120).default('Business'),
   phoneNumber: z.string().trim().max(30).nullable().optional(),
   mobile: z.string().trim().max(30).nullable().optional(),
-  email: z.string().trim().email().nullable().optional().or(z.literal('')),
+  email: z.string().trim().nullable().optional().or(z.literal('')),
   website: z.string().trim().max(500).nullable().optional().or(z.literal('')),
   fullAddress: z.string().trim().max(500).nullable().optional(),
   locality: z.string().trim().max(120).nullable().optional(),

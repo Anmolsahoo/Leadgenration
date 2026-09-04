@@ -228,7 +228,11 @@ export function createFieldOpsRouter(authService: AuthService): Router {
   router.get(
     '/field-visits/stats',
     requireAuth,
+<<<<<<< HEAD
     requireRole('ADMIN', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE', 'EXECUTIVE'),
+=======
+    requireRole('USER', 'ADMIN', 'EXECUTIVE', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE'),
+>>>>>>> e2e0d97 (change in find lead toast msg)
     async (request, response) => {
       const stats = await service.getFieldVisitStats(request.authUser!.id, request.authUser!.role);
       response.json({ stats });
@@ -303,7 +307,7 @@ export function createFieldOpsRouter(authService: AuthService): Router {
     '/field-visits',
     requireCsrf,
     requireAuth,
-    requireRole('ADMIN', 'LEAD_EXECUTIVE_MANAGER'),
+    requireRole('USER', 'ADMIN', 'EXECUTIVE', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE'),
     validateBody(createFieldVisitRequestSchema),
     async (request, response) => {
       const visit = await service.createFieldVisit(
@@ -318,7 +322,11 @@ export function createFieldOpsRouter(authService: AuthService): Router {
   router.get(
     '/field-visits',
     requireAuth,
+<<<<<<< HEAD
     requireRole('ADMIN', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE', 'EXECUTIVE'),
+=======
+    requireRole('USER', 'ADMIN', 'EXECUTIVE', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE'),
+>>>>>>> e2e0d97 (change in find lead toast msg)
     async (request, response) => {
       const { status, date, executiveId, managerId, teamId } = request.query as Record<
         string,

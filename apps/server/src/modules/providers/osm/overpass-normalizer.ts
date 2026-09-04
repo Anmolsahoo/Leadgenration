@@ -1,5 +1,5 @@
 import type { BusinessAddress, BusinessResult, BusinessScale } from '@leadsphere/contracts';
-import { calculateLeadScore } from '../../leads/lead-scoring.service.js';
+import { calculateLeadScore, calculateBusinessScale } from '../../leads/lead-scoring.service.js';
 import { haversineDistanceMeters } from './distance.js';
 import { getLeadSphereCategory, type OsmTagFilter } from './osm-category-mapping.js';
 
@@ -95,6 +95,11 @@ export function normalizeOverpassElement(
   const directPhone = firstTag(tags, ['phone', 'contact:phone']);
   const address = buildOsmAddress(tags);
   const type = typeMapping.label;
+  const emp = parseInt(tags['employees'] || tags['staff'] || '0', 10) || 0;
+  const computedScale = scale !== 'Unknown' && scale !== 'Any Scale'
+    ? scale
+    : calculateBusinessScale({ employeeCount: emp, branchCount: 1, reviewCount: 0 });
+
   const normalized = {
     id: `openstreetmap:${element.type}:${element.id}`,
     provider: 'OPENSTREETMAP' as const,
@@ -104,7 +109,11 @@ export function normalizeOverpassElement(
     name: firstTag(tags, ['name', 'brand', 'operator']) ?? `Unnamed ${type}`,
     category: getLeadSphereCategory(typeKey),
     type,
-    scale,
+    scale: computedScale,
+    reviewCount: 0,
+    rating: 0,
+    employeeCount: emp,
+    branchCount: 1,
     phone: directPhone ?? mobile,
     mobile,
     website: firstTag(tags, ['website', 'contact:website', 'url']),

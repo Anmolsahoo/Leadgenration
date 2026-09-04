@@ -1,4 +1,4 @@
-import type { BusinessResult } from '@leadsphere/contracts';
+import type { BusinessResult, BusinessScale } from '@leadsphere/contracts';
 import { env } from '../../config/env.js';
 
 export interface LeadScoringRules {
@@ -46,4 +46,31 @@ export function classifyLeadScore(score: number): 'HOT' | 'WARM' | 'MEDIUM' | 'L
   if (score >= 60) return 'WARM';
   if (score >= 40) return 'MEDIUM';
   return 'LOW';
+}
+
+/**
+ * Calculates Business Scale (Micro, Small, Medium, Large) using:
+ * 1. Employee Count (`emp`)
+ * 2. Branch Count (`branches`)
+ * 3. Review Count (`reviews`)
+ */
+export function calculateBusinessScale(params: {
+  employeeCount?: number;
+  branchCount?: number;
+  reviewCount?: number;
+}): BusinessScale {
+  const emp = params.employeeCount ?? 0;
+  const branches = params.branchCount ?? 1;
+  const reviews = params.reviewCount ?? 0;
+
+  if (emp >= 250 || branches >= 20 || reviews >= 500) {
+    return 'Large';
+  }
+  if (emp >= 50 || branches >= 5 || reviews >= 150) {
+    return 'Medium';
+  }
+  if (emp >= 10 || branches >= 2 || reviews >= 30) {
+    return 'Small';
+  }
+  return 'Micro';
 }

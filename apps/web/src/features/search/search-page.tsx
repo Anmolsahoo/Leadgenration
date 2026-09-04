@@ -191,7 +191,7 @@ export function SearchPage() {
                   id="scale"
                   {...register('scale')}
                 >
-                  {['Any Scale', 'Micro', 'Small', 'Medium', 'Large', 'Enterprise'].map((scale) => (
+                  {['Any Scale', 'Micro', 'Small', 'Medium', 'Large' /*, 'Enterprise' */].map((scale) => (
                     <option key={scale} value={scale}>
                       {scale}
                     </option>
