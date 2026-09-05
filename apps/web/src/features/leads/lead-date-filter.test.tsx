@@ -82,7 +82,7 @@ describe('LeadDateFilter Component', () => {
     } as unknown as SavedLead,
   ];
 
-  it('renders with "All Leads" when selectedFilter is "all"', () => {
+  it('renders with "Calendar" when selectedFilter is "all"', () => {
     render(
       <LeadDateFilter
         selectedFilter="all"
@@ -93,7 +93,7 @@ describe('LeadDateFilter Component', () => {
       />,
     );
 
-    expect(screen.getByText('All Leads')).toBeDefined();
+    expect(screen.getByText('Calendar')).toBeDefined();
   });
 
   it('opens popover calendar on trigger button click and shows quick presets with counts', () => {
@@ -107,7 +107,7 @@ describe('LeadDateFilter Component', () => {
       />,
     );
 
-    const triggerButton = screen.getByRole('button', { name: /all leads/i });
+    const triggerButton = screen.getByRole('button', { name: /calendar/i });
     fireEvent.click(triggerButton);
 
     expect(screen.getByText('Filter Saved Leads by Date')).toBeDefined();
@@ -130,7 +130,7 @@ describe('LeadDateFilter Component', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /all leads/i }));
+    fireEvent.click(screen.getByRole('button', { name: /calendar/i }));
     const todayElements = screen.getAllByText('Today');
     const todayPresetButton = todayElements[0]!.closest('button')!;
     fireEvent.click(todayPresetButton);
@@ -150,7 +150,7 @@ describe('LeadDateFilter Component', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /all leads/i }));
+    fireEvent.click(screen.getByRole('button', { name: /calendar/i }));
 
     const prevMonthBtn = screen.getByTitle('Previous month');
     fireEvent.click(prevMonthBtn);

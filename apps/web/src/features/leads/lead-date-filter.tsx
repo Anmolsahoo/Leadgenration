@@ -272,7 +272,7 @@ export function LeadDateFilter({
 
   // Label for trigger button
   const triggerLabel = useMemo(() => {
-    if (selectedFilter === 'all') return 'All Leads';
+    if (selectedFilter === 'all') return 'Calendar';
     if (selectedFilter === 'today') return `Today (${todayCount})`;
     if (selectedFilter === 'yesterday') return `Yesterday (${yesterdayCount})`;
     if (selectedFilter === 'week') return `This Week (${thisWeekCount})`;
@@ -296,7 +296,7 @@ export function LeadDateFilter({
       const monthName = MONTH_NAMES[monthIdx] || 'Month';
       return `${monthName} (${viewingMonthCount})`;
     }
-    return 'All Leads';
+    return 'Calendar';
   }, [
     selectedFilter,
     todayCount,
