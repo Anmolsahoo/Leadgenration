@@ -15,6 +15,7 @@ import {
   Plus,
   User,
   UserCheck,
+  Users,
   X,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -225,9 +226,16 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
 
         {/* Lead Summary Cards */}
         {lead && (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="rounded-xl border border-white/10 bg-slate-950/60 p-3">
-              <p className="text-[11px] font-medium text-slate-400">Assigned Executive</p>
+              <p className="text-[11px] font-medium text-slate-400">Team</p>
+              <p className="mt-1 text-sm font-semibold text-indigo-300 flex items-center gap-1">
+                <Users className="h-3.5 w-3.5 text-indigo-400" />
+                {lead.teamName || 'None'}
+              </p>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-slate-950/60 p-3">
+              <p className="text-[11px] font-medium text-slate-400">Primary Member</p>
               <p className="mt-1 text-sm font-semibold text-white flex items-center gap-1">
                 <User className="h-3.5 w-3.5 text-sky-400" />
                 {lead.assignedToName || 'Unassigned'}
@@ -249,6 +257,27 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
                     })
                   : 'None scheduled'}
               </p>
+            </div>
+          </div>
+        )}
+
+        {/* Supporting Team Members list if present */}
+        {lead && lead.supportingExecutives && lead.supportingExecutives.length > 0 && (
+          <div className="rounded-xl border border-indigo-500/20 bg-indigo-500/5 p-3 space-y-1.5">
+            <p className="text-xs font-semibold text-indigo-300 flex items-center gap-1.5">
+              <Users className="h-3.5 w-3.5" /> Supporting Team Members ({lead.supportingExecutives.length})
+            </p>
+            <div className="flex flex-wrap gap-2 pt-1">
+              {lead.supportingExecutives.map((se) => (
+                <span
+                  key={se.userId}
+                  className="inline-flex items-center gap-1 rounded-lg border border-indigo-500/30 bg-slate-900/80 px-2.5 py-1 text-xs text-slate-200"
+                >
+                  <User className="h-3 w-3 text-indigo-400" />
+                  {se.userName || se.userId}
+                  <span className="text-[10px] text-slate-400">({se.role})</span>
+                </span>
+              ))}
             </div>
           </div>
         )}

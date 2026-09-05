@@ -1,8 +1,10 @@
 import { Schema, model } from 'mongoose';
 
 export const userRoles = [
-  'USER',
   'ADMIN',
+  'MANAGER',
+  'MEMBER',
+  'USER',
   'EXECUTIVE',
   'LEAD_EXECUTIVE_MANAGER',
   'FIELD_EXECUTIVE',
@@ -15,7 +17,7 @@ const userSchema = new Schema(
     passwordHash: { type: String, select: false },
     googleSubject: { type: String, trim: true, select: false },
     displayName: { type: String, required: true, trim: true, maxlength: 120 },
-    role: { type: String, required: true, enum: userRoles, default: 'USER' },
+    role: { type: String, required: true, enum: userRoles, default: 'MEMBER' },
     status: { type: String, required: true, enum: userStatuses, default: 'ACTIVE' },
     lastLoginAt: { type: Date },
     // Field-ops hierarchy fields (optional, backward-compatible)

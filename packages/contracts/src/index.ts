@@ -165,6 +165,8 @@ export const businessResultSchema = z.object({
     .enum([
       'NEW',
       'CONTACTED',
+      'QUALIFIED',
+      'CONVERTED',
       'INTERESTED',
       'FOLLOW_UP',
       'PROPOSAL',
@@ -290,6 +292,8 @@ export const leadStatusSchema = z.enum([
   'CONTACTED',
   'INTERESTED',
   'FOLLOW_UP',
+  'QUALIFIED',
+  'CONVERTED',
   'PROPOSAL',
   'WON',
   'LOST',
@@ -523,12 +527,20 @@ export type UpdateLeadFollowUpRequest = z.infer<typeof updateLeadFollowUpRequest
 
 export const assignLeadRequestSchema = z.object({
   executiveUserId: z.string().min(1),
+  teamId: z.string().optional(),
   note: z.string().trim().max(1000).optional(),
   reason: z.string().trim().max(500).optional(),
   priority: leadPrioritySchema.optional(),
   nextFollowUpAt: z.string().datetime().optional(),
+  supportingExecutiveIds: z.array(z.string()).optional(),
 });
 export type AssignLeadRequest = z.infer<typeof assignLeadRequestSchema>;
+
+export const addSupportingExecutiveRequestSchema = z.object({
+  userId: z.string().min(1),
+  teamId: z.string().optional(),
+});
+export type AddSupportingExecutiveRequest = z.infer<typeof addSupportingExecutiveRequestSchema>;
 
 export const createLeadActivityRequestSchema = z.object({
   activityType: leadActivityTypeSchema,
@@ -695,11 +707,26 @@ export const savedLeadSchema = z.object({
   source: leadSourceSchema.default('manual'),
   locationSource: leadLocationSourceSchema.default('manual_pin'),
   assignedPerson: z.string().nullable().default(null),
+  teamId: z.string().nullable().default(null),
+  teamName: z.string().nullable().default(null),
   assignedToUserId: z.string().nullable().default(null),
   assignedToName: z.string().nullable().default(null),
   assignedToEmail: z.string().nullable().default(null),
   assignedManagerId: z.string().nullable().default(null),
   assignedManagerName: z.string().nullable().default(null),
+  supportingExecutives: z
+    .array(
+      z.object({
+        userId: z.string(),
+        userName: z.string().optional(),
+        teamId: z.string().nullable().optional(),
+        teamName: z.string().nullable().optional(),
+        role: z.string().default('MEMBER'),
+        addedAt: z.string().optional(),
+        addedBy: z.string().nullable().optional(),
+      }),
+    )
+    .default([]),
   approvalStatus: leadApprovalStatusSchema.default('NONE'),
   approvedAt: z.string().nullable().default(null),
   approvedByUserId: z.string().nullable().default(null),
@@ -785,13 +812,21 @@ export const exportHistoryItemSchema = z.object({
 export type ExportHistoryItem = z.infer<typeof exportHistoryItemSchema>;
 
 export const userRoleSchema = z.enum([
-  'USER',
   'ADMIN',
+  'MANAGER',
+  'MEMBER',
+  'USER',
   'EXECUTIVE',
   'LEAD_EXECUTIVE_MANAGER',
   'FIELD_EXECUTIVE',
 ]);
 export type UserRole = z.infer<typeof userRoleSchema>;
+
+export function normalizeUserRole(role: string): 'ADMIN' | 'MANAGER' | 'MEMBER' {
+  if (role === 'ADMIN') return 'ADMIN';
+  if (role === 'MANAGER' || role === 'LEAD_EXECUTIVE_MANAGER') return 'MANAGER';
+  return 'MEMBER';
+}
 
 export const authUserSchema = z.object({
   id: z.string(),
@@ -900,6 +935,14 @@ export const createManagerRequestSchema = z.object({
 });
 export type CreateManagerRequest = z.infer<typeof createManagerRequestSchema>;
 
+export const updateManagerRequestSchema = z.object({
+  displayName: z.string().trim().min(2).max(120).optional(),
+  phone: z.string().trim().max(20).optional().nullable(),
+  employeeId: z.string().trim().max(50).optional().nullable(),
+  status: z.enum(['ACTIVE', 'SUSPENDED', 'DELETED']).optional(),
+});
+export type UpdateManagerRequest = z.infer<typeof updateManagerRequestSchema>;
+
 export const createFieldExecutiveRequestSchema = z.object({
   email: z.string().trim().email().max(254).toLowerCase(),
   displayName: z.string().trim().min(2).max(120),
@@ -910,6 +953,8 @@ export const createFieldExecutiveRequestSchema = z.object({
   accessCode: z.string().trim().min(3).max(64).optional(),
 });
 export type CreateFieldExecutiveRequest = z.infer<typeof createFieldExecutiveRequestSchema>;
+export const createTeamMemberRequestSchema = createFieldExecutiveRequestSchema;
+export type CreateTeamMemberRequest = CreateFieldExecutiveRequest;
 
 // ─── Access Code ─────────────────────────────────────────────────────────────
 
@@ -922,7 +967,7 @@ export const accessCodeSchema = z.object({
   assignedTo: z.string(),
   assignedToName: z.string().optional(),
   assignedToEmail: z.string().optional(),
-  assignedType: z.enum(['MANAGER', 'FIELD_EXECUTIVE']),
+  assignedType: z.enum(['MANAGER', 'MEMBER', 'FIELD_EXECUTIVE']),
   status: accessCodeStatusSchema,
   expiresAt: z.string().datetime().nullable().default(null),
   lastUsedAt: z.string().datetime().nullable().default(null),
@@ -932,7 +977,7 @@ export type AccessCode = z.infer<typeof accessCodeSchema>;
 
 export const createAccessCodeRequestSchema = z.object({
   assignedTo: z.string().min(1),
-  assignedType: z.enum(['MANAGER', 'FIELD_EXECUTIVE']),
+  assignedType: z.enum(['MANAGER', 'MEMBER', 'FIELD_EXECUTIVE']),
   expiresAt: z.string().datetime().optional(),
   customCode: z.string().trim().min(3).max(64).optional(),
 });

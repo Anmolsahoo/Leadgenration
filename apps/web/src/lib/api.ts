@@ -29,6 +29,7 @@ import {
   type ExportFilter,
   type ExportHistoryItem,
   exportHistoryItemSchema,
+  type AddSupportingExecutiveRequest,
   type AssignLeadRequest,
   type CreateLeadActivityRequest,
   type RecordLeadVisitRequest,
@@ -63,6 +64,7 @@ import {
   monthVisitSummarySchema,
   activityLogSchema,
   type CreateManagerRequest,
+  type UpdateManagerRequest,
   type CreateTeamRequest,
   type UpdateTeamRequest,
   type CreateFieldExecutiveRequest,
@@ -584,6 +586,19 @@ export async function reassignLead(id: string, input: AssignLeadRequest): Promis
   return savedLeadSchema.parse(((await response.json()) as { lead: unknown }).lead);
 }
 
+export async function addSupportingExecutive(
+  id: string,
+  input: AddSupportingExecutiveRequest,
+): Promise<SavedLead> {
+  const response = await request(
+    `/leads/${encodeURIComponent(id)}/supporting-executives`,
+    { method: 'POST', body: JSON.stringify(input) },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  return savedLeadSchema.parse(((await response.json()) as { lead: unknown }).lead);
+}
+
 export async function getWorkAssignments(
   options?: { leadId?: string; status?: string; assignedToUserId?: string },
   signal?: AbortSignal,
@@ -913,6 +928,31 @@ export async function getManager(id: string): Promise<FieldOpManager> {
     `/field-ops/managers/${encodeURIComponent(id)}`,
     {},
     { refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  const data = (await response.json()) as { manager: FieldOpManager };
+  return data.manager;
+}
+
+export async function updateManager(
+  id: string,
+  input: UpdateManagerRequest,
+): Promise<FieldOpManager> {
+  const response = await request(
+    `/field-ops/managers/${encodeURIComponent(id)}`,
+    { method: 'PATCH', body: JSON.stringify(input) },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  const data = (await response.json()) as { manager: FieldOpManager };
+  return data.manager;
+}
+
+export async function disableManager(id: string): Promise<FieldOpManager> {
+  const response = await request(
+    `/field-ops/managers/${encodeURIComponent(id)}/disable`,
+    { method: 'POST' },
+    { csrf: true, refreshOnUnauthorized: true },
   );
   if (!response.ok) throw await parseError(response);
   const data = (await response.json()) as { manager: FieldOpManager };

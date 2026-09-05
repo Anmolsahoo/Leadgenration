@@ -1,4 +1,5 @@
 import type {
+  AddSupportingExecutiveRequest,
   AssignLeadRequest,
   CheckLeadDuplicateRequest,
   CheckLeadDuplicateResponse,
@@ -150,6 +151,9 @@ class InMemoryLeadService implements LeadOperations {
       lastActivityAt: new Date().toISOString(),
       lastContactedAt: null,
       estimatedValue: input.estimatedValue ?? null,
+      teamId: null,
+      teamName: null,
+      supportingExecutives: [],
       notes: input.notes
         ? [{ id: 'note-1', body: input.notes, createdAt: new Date().toISOString() }]
         : [],
@@ -190,6 +194,9 @@ class InMemoryLeadService implements LeadOperations {
       lastActivityAt: new Date().toISOString(),
       lastContactedAt: null,
       estimatedValue: null,
+      teamId: null,
+      teamName: null,
+      supportingExecutives: [],
       notes: [],
       tags: [],
     };
@@ -223,6 +230,26 @@ class InMemoryLeadService implements LeadOperations {
     if (!record) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Saved lead not found.');
     record.lead.assignedToUserId = input.executiveUserId;
     record.lead.assignedByUserId = adminUserId;
+    if (input.teamId) record.lead.teamId = input.teamId;
+    return Promise.resolve(record.lead);
+  }
+
+  public addSupportingExecutive(
+    _userId: string,
+    _role: string,
+    leadId: string,
+    input: AddSupportingExecutiveRequest,
+  ): Promise<SavedLead> {
+    const record = this.leads.get(leadId);
+    if (!record) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Saved lead not found.');
+    record.lead.supportingExecutives = [
+      ...(record.lead.supportingExecutives || []),
+      {
+        userId: input.userId,
+        role: 'MEMBER',
+        addedAt: new Date().toISOString(),
+      },
+    ];
     return Promise.resolve(record.lead);
   }
 

@@ -44,6 +44,9 @@ export function TeamsPage() {
   const currentUser = useCurrentUser();
   const role = currentUser.data?.user?.role;
   const userId = currentUser.data?.user?.id;
+  const isManager = role === 'MANAGER' || role === 'LEAD_EXECUTIVE_MANAGER';
+  const isAdmin = role === 'ADMIN';
+  const isLeader = isAdmin || isManager;
   const [showCreate, setShowCreate] = useState(false);
   const [selectedTeam, setSelectedTeam] = useState<string | null>(null);
   const [viewingTeam, setViewingTeam] = useState<Team | null>(null);
@@ -96,7 +99,7 @@ export function TeamsPage() {
   const [teamForm, setTeamForm] = useState<CreateTeamRequest>({
     name: '',
     code: '',
-    managerId: role === 'LEAD_EXECUTIVE_MANAGER' ? (userId ?? '') : '',
+    managerId: isManager ? (userId ?? '') : '',
     description: '',
   });
 
@@ -144,7 +147,7 @@ export function TeamsPage() {
           <h1 className="text-2xl font-bold text-white">Teams</h1>
           <p className="mt-1 text-slate-400">Manage field executive teams and personnel</p>
         </div>
-        {(role === 'ADMIN' || role === 'LEAD_EXECUTIVE_MANAGER') && (
+        {isLeader && (
           <button
             onClick={() => setShowCreate(true)}
             className="flex items-center gap-2 rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-400 transition shadow-lg shadow-sky-500/20"
@@ -183,7 +186,7 @@ export function TeamsPage() {
               <div className="pt-2 border-t border-white/5 flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2 text-sm text-slate-400">
                   <Users className="h-4 w-4 text-slate-500" />
-                  <span>{t.executiveCount} executives</span>
+                  <span>{t.executiveCount} members</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
@@ -193,7 +196,7 @@ export function TeamsPage() {
                     <Eye className="h-3.5 w-3.5 text-sky-400" />
                     View Details
                   </button>
-                  {(role === 'ADMIN' || role === 'LEAD_EXECUTIVE_MANAGER') && (
+                  {isLeader && (
                     <button
                       onClick={() => {
                         setSelectedTeam(t.id);
@@ -201,7 +204,7 @@ export function TeamsPage() {
                       }}
                       className="rounded-lg bg-sky-500/10 px-3 py-1.5 text-xs font-medium text-sky-400 hover:bg-sky-500/20 transition"
                     >
-                      + Add Executive
+                      + Add Member
                     </button>
                   )}
                 </div>
@@ -291,7 +294,7 @@ export function TeamsPage() {
                 </p>
               </div>
 
-              {role === 'ADMIN' && (
+              {isAdmin && (
                 <div>
                   <label className="block text-sm font-medium text-slate-300 mb-1.5">
                     Assigning Manager <span className="text-red-400">*</span>

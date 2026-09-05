@@ -5,7 +5,7 @@ import type { LeadPriority, SavedLead } from '@leadsphere/contracts';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { SelectDropdown } from '../../components/ui/select-dropdown';
-import { assignLead, getExecutives } from '../../lib/api';
+import { assignLead, getExecutives, listTeams } from '../../lib/api';
 import { useCurrentUser } from '../auth/auth-hooks';
 
 interface LeadAssignmentModalProps {
@@ -18,10 +18,15 @@ export function LeadAssignmentModal({ lead, onClose, onSuccess }: LeadAssignment
   const queryClient = useQueryClient();
   const authQuery = useCurrentUser();
   const user = authQuery.data?.user;
-  const isManager = user?.role === 'LEAD_EXECUTIVE_MANAGER';
+  const isManager = user?.role === 'MANAGER' || user?.role === 'LEAD_EXECUTIVE_MANAGER';
+  const isAdmin = user?.role === 'ADMIN';
 
   const [selectedExecutiveId, setSelectedExecutiveId] = useState<string>(
     lead.assignedToUserId ?? '',
+  );
+  const [selectedTeamId, setSelectedTeamId] = useState<string>(lead.teamId ?? '');
+  const [selectedSupportingIds, setSelectedSupportingIds] = useState<string[]>(
+    lead.supportingExecutives?.map((se) => se.userId) ?? [],
   );
   const [priority, setPriority] = useState<LeadPriority>(lead.priority);
   const [reason, setReason] = useState<string>('');
@@ -33,10 +38,17 @@ export function LeadAssignmentModal({ lead, onClose, onSuccess }: LeadAssignment
     queryFn: ({ signal }) => getExecutives(signal),
   });
 
+  const teamsQuery = useQuery({
+    queryKey: ['teams'],
+    queryFn: () => listTeams(),
+  });
+
   const mutation = useMutation({
     mutationFn: () =>
       assignLead(lead.id, {
         executiveUserId: selectedExecutiveId,
+        teamId: selectedTeamId || undefined,
+        supportingExecutiveIds: selectedSupportingIds.length > 0 ? selectedSupportingIds : undefined,
         priority,
         reason: reason.trim() || undefined,
         note: note.trim() || undefined,
@@ -81,20 +93,44 @@ export function LeadAssignmentModal({ lead, onClose, onSuccess }: LeadAssignment
         </div>
 
         <div className="overflow-y-auto p-4 sm:p-6 space-y-4 flex-1">
+          {/* Team Selection (Admin or Manager with teams) */}
+          {(isAdmin || (teamsQuery.data && teamsQuery.data.length > 0)) && (
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
+                Assigned Team
+              </label>
+              <select
+                value={selectedTeamId}
+                onChange={(e) => setSelectedTeamId(e.target.value)}
+                className="mt-1.5 w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none"
+              >
+                <option value="">No specific team</option>
+                {teamsQuery.data?.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name} ({t.code})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
-              {isManager ? 'Select Team Executive' : 'Select Assignee (Manager or Executive)'}
+              {isManager ? 'Select Primary Member / Executive' : 'Select Primary Assignee'}
             </label>
-            <div className="mt-2 space-y-2 max-h-48 overflow-y-auto pr-1">
+            <div className="mt-2 space-y-2 max-h-40 border border-white/5 rounded-xl p-1 overflow-y-auto pr-1">
               {executivesQuery.data?.map((exec) => {
                 const isSelected = selectedExecutiveId === exec.id;
-                const isLeadManager = exec.role === 'LEAD_EXECUTIVE_MANAGER';
+                const isLeadManager = exec.role === 'MANAGER' || exec.role === 'LEAD_EXECUTIVE_MANAGER';
+                const isFieldAdmin = exec.role === 'ADMIN';
+                const isMember = exec.role === 'MEMBER' || exec.role === 'FIELD_EXECUTIVE' || exec.role === 'EXECUTIVE';
+
                 return (
                   <button
                     key={exec.id}
                     type="button"
                     onClick={() => setSelectedExecutiveId(exec.id)}
-                    className={`flex w-full items-center justify-between rounded-xl border p-3 text-left transition-all ${
+                    className={`flex w-full items-center justify-between rounded-xl border p-2.5 text-left transition-all ${
                       isSelected
                         ? 'border-sky-500 bg-sky-500/10 text-white'
                         : 'border-white/10 bg-slate-950/50 text-slate-300 hover:border-white/20'
@@ -108,14 +144,14 @@ export function LeadAssignmentModal({ lead, onClose, onSuccess }: LeadAssignment
                             <Briefcase className="h-3 w-3" /> Manager
                           </span>
                         )}
-                        {exec.role === 'ADMIN' && (
+                        {isFieldAdmin && (
                           <span className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.2 text-[10px] font-semibold bg-amber-500/20 text-amber-300">
                             <ShieldCheck className="h-3 w-3" /> Admin
                           </span>
                         )}
-                        {exec.role === 'FIELD_EXECUTIVE' && (
+                        {isMember && (
                           <span className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.2 text-[10px] font-semibold bg-sky-500/20 text-sky-300">
-                            <Users className="h-3 w-3" /> Sub-Executive
+                            <Users className="h-3 w-3" /> Member
                           </span>
                         )}
                       </p>
@@ -139,6 +175,49 @@ export function LeadAssignmentModal({ lead, onClose, onSuccess }: LeadAssignment
                     : 'No team members registered yet.'}
                 </p>
               ) : null}
+            </div>
+          </div>
+
+          {/* Supporting Team Members (Multi-select) */}
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
+              Supporting Members (Optional Cross-Team Support)
+            </label>
+            <div className="mt-2 space-y-1.5 max-h-32 border border-white/5 rounded-xl p-1.5 overflow-y-auto">
+              {executivesQuery.data
+                ?.filter((exec) => exec.id !== selectedExecutiveId)
+                .map((exec) => {
+                  const isChecked = selectedSupportingIds.includes(exec.id);
+                  return (
+                    <label
+                      key={exec.id}
+                      className={`flex items-center justify-between p-2 rounded-lg border text-xs cursor-pointer transition ${
+                        isChecked
+                          ? 'border-indigo-500/50 bg-indigo-500/10 text-white'
+                          : 'border-white/5 bg-slate-950/40 text-slate-400 hover:bg-slate-900'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setSelectedSupportingIds([...selectedSupportingIds, exec.id]);
+                            } else {
+                              setSelectedSupportingIds(
+                                selectedSupportingIds.filter((id) => id !== exec.id),
+                              );
+                            }
+                          }}
+                          className="rounded border-white/20 bg-slate-900 text-sky-500 focus:ring-0"
+                        />
+                        <span className="font-medium text-slate-200">{exec.displayName}</span>
+                      </span>
+                      <span className="text-[10px] text-slate-500 uppercase">{exec.role}</span>
+                    </label>
+                  );
+                })}
             </div>
           </div>
 

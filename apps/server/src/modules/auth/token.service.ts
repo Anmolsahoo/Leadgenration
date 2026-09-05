@@ -59,19 +59,24 @@ export class TokenService {
   public async verifyAccessToken(token: string): Promise<AccessClaims> {
     try {
       const { payload } = await jwtVerify(token, this.accessSecret, { issuer, audience });
+      const allowedRoles = [
+        'ADMIN',
+        'MANAGER',
+        'MEMBER',
+        'USER',
+        'EXECUTIVE',
+        'LEAD_EXECUTIVE_MANAGER',
+        'FIELD_EXECUTIVE',
+      ];
       if (
         payload.type !== 'access' ||
         typeof payload.sub !== 'string' ||
-        (payload.role !== 'USER' &&
-          payload.role !== 'ADMIN' &&
-          payload.role !== 'EXECUTIVE' &&
-          payload.role !== 'LEAD_EXECUTIVE_MANAGER' &&
-          payload.role !== 'FIELD_EXECUTIVE')
+        !allowedRoles.includes(payload.role as string)
       ) {
         throw new Error('Invalid access claims');
       }
 
-      return { userId: payload.sub, role: payload.role };
+      return { userId: payload.sub, role: payload.role as UserRole };
     } catch (error: unknown) {
       if (error instanceof joseErrors.JOSEError || error instanceof Error) {
         throw new AppError(401, 'INVALID_ACCESS_TOKEN', 'Your session is invalid or has expired.');

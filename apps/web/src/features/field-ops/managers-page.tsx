@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { KeyRound, Plus, Sparkles, Users, X } from 'lucide-react';
+import { Edit2, KeyRound, Plus, Sparkles, Users, X, Ban } from 'lucide-react';
 import { useState } from 'react';
-import { createManager, listManagers, resetUserPassword } from '../../lib/api';
-import type { CreateManagerRequest } from '@leadsphere/contracts';
+import { createManager, disableManager, listManagers, resetUserPassword, updateManager } from '../../lib/api';
+import type { CreateManagerRequest, FieldOpManager } from '@leadsphere/contracts';
 import { toast } from '../../components/ui/toast';
 
 function generateSecurePassword(): string {
@@ -291,17 +291,136 @@ function CreateManagerModal({
   );
 }
 
+function EditManagerModal({
+  manager,
+  onClose,
+  onUpdated,
+}: {
+  manager: FieldOpManager;
+  onClose: () => void;
+  onUpdated: () => void;
+}) {
+  const [displayName, setDisplayName] = useState(manager.displayName);
+  const [phone, setPhone] = useState(manager.phone ?? '');
+  const [employeeId, setEmployeeId] = useState(manager.employeeId ?? '');
+  const [status, setStatus] = useState(manager.status);
+
+  const mutation = useMutation({
+    mutationFn: () =>
+      updateManager(manager.id, {
+        displayName,
+        phone: phone.trim() || null,
+        employeeId: employeeId.trim() || null,
+        status,
+      }),
+    onSuccess: () => {
+      toast.success('Manager Updated', `${displayName} updated successfully.`);
+      onUpdated();
+      onClose();
+    },
+    onError: (err) => {
+      toast.error('Update Failed', err instanceof Error ? err.message : 'Could not update manager.');
+    },
+  });
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-6 overflow-hidden">
+      <div className="relative w-full max-w-lg rounded-2xl border border-white/10 bg-slate-900 shadow-2xl flex flex-col max-h-[90vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div className="flex items-start justify-between border-b border-white/10 p-4 sm:p-5 shrink-0 bg-slate-900">
+          <div>
+            <h2 className="text-base sm:text-lg font-bold text-white">Edit Manager</h2>
+            <p className="text-[11px] sm:text-xs text-slate-400 mt-1">{manager.email}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white transition"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="overflow-y-auto p-4 sm:p-6 space-y-4 flex-1">
+          <div>
+            <label className="text-xs sm:text-sm font-medium text-slate-300 mb-1 block">Full Name</label>
+            <input
+              type="text"
+              className="w-full rounded-xl border border-white/10 bg-white/[.05] px-3.5 py-2 sm:py-2.5 text-xs sm:text-sm text-white focus:border-sky-500 focus:outline-none"
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+            />
+          </div>
+          <div>
+            <label className="text-xs sm:text-sm font-medium text-slate-300 mb-1 block">Phone</label>
+            <input
+              type="text"
+              className="w-full rounded-xl border border-white/10 bg-white/[.05] px-3.5 py-2 sm:py-2.5 text-xs sm:text-sm text-white focus:border-sky-500 focus:outline-none"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+            />
+          </div>
+          <div>
+            <label className="text-xs sm:text-sm font-medium text-slate-300 mb-1 block">Employee ID</label>
+            <input
+              type="text"
+              className="w-full rounded-xl border border-white/10 bg-white/[.05] px-3.5 py-2 sm:py-2.5 font-mono text-xs sm:text-sm text-white focus:border-sky-500 focus:outline-none uppercase"
+              value={employeeId}
+              onChange={(e) => setEmployeeId(e.target.value.toUpperCase())}
+            />
+          </div>
+          <div>
+            <label className="text-xs sm:text-sm font-medium text-slate-300 mb-1 block">Status</label>
+            <select
+              className="w-full rounded-xl border border-white/10 bg-slate-800 px-3.5 py-2 sm:py-2.5 text-xs sm:text-sm text-white focus:border-sky-500 focus:outline-none"
+              value={status}
+              onChange={(e) => setStatus(e.target.value as 'ACTIVE' | 'SUSPENDED' | 'DELETED')}
+            >
+              <option value="ACTIVE">Active</option>
+              <option value="SUSPENDED">Suspended (Disabled)</option>
+              <option value="DELETED">Deleted</option>
+            </select>
+          </div>
+        </div>
+        <div className="border-t border-white/10 p-4 sm:p-5 bg-slate-900/60 flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="px-4 py-2 text-xs sm:text-sm text-slate-300 hover:text-white">
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={mutation.isPending || !displayName.trim()}
+            onClick={() => mutation.mutate()}
+            className="rounded-xl bg-sky-500 px-5 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-sky-400 disabled:opacity-50"
+          >
+            {mutation.isPending ? 'Saving...' : 'Save Changes'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function ManagersPage() {
   const { data: managers = [], isLoading } = useQuery({
     queryKey: ['managers'],
     queryFn: listManagers,
   });
   const [showCreate, setShowCreate] = useState(false);
+  const [editingManager, setEditingManager] = useState<FieldOpManager | null>(null);
   const [resettingUser, setResettingUser] = useState<{ id: string; name: string } | null>(null);
   const [newPasswordInput, setNewPasswordInput] = useState('');
   const [resetSuccessMessage, setResetSuccessMessage] = useState<string | null>(null);
   const [rawCodeInfo, setRawCodeInfo] = useState<{ code: string; name: string } | null>(null);
   const queryClient = useQueryClient();
+
+  const disableMutation = useMutation({
+    mutationFn: (id: string) => disableManager(id),
+    onSuccess: (data) => {
+      toast.success('Manager Suspended', `${data.displayName} has been disabled.`);
+      queryClient.invalidateQueries({ queryKey: ['managers'] });
+    },
+    onError: (err) => {
+      toast.error('Action Failed', err instanceof Error ? err.message : 'Could not disable manager.');
+    },
+  });
 
   const resetPasswordMutation = useMutation({
     mutationFn: ({ userId, password }: { userId: string; password: string }) =>
@@ -325,7 +444,7 @@ export function ManagersPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-white">Managers</h1>
-          <p className="mt-1 text-slate-400">Lead Executive Managers</p>
+          <p className="mt-1 text-slate-400">Team Managers (Supervise teams, members & visits)</p>
         </div>
         <button
           onClick={() => setShowCreate(true)}
@@ -344,7 +463,7 @@ export function ManagersPage() {
           {managers.map((m) => (
             <div
               key={m.id}
-              className="rounded-2xl border border-white/10 bg-white/[.03] p-5 space-y-4"
+              className={`rounded-2xl border ${m.status === 'SUSPENDED' ? 'border-red-500/20 bg-red-500/[.02]' : 'border-white/10 bg-white/[.03]'} p-5 space-y-4`}
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3 min-w-0">
@@ -356,6 +475,15 @@ export function ManagersPage() {
                     <p className="truncate text-xs text-slate-400">{m.email}</p>
                   </div>
                 </div>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold border ${
+                    m.status === 'ACTIVE'
+                      ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/20'
+                      : 'bg-red-500/15 text-red-400 border-red-500/20'
+                  }`}
+                >
+                  {m.status === 'ACTIVE' ? 'Active' : 'Disabled'}
+                </span>
               </div>
 
               <div className="grid grid-cols-2 gap-3 text-sm">
@@ -364,12 +492,12 @@ export function ManagersPage() {
                   <p className="font-semibold text-white">{m.teamCount}</p>
                 </div>
                 <div className="rounded-lg bg-white/[.04] px-3 py-2">
-                  <p className="text-slate-500 text-xs">Executives</p>
+                  <p className="text-slate-500 text-xs">Members</p>
                   <p className="font-semibold text-white">{m.executiveCount}</p>
                 </div>
               </div>
 
-              <div className="flex items-center justify-between border-t border-white/5 pt-3">
+              <div className="flex items-center justify-between border-t border-white/5 pt-3 gap-2 flex-wrap">
                 {m.employeeId ? (
                   <span className="font-mono text-xs text-sky-400 bg-sky-500/10 px-2 py-0.5 rounded">
                     {m.employeeId}
@@ -377,16 +505,41 @@ export function ManagersPage() {
                 ) : (
                   <span className="text-xs text-slate-500">—</span>
                 )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setResettingUser({ id: m.id, name: m.displayName });
-                    setNewPasswordInput('');
-                  }}
-                  className="flex items-center gap-1 text-xs text-slate-400 hover:text-sky-300 font-medium px-2 py-1 rounded bg-white/[.04] hover:bg-white/[.08]"
-                >
-                  <KeyRound className="h-3 w-3" /> Reset Password
-                </button>
+                <div className="flex items-center gap-1.5 ml-auto">
+                  <button
+                    type="button"
+                    onClick={() => setEditingManager(m)}
+                    className="flex items-center gap-1 text-xs text-slate-400 hover:text-white font-medium px-2 py-1 rounded bg-white/[.04] hover:bg-white/[.08]"
+                    title="Edit Manager Details"
+                  >
+                    <Edit2 className="h-3 w-3" /> Edit
+                  </button>
+                  {m.status === 'ACTIVE' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (confirm(`Are you sure you want to disable ${m.displayName}?`)) {
+                          disableMutation.mutate(m.id);
+                        }
+                      }}
+                      className="flex items-center gap-1 text-xs text-red-400 hover:text-red-300 font-medium px-2 py-1 rounded bg-red-500/10 hover:bg-red-500/20"
+                      title="Disable Manager"
+                    >
+                      <Ban className="h-3 w-3" /> Disable
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setResettingUser({ id: m.id, name: m.displayName });
+                      setNewPasswordInput('');
+                    }}
+                    className="flex items-center gap-1 text-xs text-slate-400 hover:text-sky-300 font-medium px-2 py-1 rounded bg-white/[.04] hover:bg-white/[.08]"
+                    title="Reset Password"
+                  >
+                    <KeyRound className="h-3 w-3" />
+                  </button>
+                </div>
               </div>
             </div>
           ))}
@@ -396,6 +549,15 @@ export function ManagersPage() {
             </p>
           )}
         </div>
+      )}
+
+      {/* EDIT MANAGER MODAL */}
+      {editingManager && (
+        <EditManagerModal
+          manager={editingManager}
+          onClose={() => setEditingManager(null)}
+          onUpdated={() => queryClient.invalidateQueries({ queryKey: ['managers'] })}
+        />
       )}
 
       {/* RESET PASSWORD MODAL */}

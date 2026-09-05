@@ -17,6 +17,8 @@ export const leadStatuses = [
   'CONTACTED',
   'INTERESTED',
   'FOLLOW_UP',
+  'QUALIFIED',
+  'CONVERTED',
   'PROPOSAL',
   'WON',
   'LOST',
@@ -51,8 +53,18 @@ const savedLeadSchema = new Schema(
     stage: { type: String, required: true, enum: leadStages, default: 'NEW' },
     priority: { type: String, required: true, enum: leadPriorities, default: 'MEDIUM' },
     assignedPerson: { type: String, trim: true, maxlength: 120 },
+    teamId: { type: Schema.Types.ObjectId, ref: 'FieldOpsTeam', default: null },
     assignedToUserId: { type: Schema.Types.ObjectId, ref: 'User' },
     assignedManagerId: { type: Schema.Types.ObjectId, ref: 'User' },
+    supportingExecutives: [
+      {
+        userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+        teamId: { type: Schema.Types.ObjectId, ref: 'FieldOpsTeam', default: null },
+        role: { type: String, default: 'MEMBER' },
+        addedAt: { type: Date, default: Date.now },
+        addedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+      },
+    ],
     approvalStatus: { type: String, enum: leadApprovalStatuses, default: 'NONE' },
     approvedAt: { type: Date },
     approvedByUserId: { type: Schema.Types.ObjectId, ref: 'User' },
@@ -73,6 +85,8 @@ savedLeadSchema.index({ userId: 1 });
 savedLeadSchema.index({ source: 1 });
 savedLeadSchema.index({ assignedToUserId: 1 });
 savedLeadSchema.index({ assignedManagerId: 1 });
+savedLeadSchema.index({ teamId: 1 }, { sparse: true });
+savedLeadSchema.index({ 'supportingExecutives.userId': 1 });
 savedLeadSchema.index({ approvalStatus: 1 });
 savedLeadSchema.index({ providerPlaceId: 1 });
 savedLeadSchema.index({ userId: 1, provider: 1, providerPlaceId: 1 }, { unique: true });

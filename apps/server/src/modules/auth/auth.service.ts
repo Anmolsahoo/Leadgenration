@@ -126,20 +126,18 @@ export class AuthService {
     }
 
     const allowedRoles = [
+      'ADMIN',
+      'MANAGER',
+      'MEMBER',
       'FIELD_EXECUTIVE',
       'LEAD_EXECUTIVE_MANAGER',
       'EXECUTIVE',
-      'ADMIN',
     ] as const;
-    if (
-      !allowedRoles.includes(
-        userRecord.role as 'FIELD_EXECUTIVE' | 'LEAD_EXECUTIVE_MANAGER' | 'EXECUTIVE' | 'ADMIN',
-      )
-    ) {
+    if (!allowedRoles.includes(userRecord.role as (typeof allowedRoles)[number])) {
       throw new AppError(
         403,
         'INSUFFICIENT_PERMISSIONS',
-        'This portal is strictly for Field Executives, Managers, and Administrators.',
+        'This portal is strictly for Team Members, Managers, and Administrators.',
       );
     }
 

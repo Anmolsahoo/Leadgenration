@@ -1,5 +1,7 @@
 import {
   businessResultSchema,
+  normalizeUserRole,
+  type AddSupportingExecutiveRequest,
   type AssignLeadRequest,
   type BusinessResult,
   type CheckLeadDuplicateRequest,
@@ -28,6 +30,7 @@ import { AppError } from '../../shared/errors/app-error.js';
 import { SearchModel } from '../searches/search.model.js';
 import { SearchPlaceModel } from '../searches/search-place.model.js';
 import { UserModel } from '../users/user.model.js';
+import { FieldOpsTeamModel } from '../field-ops/team.model.js';
 import { DuplicateDetectionService } from './duplicate-detection.service.js';
 import { LeadActivityModel } from './lead-activity.model.js';
 import { LeadAssignmentModel } from './lead-assignment.model.js';
@@ -260,7 +263,9 @@ export class LeadService {
   ): Promise<SavedLead[]> {
     const scopeQuery: Record<string, unknown> = {};
 
-    if (role === 'ADMIN') {
+    const normRole = normalizeUserRole(role);
+
+    if (normRole === 'ADMIN') {
       if (filters?.scope === 'unassigned') {
         scopeQuery.assignedToUserId = null;
       } else if (filters?.scope === 'assigned') {
@@ -271,13 +276,14 @@ export class LeadService {
       if (filters?.executiveId && Types.ObjectId.isValid(filters.executiveId)) {
         scopeQuery.assignedToUserId = new Types.ObjectId(filters.executiveId);
       }
-    } else if (role === 'LEAD_EXECUTIVE_MANAGER') {
-      const subExecutives = await UserModel.find({ managerId: new Types.ObjectId(userId) })
-        .select('_id')
-        .lean()
-        .exec();
+    } else if (normRole === 'MANAGER') {
+      const [subExecutives, managerTeams] = await Promise.all([
+        UserModel.find({ managerId: new Types.ObjectId(userId) }).select('_id').lean().exec(),
+        FieldOpsTeamModel.find({ managerId: new Types.ObjectId(userId) }).select('_id').lean().exec(),
+      ]);
       const subExecObjectIds = subExecutives.map((e) => e._id);
       const teamUserIds = [new Types.ObjectId(userId), ...subExecObjectIds];
+      const teamIds = managerTeams.map((t) => t._id);
 
       if (filters?.scope === 'unassigned') {
         scopeQuery.$or = [
@@ -293,6 +299,7 @@ export class LeadService {
         scopeQuery.$or = [
           { assignedToUserId: { $in: teamUserIds } },
           { assignedManagerId: new Types.ObjectId(userId) },
+          { teamId: { $in: teamIds } },
         ];
       } else if (filters?.executiveId && Types.ObjectId.isValid(filters.executiveId)) {
         scopeQuery.assignedToUserId = new Types.ObjectId(filters.executiveId);
@@ -302,15 +309,18 @@ export class LeadService {
           { userId: new Types.ObjectId(userId) },
           { assignedToUserId: { $in: teamUserIds } },
           { assignedManagerId: new Types.ObjectId(userId) },
+          { teamId: { $in: teamIds } },
+          { 'supportingExecutives.userId': { $in: teamUserIds } },
           { assignedToUserId: null },
         ];
       }
-    } else if (role === 'FIELD_EXECUTIVE' || role === 'EXECUTIVE') {
+    } else if (normRole === 'MEMBER') {
       if (filters?.scope === 'unassigned') {
         scopeQuery.assignedToUserId = null;
       } else {
         scopeQuery.$or = [
           { assignedToUserId: new Types.ObjectId(userId) },
+          { 'supportingExecutives.userId': new Types.ObjectId(userId) },
           { userId: new Types.ObjectId(userId) },
         ];
       }
@@ -592,15 +602,27 @@ export class LeadService {
       status: 'ACTIVE',
     });
 
+    const normTargetRole = normalizeUserRole(targetUser.role);
+    const normActorRole = normalizeUserRole(actorUser?.role ?? '');
+
     let assignedManagerId: Types.ObjectId | null = null;
-    if (targetUser.role === 'LEAD_EXECUTIVE_MANAGER') {
+    if (normTargetRole === 'MANAGER') {
       assignedManagerId = new Types.ObjectId(targetUser._id.toString());
     } else if (targetUser.managerId) {
       assignedManagerId = new Types.ObjectId(targetUser.managerId.toString());
-    } else if (actorUser?.role === 'LEAD_EXECUTIVE_MANAGER') {
-      assignedManagerId = new Types.ObjectId(actorUser._id.toString());
+    } else if (normActorRole === 'MANAGER') {
+      assignedManagerId = new Types.ObjectId(actorUser!._id.toString());
     } else if (lead.assignedManagerId) {
       assignedManagerId = new Types.ObjectId(lead.assignedManagerId.toString());
+    }
+
+    let teamId: Types.ObjectId | null = null;
+    if (input.teamId && Types.ObjectId.isValid(input.teamId)) {
+      teamId = new Types.ObjectId(input.teamId);
+    } else if (targetUser.teamId) {
+      teamId = new Types.ObjectId(targetUser.teamId.toString());
+    } else if (lead.teamId) {
+      teamId = new Types.ObjectId(lead.teamId.toString());
     }
 
     const updateSet: Record<string, unknown> = {
@@ -613,6 +635,23 @@ export class LeadService {
       lastActivityAt: new Date(),
     };
 
+    if (teamId) updateSet.teamId = teamId;
+
+    if (input.supportingExecutiveIds?.length) {
+      const supportingUsers = await UserModel.find({
+        _id: { $in: input.supportingExecutiveIds.map((id) => new Types.ObjectId(id)) },
+      })
+        .lean()
+        .exec();
+      updateSet.supportingExecutives = supportingUsers.map((su) => ({
+        userId: su._id,
+        teamId: su.teamId ?? null,
+        role: 'MEMBER',
+        addedAt: new Date(),
+        addedBy: new Types.ObjectId(adminUserId),
+      }));
+    }
+
     if (input.priority) updateSet.priority = input.priority;
     if (input.nextFollowUpAt) {
       updateSet.nextFollowUpAt = new Date(input.nextFollowUpAt);
@@ -621,12 +660,12 @@ export class LeadService {
 
     await SavedLeadModel.findByIdAndUpdate(leadId, { $set: updateSet }).exec();
 
-    const isDelegationByManager = actorUser?.role === 'LEAD_EXECUTIVE_MANAGER';
-    const isAssignmentToManager = targetUser.role === 'LEAD_EXECUTIVE_MANAGER';
+    const isDelegationByManager = normActorRole === 'MANAGER';
+    const isAssignmentToManager = normTargetRole === 'MANAGER';
 
     let activityTitle = `Lead assigned to ${targetUser.displayName}`;
     if (isDelegationByManager) {
-      activityTitle = `Work delegated to Sub-Executive ${targetUser.displayName}`;
+      activityTitle = `Work assigned to team member ${targetUser.displayName}`;
     } else if (isAssignmentToManager) {
       activityTitle = `Work assigned to Manager ${targetUser.displayName}`;
     } else if (isReassignment) {
@@ -658,6 +697,55 @@ export class LeadService {
     }
 
     return this.get(adminUserId, actorUser?.role ?? 'ADMIN', leadId);
+  }
+
+  public async addSupportingExecutive(
+    adminOrManagerUserId: string,
+    role: string,
+    leadId: string,
+    input: AddSupportingExecutiveRequest,
+  ): Promise<SavedLead> {
+    this.assertValidId(leadId);
+    this.assertValidId(input.userId);
+
+    const lead = await this.findLeadWithAuth(adminOrManagerUserId, role, leadId);
+    const targetUser = await UserModel.findById(input.userId).lean().exec();
+    if (!targetUser) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'User not found.');
+
+    const alreadyAdded = lead.supportingExecutives?.some(
+      (se: any) => se.userId.toString() === input.userId,
+    );
+    if (alreadyAdded) {
+      return this.get(adminOrManagerUserId, role, leadId);
+    }
+
+    const teamId = input.teamId
+      ? new Types.ObjectId(input.teamId)
+      : targetUser.teamId ?? null;
+
+    await SavedLeadModel.findByIdAndUpdate(leadId, {
+      $push: {
+        supportingExecutives: {
+          userId: new Types.ObjectId(input.userId),
+          teamId,
+          role: 'MEMBER',
+          addedAt: new Date(),
+          addedBy: new Types.ObjectId(adminOrManagerUserId),
+        },
+      },
+      $set: { lastActivityAt: new Date() },
+    });
+
+    await LeadActivityModel.create({
+      leadId,
+      userId: adminOrManagerUserId,
+      activityType: 'UPDATED',
+      title: `Added supporting member ${targetUser.displayName}`,
+      description: `Cross-team or supporting executive added to lead.`,
+      occurredAt: new Date(),
+    });
+
+    return this.get(adminOrManagerUserId, role, leadId);
   }
 
   public async approveWork(
@@ -1963,8 +2051,10 @@ export class LeadService {
     const lead = await SavedLeadModel.findById(id).lean().exec();
     if (!lead) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Saved lead not found.');
 
-    if (role === 'ADMIN') return lead;
-    if (role === 'LEAD_EXECUTIVE_MANAGER') {
+    const normRole = normalizeUserRole(role);
+    if (normRole === 'ADMIN') return lead;
+
+    if (normRole === 'MANAGER') {
       if (
         !lead.assignedToUserId ||
         lead.userId.toString() === userId ||
@@ -1974,6 +2064,15 @@ export class LeadService {
       ) {
         return lead;
       }
+      if (lead.teamId) {
+        const team = await FieldOpsTeamModel.findOne({
+          _id: lead.teamId,
+          managerId: new Types.ObjectId(userId),
+        })
+          .lean()
+          .exec();
+        if (team) return lead;
+      }
       const subExecutives = await UserModel.find({ managerId: new Types.ObjectId(userId) })
         .select('_id')
         .lean()
@@ -1981,11 +2080,15 @@ export class LeadService {
       const subExecIds = new Set(subExecutives.map((e) => e._id.toString()));
       if (lead.assignedToUserId && subExecIds.has(lead.assignedToUserId.toString())) return lead;
       if (subExecIds.has(lead.userId.toString())) return lead;
+      if (lead.supportingExecutives?.some((se: any) => subExecIds.has(se.userId.toString()))) return lead;
       throw new AppError(403, 'FORBIDDEN', 'Access denied to this lead.');
     }
-    if (role === 'FIELD_EXECUTIVE' || role === 'EXECUTIVE') {
+
+    if (normRole === 'MEMBER') {
+      const isSupporting = lead.supportingExecutives?.some((se: any) => se.userId.toString() === userId);
       if (
         lead.assignedToUserId?.toString() === userId ||
+        isSupporting ||
         lead.userId.toString() === userId ||
         !lead.assignedToUserId
       ) {
@@ -2027,11 +2130,19 @@ export class LeadService {
       source?: string;
       locationSource?: string;
       assignedPerson?: string | null;
+      teamId?: Types.ObjectId | null;
+      teamName?: string | null;
       assignedToUserId?: Types.ObjectId | null;
       assignedToName?: string | null;
       assignedToEmail?: string | null;
       assignedManagerId?: Types.ObjectId | null;
       assignedManagerName?: string | null;
+      supportingExecutives?: Array<{
+        userId: Types.ObjectId;
+        role?: string;
+        addedAt?: Date;
+        addedBy?: Types.ObjectId | null;
+      }>;
       approvalStatus?: string | null;
       approvedAt?: Date | null;
       approvedByUserId?: Types.ObjectId | null;
@@ -2061,11 +2172,20 @@ export class LeadService {
       source: (lead.source ?? 'manual') as SavedLead['source'],
       locationSource: (lead.locationSource ?? 'manual_pin') as SavedLead['locationSource'],
       assignedPerson: lead.assignedPerson ?? lead.assignedToName ?? null,
+      teamId: lead.teamId?.toString() ?? null,
+      teamName: lead.teamName ?? null,
       assignedToUserId: lead.assignedToUserId?.toString() ?? null,
       assignedToName: lead.assignedToName ?? null,
       assignedToEmail: lead.assignedToEmail ?? null,
       assignedManagerId: lead.assignedManagerId?.toString() ?? null,
       assignedManagerName: lead.assignedManagerName ?? null,
+      supportingExecutives:
+        lead.supportingExecutives?.map((se) => ({
+          userId: se.userId.toString(),
+          role: se.role ?? 'MEMBER',
+          addedAt: se.addedAt instanceof Date ? se.addedAt.toISOString() : undefined,
+          addedBy: se.addedBy ? se.addedBy.toString() : null,
+        })) ?? [],
       approvalStatus: (lead.approvalStatus ?? 'NONE') as SavedLead['approvalStatus'],
       approvedAt: lead.approvedAt?.toISOString() ?? null,
       approvedByUserId: lead.approvedByUserId?.toString() ?? null,

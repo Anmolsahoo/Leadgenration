@@ -1,4 +1,5 @@
 import {
+  addSupportingExecutiveRequestSchema,
   approveLeadWorkRequestSchema,
   assignLeadRequestSchema,
   createWorkAssignmentRequestSchema,
@@ -12,6 +13,7 @@ import {
   updateLeadFollowUpRequestSchema,
   updateLeadRequestSchema,
   updateWorkAssignmentRequestSchema,
+  type AddSupportingExecutiveRequest,
   type AssignLeadRequest,
   type CheckLeadDuplicateRequest,
   type CheckLeadDuplicateResponse,
@@ -61,6 +63,12 @@ export interface LeadOperations {
   checkDuplicates(input: CheckLeadDuplicateRequest): Promise<CheckLeadDuplicateResponse>;
   update(userId: string, role: string, id: string, input: UpdateLeadRequest): Promise<SavedLead>;
   assign(adminUserId: string, leadId: string, input: AssignLeadRequest): Promise<SavedLead>;
+  addSupportingExecutive(
+    userId: string,
+    role: string,
+    leadId: string,
+    input: AddSupportingExecutiveRequest,
+  ): Promise<SavedLead>;
   approveWork(
     managerUserId: string,
     role: string,
@@ -411,6 +419,21 @@ export function createLeadRouter(
           request.authUser!.id,
           idSchema.parse(request.params.id),
           assignLeadRequestSchema.parse(request.validatedBody),
+        ),
+      }),
+  );
+
+  router.post(
+    '/:id/supporting-executives',
+    requireCsrf,
+    validateBody(addSupportingExecutiveRequestSchema),
+    async (request, response) =>
+      response.json({
+        lead: await service.addSupportingExecutive(
+          request.authUser!.id,
+          request.authUser!.role,
+          idSchema.parse(request.params.id),
+          addSupportingExecutiveRequestSchema.parse(request.validatedBody),
         ),
       }),
   );
