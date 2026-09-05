@@ -107,17 +107,17 @@ export function AccessCodesPage() {
   };
 
   return (
-    <div className="p-6 lg:p-8 space-y-6">
+    <div className="p-3.5 sm:p-6 lg:p-8 space-y-4 sm:space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white">Access Codes & Fixed Tokens</h1>
-          <p className="mt-1 text-slate-400">
+          <h1 className="text-xl sm:text-2xl font-bold text-white">Access Codes & Fixed Tokens</h1>
+          <p className="mt-1 text-xs sm:text-sm text-slate-400">
             Manage permanent fixed access tokens for Lead Executive Managers and Sub-Executives
           </p>
         </div>
         <button
           onClick={() => setShowCreate(true)}
-          className="flex items-center gap-2 rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-400 shadow-lg shadow-sky-500/20"
+          className="flex items-center justify-center gap-2 rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-400 shadow-lg shadow-sky-500/20"
         >
           <Plus className="h-4 w-4" /> Generate / Set Code
         </button>
@@ -128,123 +128,130 @@ export function AccessCodesPage() {
           <div className="h-8 w-8 animate-spin rounded-full border-2 border-sky-400 border-t-transparent" />
         </div>
       ) : (
-        <div className="rounded-2xl border border-white/10 bg-white/[.03] overflow-hidden">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-white/10 bg-white/[.02]">
-                {['User', 'Role Type', 'Fixed Access Code', 'Status', 'Last Used', 'Actions'].map(
-                  (h) => (
-                    <th
-                      key={h}
-                      className="px-4 py-3.5 text-left text-xs font-medium uppercase tracking-wide text-slate-400"
-                    >
-                      {h}
-                    </th>
-                  ),
-                )}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-white/5">
-              {codes.map((c) => (
-                <tr key={c.id} className="hover:bg-white/[.02] transition">
-                  <td className="px-4 py-3.5">
-                    <p className="font-medium text-white">{c.assignedToName ?? '—'}</p>
-                    <p className="text-xs text-slate-400">{c.assignedToEmail}</p>
-                  </td>
-                  <td className="px-4 py-3.5">
-                    <span className="rounded-md bg-white/[.06] px-2 py-0.5 text-xs text-slate-300">
-                      {c.assignedType === 'MANAGER' ? 'Lead Manager' : 'Field Executive'}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3.5">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-sm font-semibold text-sky-400 bg-sky-500/10 px-2 py-1 rounded-lg border border-sky-500/20">
-                        {c.displayIdentifier}
+        <div className="rounded-2xl border border-white/10 bg-white/[.03] overflow-hidden flex flex-col shadow-xl">
+          <div className="table-scrollbar w-full overflow-x-auto">
+            <table className="w-full min-w-[760px] text-sm text-left">
+              <thead>
+                <tr className="border-b border-white/10 bg-white/[.02]">
+                  {['User', 'Role Type', 'Fixed Access Code', 'Status', 'Last Used', 'Actions'].map(
+                    (h) => (
+                      <th
+                        key={h}
+                        className="px-4 py-3.5 text-left text-xs font-medium uppercase tracking-wide text-slate-400 whitespace-nowrap"
+                      >
+                        {h}
+                      </th>
+                    ),
+                  )}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5">
+                {codes.map((c) => (
+                  <tr key={c.id} className="hover:bg-white/[.02] transition">
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      <p className="font-medium text-white">{c.assignedToName ?? '—'}</p>
+                      <p className="text-xs text-slate-400">{c.assignedToEmail}</p>
+                    </td>
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      <span className="rounded-md bg-white/[.06] px-2 py-0.5 text-xs text-slate-300">
+                        {c.assignedType === 'MANAGER' ? 'Lead Manager' : 'Field Executive'}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => handleCopy(c.id, c.displayIdentifier)}
-                        className="rounded p-1 text-slate-400 hover:bg-white/10 hover:text-white"
-                        title="Copy Code"
+                    </td>
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-sm font-semibold text-sky-400 bg-sky-500/10 px-2 py-1 rounded-lg border border-sky-500/20">
+                          {c.displayIdentifier}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(c.id, c.displayIdentifier)}
+                          className="rounded p-1 text-slate-400 hover:bg-white/10 hover:text-white"
+                          title="Copy Code"
+                        >
+                          {copiedId === c.id ? (
+                            <Check className="h-3.5 w-3.5 text-emerald-400" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      <span
+                        className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${statusColors[c.status]}`}
                       >
-                        {copiedId === c.id ? (
-                          <Check className="h-3.5 w-3.5 text-emerald-400" />
+                        {c.status}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3.5 text-slate-400 text-xs whitespace-nowrap">
+                      {c.lastUsedAt ? new Date(c.lastUsedAt).toLocaleDateString() : 'Never'}
+                    </td>
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => {
+                            setEditingCode({
+                              id: c.id,
+                              name: c.assignedToName ?? c.assignedToEmail ?? 'User',
+                              current: c.displayIdentifier,
+                            });
+                            setCustomCodeInput(c.displayIdentifier);
+                          }}
+                          title="Set Fixed Access Code"
+                          className="flex items-center gap-1 rounded-lg bg-sky-500/10 px-2.5 py-1 text-xs font-medium text-sky-400 hover:bg-sky-500/20"
+                        >
+                          <KeyRound className="h-3.5 w-3.5" /> Set Code
+                        </button>
+                        <button
+                          onClick={() => regenMutation.mutate(c.id)}
+                          title="Auto-Regenerate Code"
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-sky-400"
+                        >
+                          <RefreshCw className="h-4 w-4" />
+                        </button>
+                        {c.status === 'ACTIVE' ? (
+                          <button
+                            onClick={() => statusMutation.mutate({ id: c.id, status: 'REVOKED' })}
+                            title="Revoke Access"
+                            className="rounded-lg p-1.5 text-slate-400 hover:bg-red-500/10 hover:text-red-400"
+                          >
+                            <ShieldOff className="h-4 w-4" />
+                          </button>
                         ) : (
-                          <Copy className="h-3.5 w-3.5" />
+                          <button
+                            onClick={() => statusMutation.mutate({ id: c.id, status: 'ACTIVE' })}
+                            title="Re-enable Access"
+                            className="rounded-lg p-1.5 text-slate-400 hover:bg-emerald-500/10 hover:text-emerald-400"
+                          >
+                            <ShieldCheck className="h-4 w-4" />
+                          </button>
                         )}
-                      </button>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3.5">
-                    <span
-                      className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${statusColors[c.status]}`}
-                    >
-                      {c.status}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3.5 text-slate-400 text-xs">
-                    {c.lastUsedAt ? new Date(c.lastUsedAt).toLocaleDateString() : 'Never'}
-                  </td>
-                  <td className="px-4 py-3.5">
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => {
-                          setEditingCode({
-                            id: c.id,
-                            name: c.assignedToName ?? c.assignedToEmail ?? 'User',
-                            current: c.displayIdentifier,
-                          });
-                          setCustomCodeInput(c.displayIdentifier);
-                        }}
-                        title="Set Fixed Access Code"
-                        className="flex items-center gap-1 rounded-lg bg-sky-500/10 px-2.5 py-1 text-xs font-medium text-sky-400 hover:bg-sky-500/20"
-                      >
-                        <KeyRound className="h-3.5 w-3.5" /> Set Code
-                      </button>
-                      <button
-                        onClick={() => regenMutation.mutate(c.id)}
-                        title="Auto-Regenerate Code"
-                        className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-sky-400"
-                      >
-                        <RefreshCw className="h-4 w-4" />
-                      </button>
-                      {c.status === 'ACTIVE' ? (
-                        <button
-                          onClick={() => statusMutation.mutate({ id: c.id, status: 'REVOKED' })}
-                          title="Revoke Access"
-                          className="rounded-lg p-1.5 text-slate-400 hover:bg-red-500/10 hover:text-red-400"
-                        >
-                          <ShieldOff className="h-4 w-4" />
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() => statusMutation.mutate({ id: c.id, status: 'ACTIVE' })}
-                          title="Re-enable Access"
-                          className="rounded-lg p-1.5 text-slate-400 hover:bg-emerald-500/10 hover:text-emerald-400"
-                        >
-                          <ShieldCheck className="h-4 w-4" />
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {codes.length === 0 && (
-                <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
-                    No access codes found.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+                {codes.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
+                      No access codes found.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+          {/* Scroll hint for mobile screens */}
+          <div className="sm:hidden flex items-center justify-between px-4 py-2 border-t border-white/5 bg-slate-900/60 text-[11px] text-slate-400">
+            <span>← Scroll horizontally for all columns →</span>
+            <span className="font-mono text-sky-400 font-semibold">6 Columns</span>
+          </div>
         </div>
       )}
 
       {/* SET FIXED ACCESS CODE MODAL */}
       {editingCode && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-6 overflow-hidden">
-          <div className="relative w-full max-w-md rounded-2xl border border-white/10 bg-slate-900 shadow-2xl flex flex-col max-h-[90vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-2.5 sm:p-6 overflow-hidden">
+          <div className="relative w-full max-w-md rounded-2xl border border-white/10 bg-slate-900 shadow-2xl flex flex-col max-h-[92dvh] sm:max-h-[85vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-start justify-between border-b border-white/10 p-4 sm:p-5 shrink-0 bg-slate-900">
               <div>
                 <h2 className="text-base sm:text-lg font-bold text-white">Set Fixed Access Code</h2>
@@ -332,8 +339,8 @@ export function AccessCodesPage() {
 
       {/* GENERATE ACCESS CODE MODAL */}
       {showCreate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-6 overflow-hidden">
-          <div className="relative w-full max-w-md rounded-2xl border border-white/10 bg-slate-900 shadow-2xl flex flex-col max-h-[90vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-2.5 sm:p-6 overflow-hidden">
+          <div className="relative w-full max-w-md rounded-2xl border border-white/10 bg-slate-900 shadow-2xl flex flex-col max-h-[92dvh] sm:max-h-[85vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-start justify-between border-b border-white/10 p-4 sm:p-5 shrink-0 bg-slate-900">
               <div>
                 <h2 className="text-base sm:text-lg font-bold text-white">

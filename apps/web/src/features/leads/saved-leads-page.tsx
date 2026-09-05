@@ -51,6 +51,7 @@ import {
 import { ExecutivePerformanceTab } from './executive-performance-tab';
 import { LeadActivityModal } from './lead-activity-modal';
 import { LeadAssignmentModal } from './lead-assignment-modal';
+import { LeadDateFilter, type LeadDateFilterType, toMonthKey } from './lead-date-filter';
 import { LeadDetailDrawer } from './lead-detail-drawer';
 import { LeadFollowUpModal } from './lead-followup-modal';
 import { LeadReviewModal } from './lead-review-modal';
@@ -95,6 +96,24 @@ function toDayKey(dateStr?: string | null): string {
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
+}
+
+function formatSavedDate(dateStr?: string | null): string {
+  if (!dateStr) return 'Saved recently';
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return 'Saved recently';
+
+  const now = new Date();
+  const todayKey = toDayKey(now.toISOString());
+  const yest = new Date();
+  yest.setDate(now.getDate() - 1);
+  const yestKey = toDayKey(yest.toISOString());
+  const dayKey = toDayKey(dateStr);
+
+  const timeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  if (dayKey === todayKey) return `Saved today at ${timeStr}`;
+  if (dayKey === yestKey) return `Saved yesterday at ${timeStr}`;
+  return `Saved on ${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`;
 }
 
 function getDayHeaderInfo(dayKey: string): {
@@ -218,6 +237,9 @@ export function SavedLeadsPage() {
   const [selectedStage, setSelectedStage] = useState<string>('all');
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [selectedPriority, setSelectedPriority] = useState<string>('all');
+  const [savedLeadDateFilter, setSavedLeadDateFilter] = useState<LeadDateFilterType>('all');
+  const [savedLeadCustomDate, setSavedLeadCustomDate] = useState<string>('');
+  const [savedLeadCustomMonth, setSavedLeadCustomMonth] = useState<string>('');
   const [followUpFilter, setFollowUpFilter] = useState<
     'today' | 'upcoming' | 'overdue' | 'completed' | 'all'
   >('today');
@@ -330,6 +352,67 @@ export function SavedLeadsPage() {
   });
 
   const stats = overviewQuery.data;
+
+  // Saved Leads date filtering
+  const filteredSavedLeads = useMemo(() => {
+    const rawLeads = leadsQuery.data ?? [];
+    if (savedLeadDateFilter === 'all') return rawLeads;
+
+    const now = new Date();
+    const todayKey = toDayKey(now.toISOString());
+
+    const yest = new Date();
+    yest.setDate(now.getDate() - 1);
+    const yestKey = toDayKey(yest.toISOString());
+
+    const sevenDaysAgo = new Date();
+    sevenDaysAgo.setDate(now.getDate() - 7);
+    sevenDaysAgo.setHours(0, 0, 0, 0);
+
+    const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+
+    return rawLeads.filter((lead) => {
+      const rawDate = lead.createdAt || lead.lastActivityAt || lead.business?.searchDate;
+      if (!rawDate) return false;
+      const itemDay = toDayKey(rawDate);
+
+      if (savedLeadDateFilter === 'today') return itemDay === todayKey;
+      if (savedLeadDateFilter === 'yesterday') return itemDay === yestKey;
+      if (savedLeadDateFilter === 'week') {
+        const itemDate = new Date(rawDate);
+        return itemDate >= sevenDaysAgo && itemDate <= now;
+      }
+      if (savedLeadDateFilter === 'month') {
+        return toMonthKey(rawDate) === currentMonthKey;
+      }
+      if (savedLeadDateFilter === 'custom_date') {
+        return savedLeadCustomDate ? itemDay === savedLeadCustomDate : true;
+      }
+      if (savedLeadDateFilter === 'custom_month') {
+        return savedLeadCustomMonth ? toMonthKey(rawDate) === savedLeadCustomMonth : true;
+      }
+      return true;
+    });
+  }, [leadsQuery.data, savedLeadDateFilter, savedLeadCustomDate, savedLeadCustomMonth]);
+
+  const isAnyLeadFilterActive =
+    searchTerm.trim() !== '' ||
+    selectedExecutiveId !== 'all' ||
+    selectedStage !== 'all' ||
+    selectedStatus !== 'all' ||
+    selectedPriority !== 'all' ||
+    savedLeadDateFilter !== 'all';
+
+  const handleResetLeadFilters = () => {
+    setSearchTerm('');
+    setSelectedExecutiveId('all');
+    setSelectedStage('all');
+    setSelectedStatus('all');
+    setSelectedPriority('all');
+    setSavedLeadDateFilter('all');
+    setSavedLeadCustomDate('');
+    setSavedLeadCustomMonth('');
+  };
 
   // Activities day filtering and grouping
   const filteredActivities = useMemo(() => {
@@ -459,95 +542,95 @@ export function SavedLeadsPage() {
 
         {/* KPI Summary Cards */}
         {stats && (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            <div className="rounded-2xl border border-white/10 bg-slate-900/70 p-4">
-              <p className="text-xs text-slate-400 flex items-center justify-between">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            <div className="rounded-2xl border border-white/10 bg-slate-900/70 p-3.5 sm:p-4">
+              <p className="text-[11px] sm:text-xs text-slate-400 flex items-center justify-between">
                 <span>Total Leads</span>
-                <Layers className="h-3.5 w-3.5 text-sky-400" />
+                <Layers className="h-3.5 w-3.5 text-sky-400 shrink-0" />
               </p>
-              <p className="mt-2 text-2xl font-bold text-white">{stats.totalLeads}</p>
+              <p className="mt-1.5 sm:mt-2 text-xl sm:text-2xl font-bold text-white">{stats.totalLeads}</p>
             </div>
             {canAssign && (
               <div
                 onClick={() => setActiveTab('queue')}
-                className="cursor-pointer rounded-2xl border border-white/10 bg-slate-900/70 p-4 transition-all hover:border-amber-500/50"
+                className="cursor-pointer rounded-2xl border border-white/10 bg-slate-900/70 p-3.5 sm:p-4 transition-all hover:border-amber-500/50"
               >
-                <p className="text-xs text-slate-400 flex items-center justify-between">
+                <p className="text-[11px] sm:text-xs text-slate-400 flex items-center justify-between">
                   <span>Unassigned</span>
-                  <UserPlus className="h-3.5 w-3.5 text-amber-400" />
+                  <UserPlus className="h-3.5 w-3.5 text-amber-400 shrink-0" />
                 </p>
-                <p className="mt-2 text-2xl font-bold text-amber-300">{stats.unassignedLeads}</p>
+                <p className="mt-1.5 sm:mt-2 text-xl sm:text-2xl font-bold text-amber-300">{stats.unassignedLeads}</p>
               </div>
             )}
-            <div className="rounded-2xl border border-white/10 bg-slate-900/70 p-4">
-              <p className="text-xs text-slate-400 flex items-center justify-between">
+            <div className="rounded-2xl border border-white/10 bg-slate-900/70 p-3.5 sm:p-4">
+              <p className="text-[11px] sm:text-xs text-slate-400 flex items-center justify-between">
                 <span>Active Pipeline</span>
-                <TrendingUp className="h-3.5 w-3.5 text-sky-400" />
+                <TrendingUp className="h-3.5 w-3.5 text-sky-400 shrink-0" />
               </p>
-              <p className="mt-2 text-2xl font-bold text-sky-300">{stats.activeLeads}</p>
+              <p className="mt-1.5 sm:mt-2 text-xl sm:text-2xl font-bold text-sky-300">{stats.activeLeads}</p>
             </div>
             <div
               onClick={() => {
                 setActiveTab('followups');
                 setFollowUpFilter('today');
               }}
-              className="cursor-pointer rounded-2xl border border-white/10 bg-slate-900/70 p-4 transition-all hover:border-sky-500/50"
+              className="cursor-pointer rounded-2xl border border-white/10 bg-slate-900/70 p-3.5 sm:p-4 transition-all hover:border-sky-500/50"
             >
-              <p className="text-xs text-slate-400 flex items-center justify-between">
+              <p className="text-[11px] sm:text-xs text-slate-400 flex items-center justify-between">
                 <span>Due Today</span>
-                <Clock className="h-3.5 w-3.5 text-sky-400" />
+                <Clock className="h-3.5 w-3.5 text-sky-400 shrink-0" />
               </p>
-              <p className="mt-2 text-2xl font-bold text-white">{stats.followUpsDueToday}</p>
+              <p className="mt-1.5 sm:mt-2 text-xl sm:text-2xl font-bold text-white">{stats.followUpsDueToday}</p>
             </div>
             <div
               onClick={() => {
                 setActiveTab('followups');
                 setFollowUpFilter('overdue');
               }}
-              className="cursor-pointer rounded-2xl border border-white/10 bg-slate-900/70 p-4 transition-all hover:border-rose-500/50"
+              className="cursor-pointer rounded-2xl border border-white/10 bg-slate-900/70 p-3.5 sm:p-4 transition-all hover:border-rose-500/50"
             >
-              <p className="text-xs text-slate-400 flex items-center justify-between">
+              <p className="text-[11px] sm:text-xs text-slate-400 flex items-center justify-between">
                 <span>Overdue</span>
-                <AlertCircle className="h-3.5 w-3.5 text-rose-400" />
+                <AlertCircle className="h-3.5 w-3.5 text-rose-400 shrink-0" />
               </p>
-              <p className="mt-2 text-2xl font-bold text-rose-400">{stats.overdueFollowUps}</p>
+              <p className="mt-1.5 sm:mt-2 text-xl sm:text-2xl font-bold text-rose-400">{stats.overdueFollowUps}</p>
             </div>
-            <div className="rounded-2xl border border-white/10 bg-slate-900/70 p-4">
-              <p className="text-xs text-slate-400 flex items-center justify-between">
+            <div className="rounded-2xl border border-white/10 bg-slate-900/70 p-3.5 sm:p-4">
+              <p className="text-[11px] sm:text-xs text-slate-400 flex items-center justify-between">
                 <span>Won Deals</span>
-                <Award className="h-3.5 w-3.5 text-emerald-400" />
+                <Award className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
               </p>
-              <p className="mt-2 text-2xl font-bold text-emerald-400">{stats.wonLeads}</p>
+              <p className="mt-1.5 sm:mt-2 text-xl sm:text-2xl font-bold text-emerald-400">{stats.wonLeads}</p>
             </div>
           </div>
         )}
 
         {/* Sub-Navigation Tabs */}
-        <div className="flex border-b border-white/10 text-sm overflow-x-auto">
+        <div className="flex border-b border-white/10 text-xs sm:text-sm overflow-x-auto [scrollbar-width:none] [-webkit-overflow-scrolling:touch] no-scrollbar">
           <button
             onClick={() => setActiveTab('leads')}
-            className={`flex items-center gap-2 border-b-2 px-4 py-3 font-medium transition-all whitespace-nowrap ${
+            className={`flex items-center gap-1.5 sm:gap-2 border-b-2 px-3 sm:px-4 py-2.5 sm:py-3 font-medium transition-all whitespace-nowrap shrink-0 ${
               activeTab === 'leads'
                 ? 'border-sky-400 text-sky-400'
                 : 'border-transparent text-slate-400 hover:text-white'
             }`}
           >
-            <Users className="h-4 w-4" />
+            <Users className="h-4 w-4 shrink-0" />
             {isExecutive ? 'My Leads' : 'All Leads'}
           </button>
           {canAssign && (
             <button
               onClick={() => setActiveTab('queue')}
-              className={`flex items-center gap-2 border-b-2 px-4 py-3 font-medium transition-all whitespace-nowrap ${
+              className={`flex items-center gap-1.5 sm:gap-2 border-b-2 px-3 sm:px-4 py-2.5 sm:py-3 font-medium transition-all whitespace-nowrap shrink-0 ${
                 activeTab === 'queue'
                   ? 'border-sky-400 text-sky-400'
                   : 'border-transparent text-slate-400 hover:text-white'
               }`}
             >
-              <UserPlus className="h-4 w-4" />
+              <UserPlus className="h-4 w-4 shrink-0" />
               Assignment Queue
               {stats && stats.unassignedLeads > 0 && (
-                <span className="ml-1 rounded-full bg-amber-500/20 px-2 py-0.2 text-xs font-bold text-amber-300">
+                <span className="ml-1 rounded-full bg-amber-500/20 px-2 py-0.2 text-[10px] sm:text-xs font-bold text-amber-300">
                   {stats.unassignedLeads}
                 </span>
               )}
@@ -555,38 +638,38 @@ export function SavedLeadsPage() {
           )}
           <button
             onClick={() => setActiveTab('activities')}
-            className={`flex items-center gap-2 border-b-2 px-4 py-3 font-medium transition-all whitespace-nowrap ${
+            className={`flex items-center gap-1.5 sm:gap-2 border-b-2 px-3 sm:px-4 py-2.5 sm:py-3 font-medium transition-all whitespace-nowrap shrink-0 ${
               activeTab === 'activities'
                 ? 'border-sky-400 text-sky-400'
                 : 'border-transparent text-slate-400 hover:text-white'
             }`}
           >
-            <PhoneCall className="h-4 w-4" />
+            <PhoneCall className="h-4 w-4 shrink-0" />
             Executive Activity Log
           </button>
           <button
             onClick={() => setActiveTab('visits')}
-            className={`flex items-center gap-2 border-b-2 px-4 py-3 font-medium transition-all whitespace-nowrap ${
+            className={`flex items-center gap-1.5 sm:gap-2 border-b-2 px-3 sm:px-4 py-2.5 sm:py-3 font-medium transition-all whitespace-nowrap shrink-0 ${
               activeTab === 'visits'
                 ? 'border-sky-400 text-sky-400'
                 : 'border-transparent text-slate-400 hover:text-white'
             }`}
           >
-            <Navigation className="h-4 w-4" />
+            <Navigation className="h-4 w-4 shrink-0" />
             Field Visits
           </button>
           <button
             onClick={() => setActiveTab('followups')}
-            className={`flex items-center gap-2 border-b-2 px-4 py-3 font-medium transition-all whitespace-nowrap ${
+            className={`flex items-center gap-1.5 sm:gap-2 border-b-2 px-3 sm:px-4 py-2.5 sm:py-3 font-medium transition-all whitespace-nowrap shrink-0 ${
               activeTab === 'followups'
                 ? 'border-sky-400 text-sky-400'
                 : 'border-transparent text-slate-400 hover:text-white'
             }`}
           >
-            <Calendar className="h-4 w-4" />
+            <Calendar className="h-4 w-4 shrink-0" />
             Follow-ups
             {stats && stats.overdueFollowUps > 0 && (
-              <span className="ml-1 rounded-full bg-rose-500/20 px-2 py-0.2 text-xs font-bold text-rose-300">
+              <span className="ml-1 rounded-full bg-rose-500/20 px-2 py-0.2 text-[10px] sm:text-xs font-bold text-rose-300">
                 {stats.overdueFollowUps}
               </span>
             )}
@@ -594,13 +677,13 @@ export function SavedLeadsPage() {
           {canAssign && (
             <button
               onClick={() => setActiveTab('performance')}
-              className={`flex items-center gap-2 border-b-2 px-4 py-3 font-medium transition-all whitespace-nowrap ${
+              className={`flex items-center gap-1.5 sm:gap-2 border-b-2 px-3 sm:px-4 py-2.5 sm:py-3 font-medium transition-all whitespace-nowrap shrink-0 ${
                 activeTab === 'performance'
                   ? 'border-sky-400 text-sky-400'
                   : 'border-transparent text-slate-400 hover:text-white'
               }`}
             >
-              <BarChart3 className="h-4 w-4" />
+              <BarChart3 className="h-4 w-4 shrink-0" />
               Executive Performance
             </button>
           )}
@@ -609,96 +692,174 @@ export function SavedLeadsPage() {
         {/* Tab Content 1 & 2: Leads List / Assignment Queue */}
         {(activeTab === 'leads' || activeTab === 'queue') && (
           <div className="space-y-4">
-            {/* Filter Bar */}
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-5">
-              <div className="relative">
-                <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
+            {/* Filter Bar - Single Row Responsive Layout */}
+            <div className="flex flex-col gap-2 xl:flex-row xl:items-center">
+              {/* Search Bar - Flexibly Expands */}
+              <div className="relative flex-1 min-w-[140px]">
+                <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-500" />
                 <Input
-                  className="h-10 pl-9"
+                  className="h-9 pl-9 text-xs rounded-xl border-white/10 bg-slate-900/80"
                   placeholder="Search name, category, city..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                 />
               </div>
 
-              {canAssign && (
-                <select
-                  value={selectedExecutiveId}
-                  onChange={(e) => setSelectedExecutiveId(e.target.value)}
-                  className="h-10 rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white"
-                >
-                  <option value="all">All Executives</option>
-                  {executivesQuery.data?.map((exec) => (
-                    <option key={exec.id} value={exec.id}>
-                      {exec.displayName} ({exec.activeLeads} active)
-                    </option>
-                  ))}
-                </select>
-              )}
+              {/* Filter Controls Row */}
+              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                {/* Calendar / Date Filter */}
+                <LeadDateFilter
+                  selectedFilter={savedLeadDateFilter}
+                  customDate={savedLeadCustomDate}
+                  customMonth={savedLeadCustomMonth}
+                  onSelectFilter={(filter, val) => {
+                    setSavedLeadDateFilter(filter);
+                    if (filter === 'custom_date') {
+                      setSavedLeadCustomDate(val || '');
+                      setSavedLeadCustomMonth('');
+                    } else if (filter === 'custom_month') {
+                      setSavedLeadCustomMonth(val || '');
+                      setSavedLeadCustomDate('');
+                    } else {
+                      setSavedLeadCustomDate('');
+                      setSavedLeadCustomMonth('');
+                    }
+                  }}
+                  leads={leadsQuery.data ?? []}
+                />
 
-              <select
-                value={selectedStage}
-                onChange={(e) => setSelectedStage(e.target.value)}
-                className="h-10 rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white"
-              >
-                <option value="all">All Stages</option>
-                {stages.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
+                {/* All Executives */}
+                {canAssign && (
+                  <SelectDropdown
+                    size="sm"
+                    value={selectedExecutiveId}
+                    onChange={setSelectedExecutiveId}
+                    placeholder="All"
+                    labelPrefix="Exec:"
+                    options={[
+                      { value: 'all', label: 'All' },
+                      ...(executivesQuery.data ?? []).map((exec) => ({
+                        value: exec.id,
+                        label: exec.displayName,
+                        subtitle: exec.email,
+                        badge: `${exec.activeLeads} active`,
+                      })),
+                    ]}
+                  />
+                )}
 
-              <select
-                value={selectedStatus}
-                onChange={(e) => setSelectedStatus(e.target.value)}
-                className="h-10 rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white"
-              >
-                <option value="all">All Statuses</option>
-                {statuses.map((st) => (
-                  <option key={st} value={st}>
-                    {st}
-                  </option>
-                ))}
-              </select>
+                {/* All Stages */}
+                <SelectDropdown
+                  size="sm"
+                  value={selectedStage}
+                  onChange={setSelectedStage}
+                  placeholder="All"
+                  labelPrefix="Stage:"
+                  options={[
+                    { value: 'all', label: 'All' },
+                    ...stages.map((s) => ({ value: s, label: s })),
+                  ]}
+                />
 
-              <select
-                value={selectedPriority}
-                onChange={(e) => setSelectedPriority(e.target.value)}
-                className="h-10 rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white"
-              >
-                <option value="all">All Priorities</option>
-                {priorities.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
-                ))}
-              </select>
+                {/* All Statuses */}
+                <SelectDropdown
+                  size="sm"
+                  value={selectedStatus}
+                  onChange={setSelectedStatus}
+                  placeholder="All"
+                  labelPrefix="Status:"
+                  options={[
+                    { value: 'all', label: 'All' },
+                    ...statuses.map((st) => ({ value: st, label: st })),
+                  ]}
+                />
+
+                {/* All Priorities */}
+                <SelectDropdown
+                  size="sm"
+                  value={selectedPriority}
+                  onChange={setSelectedPriority}
+                  placeholder="All"
+                  labelPrefix="Priority:"
+                  options={[
+                    { value: 'all', label: 'All' },
+                    ...priorities.map((p) => ({ value: p, label: p })),
+                  ]}
+                />
+              </div>
             </div>
+
+            {/* Active Date Filter Banner */}
+            {savedLeadDateFilter !== 'all' && (
+              <div className="flex items-center justify-between rounded-xl border border-sky-500/20 bg-sky-500/10 px-3.5 py-2 text-xs text-sky-300">
+                <div className="flex items-center gap-2">
+                  <Calendar className="h-3.5 w-3.5 text-sky-400 shrink-0" />
+                  <span>
+                    Showing leads saved:{' '}
+                    <strong className="text-white">
+                      {savedLeadDateFilter === 'today'
+                        ? 'Today'
+                        : savedLeadDateFilter === 'yesterday'
+                          ? 'Yesterday'
+                          : savedLeadDateFilter === 'week'
+                            ? 'This Week'
+                            : savedLeadDateFilter === 'month'
+                              ? 'This Month'
+                              : savedLeadDateFilter === 'custom_date'
+                                ? savedLeadCustomDate
+                                : savedLeadCustomMonth}
+                    </strong>{' '}
+                    ({filteredSavedLeads.length}{' '}
+                    {filteredSavedLeads.length === 1 ? 'lead' : 'leads'} found)
+                  </span>
+                </div>
+                <button
+                  onClick={() => {
+                    setSavedLeadDateFilter('all');
+                    setSavedLeadCustomDate('');
+                    setSavedLeadCustomMonth('');
+                  }}
+                  className="text-xs text-sky-400 hover:text-white underline ml-2 cursor-pointer shrink-0"
+                >
+                  Show All Leads
+                </button>
+              </div>
+            )}
 
             {/* Leads Table / Cards */}
             {leadsQuery.isPending ? (
               <p className="py-12 text-center text-sm text-slate-500">Loading leads…</p>
-            ) : leadsQuery.data?.length === 0 ? (
-              <div className="rounded-2xl border border-white/10 bg-slate-900/50 p-12 text-center">
+            ) : filteredSavedLeads.length === 0 ? (
+              <div className="rounded-2xl border border-white/10 bg-slate-900/50 p-12 text-center space-y-3">
                 <Users className="mx-auto h-8 w-8 text-slate-600" />
-                <p className="mt-3 font-semibold text-white">No leads found</p>
-                <p className="mt-1 text-xs text-slate-400">
-                  {activeTab === 'queue'
-                    ? 'All leads have been allocated to executives.'
-                    : 'No leads matched your filter criteria.'}
+                <p className="font-semibold text-white">No leads found</p>
+                <p className="text-xs text-slate-400 max-w-md mx-auto">
+                  {savedLeadDateFilter !== 'all'
+                    ? 'No leads were saved on the selected date. Try selecting another day or "All Dates".'
+                    : activeTab === 'queue'
+                      ? 'All leads have been allocated to executives.'
+                      : 'No leads matched your filter criteria.'}
                 </p>
+                {isAnyLeadFilterActive && (
+                  <Button
+                    variant="outline"
+                    className="h-8 text-xs border-sky-500/30 text-sky-300 hover:bg-sky-500/10 mx-auto"
+                    onClick={handleResetLeadFilters}
+                  >
+                    Reset All Filters
+                  </Button>
+                )}
               </div>
             ) : (
               <div className="grid gap-3 lg:grid-cols-2">
-                {leadsQuery.data?.map((lead) => (
+                {filteredSavedLeads.map((lead) => (
                   <div
                     key={lead.id}
                     className="rounded-2xl border border-white/10 bg-slate-900/80 p-5 space-y-3 transition-all hover:border-white/20"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="rounded-md bg-sky-500/10 px-2 py-0.5 text-[11px] font-semibold text-sky-400">
                             {lead.stage}
                           </span>
@@ -716,9 +877,13 @@ export function SavedLeadsPage() {
                           >
                             {lead.priority}
                           </span>
+                          <span className="flex items-center gap-1 rounded-md bg-white/5 border border-white/10 px-2 py-0.5 text-[10px] text-slate-300">
+                            <CalendarDays className="h-3 w-3 text-sky-400" />
+                            {formatSavedDate(lead.createdAt || lead.lastActivityAt || lead.business.searchDate)}
+                          </span>
                         </div>
                         <h2
-                          className="mt-1 text-base font-bold text-white hover:text-sky-300 cursor-pointer"
+                          className="mt-1.5 text-base font-bold text-white hover:text-sky-300 cursor-pointer"
                           onClick={() => setSelectedLeadForDetail(lead.id)}
                         >
                           {lead.business.name}

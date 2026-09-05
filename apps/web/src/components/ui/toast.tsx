@@ -61,29 +61,29 @@ export const toast = {
   },
   success: (
     title: string,
-    description?: string | undefined,
-    duration?: number | undefined,
+    description?: string,
+    duration?: number,
   ): string => {
     return toast.show({ type: 'success', title, description, duration });
   },
   error: (
     title: string,
-    description?: string | undefined,
-    duration?: number | undefined,
+    description?: string,
+    duration?: number,
   ): string => {
     return toast.show({ type: 'error', title, description, duration });
   },
   info: (
     title: string,
-    description?: string | undefined,
-    duration?: number | undefined,
+    description?: string,
+    duration?: number,
   ): string => {
     return toast.show({ type: 'info', title, description, duration });
   },
   warning: (
     title: string,
-    description?: string | undefined,
-    duration?: number | undefined,
+    description?: string,
+    duration?: number,
   ): string => {
     return toast.show({ type: 'warning', title, description, duration });
   },

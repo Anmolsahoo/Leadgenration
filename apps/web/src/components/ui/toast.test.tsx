@@ -12,7 +12,7 @@ describe('Toast System', () => {
     toast.clear();
   });
 
-  it('renders toasts triggered via toast.success and auto-dismisses', async () => {
+  it('renders toasts triggered via toast.success and auto-dismisses', () => {
     render(
       <ToastProvider>
         <div>Content</div>
@@ -45,7 +45,7 @@ describe('Toast System', () => {
     expect(screen.getByText('Warning Alert')).toBeInTheDocument();
   });
 
-  it('allows manual dismiss of a toast', async () => {
+  it('allows manual dismiss of a toast', () => {
     render(
       <ToastProvider>
         <div>Content</div>

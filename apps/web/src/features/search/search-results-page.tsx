@@ -759,6 +759,7 @@ export function SearchResultsPage() {
               toast.success('Note Added', `Note saved for ${selectedBusiness.name}.`);
               await queryClient.invalidateQueries({ queryKey: ['search', searchId] });
               await queryClient.invalidateQueries({ queryKey: ['saved-leads'] });
+              await queryClient.invalidateQueries({ queryKey: ['lead-overview'] });
             } catch (err) {
               const msg = err instanceof Error ? err.message : 'Could not add note.';
               toast.error('Note Failed', msg);
@@ -772,6 +773,7 @@ export function SearchResultsPage() {
               toast.success('Status Updated', `${selectedBusiness.name} moved to ${status}.`);
               await queryClient.invalidateQueries({ queryKey: ['search', searchId] });
               await queryClient.invalidateQueries({ queryKey: ['saved-leads'] });
+              await queryClient.invalidateQueries({ queryKey: ['lead-overview'] });
             } catch (err) {
               const msg = err instanceof Error ? err.message : 'Could not update status.';
               toast.error('Update Failed', msg);

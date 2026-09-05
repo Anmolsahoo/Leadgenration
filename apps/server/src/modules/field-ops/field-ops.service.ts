@@ -907,15 +907,11 @@ export class FieldOpsService {
     const cleanId = (input.executiveId || actorId).trim();
 
     if (isValidObjectId(cleanId)) {
-      executive = (await UserModel.findOne({ _id: cleanId })
-        .lean()
-        .exec()) as unknown as ManagerUserDoc | null;
+      executive = await UserModel.findOne({ _id: cleanId }).lean().exec();
     }
 
     if (!executive && isValidObjectId(actorId)) {
-      executive = (await UserModel.findById(actorId)
-        .lean()
-        .exec()) as unknown as ManagerUserDoc | null;
+      executive = await UserModel.findById(actorId).lean().exec();
     }
 
     if (!executive) {

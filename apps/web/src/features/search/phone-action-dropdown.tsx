@@ -141,7 +141,7 @@ export function PhoneActionDropdown({ phone, businessName, className }: PhoneAct
         <div
           role="menu"
           aria-label="Phone Actions Menu"
-          className="absolute left-0 top-full z-50 mt-1.5 w-full min-w-[220px] rounded-xl border border-white/15 bg-slate-900/95 p-1.5 shadow-2xl backdrop-blur-xl animate-in fade-in-0 zoom-in-95"
+          className="absolute left-0 top-full z-50 mt-1.5 w-full min-w-[200px] max-w-[calc(100vw-32px)] rounded-xl border border-white/15 bg-slate-900/95 p-1.5 shadow-2xl backdrop-blur-xl animate-in fade-in-0 zoom-in-95"
         >
           {/* Option 1: Copy Phone */}
           <button

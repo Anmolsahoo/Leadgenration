@@ -231,9 +231,14 @@ export class LeadService {
               }
             : {}),
         },
-        $setOnInsert: { status: 'NEW', stage: 'NEW', priority: 'MEDIUM' },
+        $setOnInsert: {
+          status: 'NEW',
+          stage: 'NEW',
+          priority: 'MEDIUM',
+          createdAt: new Date(),
+        },
       },
-      { upsert: true, new: true },
+      { upsert: true, new: true, setDefaultsOnInsert: true },
     )
       .lean()
       .exec();
@@ -1770,108 +1775,133 @@ export class LeadService {
 
   public async getOverviewStats(userId: string, role: string): Promise<LeadOverviewStats> {
     const scopeQuery: Record<string, unknown> = {};
+    const validUserId = userId && Types.ObjectId.isValid(userId) ? new Types.ObjectId(userId) : null;
     let teamUserIds: Types.ObjectId[] = [];
 
     if (role === 'LEAD_EXECUTIVE_MANAGER') {
-      const subExecutives = await UserModel.find({ managerId: new Types.ObjectId(userId) })
-        .select('_id')
-        .lean()
-        .exec();
-      teamUserIds = [new Types.ObjectId(userId), ...subExecutives.map((e) => e._id)];
-      scopeQuery.$or = [
-        { userId: { $in: teamUserIds } },
-        { assignedToUserId: { $in: teamUserIds } },
-        { assignedToUserId: null },
-      ];
+      let subExecutives: Array<{ _id: Types.ObjectId }> = [];
+      if (validUserId) {
+        subExecutives = await UserModel.find({ managerId: validUserId })
+          .select('_id')
+          .lean()
+          .exec();
+      }
+      teamUserIds = validUserId ? [validUserId, ...subExecutives.map((e) => e._id)] : subExecutives.map((e) => e._id);
+      if (teamUserIds.length > 0) {
+        scopeQuery.$or = [
+          { userId: { $in: teamUserIds } },
+          { assignedToUserId: { $in: teamUserIds } },
+          { assignedToUserId: null },
+        ];
+      }
     } else if (role === 'FIELD_EXECUTIVE' || role === 'EXECUTIVE') {
-      scopeQuery.$or = [
-        { assignedToUserId: new Types.ObjectId(userId) },
-        { userId: new Types.ObjectId(userId) },
-      ];
+      if (validUserId) {
+        scopeQuery.$or = [
+          { assignedToUserId: validUserId },
+          { userId: validUserId },
+        ];
+      }
     } else if (role !== 'ADMIN') {
-      scopeQuery.userId = new Types.ObjectId(userId);
+      if (validUserId) {
+        scopeQuery.userId = validUserId;
+      }
     }
 
     const now = new Date();
     const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
 
-    const [
-      totalLeads,
-      unassignedLeads,
-      assignedLeads,
-      activeLeads,
-      wonLeads,
-      lostLeads,
-      followUpsDueToday,
-      overdueFollowUps,
-      stageCounts,
-      priorityCounts,
-    ] = await Promise.all([
-      SavedLeadModel.countDocuments(scopeQuery).exec(),
-      SavedLeadModel.countDocuments({ ...scopeQuery, assignedToUserId: null }).exec(),
-      SavedLeadModel.countDocuments({
-        ...scopeQuery,
-        assignedToUserId: mongoose.trusted({ $ne: null }),
-      }).exec(),
-      SavedLeadModel.countDocuments({
-        ...scopeQuery,
-        status: mongoose.trusted({
-          $in: ['NEW', 'CONTACTED', 'INTERESTED', 'FOLLOW_UP', 'PROPOSAL', 'OPEN', 'ACTIVE'],
-        }),
-      }).exec(),
-      SavedLeadModel.countDocuments({ ...scopeQuery, status: 'WON' }).exec(),
-      SavedLeadModel.countDocuments({ ...scopeQuery, status: 'LOST' }).exec(),
-      LeadFollowUpModel.countDocuments({
-        ...(role === 'FIELD_EXECUTIVE' || role === 'EXECUTIVE'
-          ? { assignedToUserId: new Types.ObjectId(userId) }
-          : role === 'LEAD_EXECUTIVE_MANAGER'
-            ? { assignedToUserId: { $in: teamUserIds } }
-            : {}),
-        status: 'PENDING',
-        dueAt: { $gte: startOfToday, $lte: endOfToday },
-      }).exec(),
-      LeadFollowUpModel.countDocuments({
-        ...(role === 'FIELD_EXECUTIVE' || role === 'EXECUTIVE'
-          ? { assignedToUserId: new Types.ObjectId(userId) }
-          : role === 'LEAD_EXECUTIVE_MANAGER'
-            ? { assignedToUserId: { $in: teamUserIds } }
-            : {}),
-        status: 'PENDING',
-        dueAt: { $lt: startOfToday },
-      }).exec(),
-      SavedLeadModel.aggregate<{ _id: string; count: number }>([
-        { $match: scopeQuery },
-        { $group: { _id: '$stage', count: { $sum: 1 } } },
-      ]).exec(),
-      SavedLeadModel.aggregate<{ _id: string; count: number }>([
-        { $match: scopeQuery },
-        { $group: { _id: '$priority', count: { $sum: 1 } } },
-      ]).exec(),
-    ]);
+    try {
+      const [
+        totalLeads,
+        unassignedLeads,
+        assignedLeads,
+        activeLeads,
+        wonLeads,
+        lostLeads,
+        followUpsDueToday,
+        overdueFollowUps,
+        stageCounts,
+        priorityCounts,
+      ] = await Promise.all([
+        SavedLeadModel.countDocuments(scopeQuery).exec(),
+        SavedLeadModel.countDocuments({ ...scopeQuery, assignedToUserId: null }).exec(),
+        SavedLeadModel.countDocuments({
+          ...scopeQuery,
+          assignedToUserId: mongoose.trusted({ $ne: null }),
+        }).exec(),
+        SavedLeadModel.countDocuments({
+          ...scopeQuery,
+          status: mongoose.trusted({
+            $in: ['NEW', 'CONTACTED', 'INTERESTED', 'FOLLOW_UP', 'PROPOSAL', 'OPEN', 'ACTIVE'],
+          }),
+        }).exec(),
+        SavedLeadModel.countDocuments({ ...scopeQuery, status: 'WON' }).exec(),
+        SavedLeadModel.countDocuments({ ...scopeQuery, status: 'LOST' }).exec(),
+        LeadFollowUpModel.countDocuments({
+          ...(role === 'FIELD_EXECUTIVE' || role === 'EXECUTIVE'
+            ? (validUserId ? { assignedToUserId: validUserId } : {})
+            : role === 'LEAD_EXECUTIVE_MANAGER'
+              ? (teamUserIds.length > 0 ? { assignedToUserId: { $in: teamUserIds } } : {})
+              : {}),
+          status: 'PENDING',
+          dueAt: { $gte: startOfToday, $lte: endOfToday },
+        }).exec(),
+        LeadFollowUpModel.countDocuments({
+          ...(role === 'FIELD_EXECUTIVE' || role === 'EXECUTIVE'
+            ? (validUserId ? { assignedToUserId: validUserId } : {})
+            : role === 'LEAD_EXECUTIVE_MANAGER'
+              ? (teamUserIds.length > 0 ? { assignedToUserId: { $in: teamUserIds } } : {})
+              : {}),
+          status: 'PENDING',
+          dueAt: { $lt: startOfToday },
+        }).exec(),
+        SavedLeadModel.aggregate<{ _id: string; count: number }>([
+          ...(Object.keys(scopeQuery).length > 0 ? [{ $match: scopeQuery }] : []),
+          { $group: { _id: '$stage', count: { $sum: 1 } } },
+        ]).exec(),
+        SavedLeadModel.aggregate<{ _id: string; count: number }>([
+          ...(Object.keys(scopeQuery).length > 0 ? [{ $match: scopeQuery }] : []),
+          { $group: { _id: '$priority', count: { $sum: 1 } } },
+        ]).exec(),
+      ]);
 
-    const leadsByStage: Record<string, number> = {};
-    for (const item of stageCounts) {
-      if (item._id) leadsByStage[item._id] = item.count;
+      const leadsByStage: Record<string, number> = {};
+      for (const item of stageCounts) {
+        if (item._id) leadsByStage[item._id] = item.count;
+      }
+
+      const leadsByPriority: Record<string, number> = {};
+      for (const item of priorityCounts) {
+        if (item._id) leadsByPriority[item._id] = item.count;
+      }
+
+      return {
+        totalLeads,
+        unassignedLeads,
+        assignedLeads,
+        activeLeads,
+        followUpsDueToday,
+        overdueFollowUps,
+        wonLeads,
+        lostLeads,
+        leadsByStage,
+        leadsByPriority,
+      };
+    } catch {
+      return {
+        totalLeads: 0,
+        unassignedLeads: 0,
+        assignedLeads: 0,
+        activeLeads: 0,
+        followUpsDueToday: 0,
+        overdueFollowUps: 0,
+        wonLeads: 0,
+        lostLeads: 0,
+        leadsByStage: {},
+        leadsByPriority: {},
+      };
     }
-
-    const leadsByPriority: Record<string, number> = {};
-    for (const item of priorityCounts) {
-      if (item._id) leadsByPriority[item._id] = item.count;
-    }
-
-    return {
-      totalLeads,
-      unassignedLeads,
-      assignedLeads,
-      activeLeads,
-      followUpsDueToday,
-      overdueFollowUps,
-      wonLeads,
-      lostLeads,
-      leadsByStage,
-      leadsByPriority,
-    };
   }
 
   public async getPerformance(userId?: string, role?: string): Promise<LeadPerformanceStats[]> {
@@ -2158,7 +2188,8 @@ export class LeadService {
       lastActivityAt?: Date | null;
       lastContactedAt?: Date | null;
       estimatedValue?: number | null;
-      createdAt?: Date;
+      createdAt?: Date | string | null;
+      updatedAt?: Date | string | null;
     },
     notes: Array<{ _id: Types.ObjectId; body: string; createdAt: Date }>,
     tags: Array<{ _id: Types.ObjectId; name: string }>,
@@ -2207,7 +2238,14 @@ export class LeadService {
         createdAt: note.createdAt.toISOString(),
       })),
       tags: tags.map((tag) => ({ id: tag._id.toString(), name: tag.name })),
-      createdAt: lead.createdAt instanceof Date ? lead.createdAt.toISOString() : undefined,
+      createdAt:
+        lead.createdAt instanceof Date
+          ? lead.createdAt.toISOString()
+          : typeof lead.createdAt === 'string' && lead.createdAt.trim()
+            ? lead.createdAt
+            : (lead as { updatedAt?: Date | string }).updatedAt instanceof Date
+              ? ((lead as { updatedAt?: Date }).updatedAt as Date).toISOString()
+              : new Date().toISOString(),
     };
   }
 }

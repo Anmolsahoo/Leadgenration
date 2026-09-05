@@ -23,6 +23,8 @@
   html {
     scroll-behavior: smooth;
     background-color: #030712;
+    overflow-x: clip;
+    -webkit-text-size-adjust: 100%;
   }
 
   body {
@@ -47,15 +49,39 @@
       linear-gradient(180deg, #060a17 0%, #090e1e 50%, #040713 100%);
     background-attachment: fixed;
     min-height: 100vh;
+    overflow-x: clip;
   }
 
   button,
   a {
     -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
   }
 }
 
 @layer components {
+  .table-scrollbar {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(56, 189, 248, 0.4) rgba(255, 255, 255, 0.05);
+  }
+  .table-scrollbar::-webkit-scrollbar {
+    height: 6px;
+    width: 6px;
+  }
+  .table-scrollbar::-webkit-scrollbar-track {
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 9999px;
+  }
+  .table-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(56, 189, 248, 0.35);
+    border-radius: 9999px;
+  }
+  .table-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: rgba(56, 189, 248, 0.6);
+  }
+
   .leaflet-container {
     @apply bg-slate-900;
   }

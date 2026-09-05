@@ -16,16 +16,16 @@ export function HistoryPage() {
         <div className="mt-7 space-y-3">
           {query.data?.map((search) => (
             <Link className="block" key={search.id} to={`/search/${search.id}`}>
-              <Card className="flex items-center justify-between p-5 transition hover:border-sky-400/40">
+              <Card className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:p-5 transition hover:border-sky-400/40">
                 <div>
                   <p className="font-semibold capitalize">
                     {search.businessType.replaceAll('_', ' ')}
                   </p>
                   <p className="mt-1 text-sm text-slate-400">{search.locationName}</p>
                 </div>
-                <div className="text-right">
-                  <p className="text-sm text-sky-300">{search.status}</p>
-                  <p className="mt-1 text-xs text-slate-500">
+                <div className="text-left sm:text-right border-t border-white/5 pt-2 sm:border-0 sm:pt-0">
+                  <p className="text-sm font-medium text-sky-300">{search.status}</p>
+                  <p className="mt-0.5 text-xs text-slate-500">
                     {new Date(search.createdAt).toLocaleString()}
                   </p>
                 </div>

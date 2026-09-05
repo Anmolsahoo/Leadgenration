@@ -107,21 +107,7 @@ export class SearchService {
       'providerSnapshot.address.pincode': mongoose.trusted({ $nin: [null, ''] }),
     };
 
-    let documents: Array<{
-      provider: 'GOOGLE' | 'OPENSTREETMAP';
-      providerPlaceId: string;
-      distanceMeters: number;
-      leadScore: number;
-      providerSnapshot: unknown;
-    }> = [];
-    let total = 0;
-    let withPhone = 0;
-    let withWebsite = 0;
-    let withEmail = 0;
-    let withFullAddress = 0;
-    let savedLeads = 0;
-
-    [documents, total, withPhone, withWebsite, withEmail, withFullAddress, savedLeads] =
+    const [documents, total, withPhone, withWebsite, withEmail, withFullAddress, savedLeads] =
       await Promise.all([
         SearchPlaceModel.find(filter)
           .sort(sort)

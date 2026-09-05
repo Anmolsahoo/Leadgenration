@@ -56,18 +56,18 @@ function NavItem({
   return (
     <NavLink
       className={({ isActive }) =>
-        `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+        `flex items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition active:scale-[0.98] ${
           isActive
             ? 'bg-sky-400/15 text-sky-200 ring-1 ring-inset ring-sky-300/20'
-            : 'text-slate-400 hover:bg-white/[.05] hover:text-white'
+            : 'text-slate-400 hover:bg-white/[.05] hover:text-white active:bg-white/[.08]'
         }`
       }
       end={end}
       onClick={onNavigate}
       to={to}
     >
-      <Icon aria-hidden="true" className="h-4 w-4" />
-      {label}
+      <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
+      <span className="truncate">{label}</span>
     </NavLink>
   );
 }
@@ -87,14 +87,14 @@ function NavigationLinks({
     userRole === 'LEAD_EXECUTIVE_MANAGER';
 
   return (
-    <nav aria-label="Application navigation" className="space-y-1.5">
+    <nav aria-label="Application navigation" className="space-y-1">
       {navigation.map(({ label, to, icon, end }) => (
         <NavItem key={to} label={label} to={to} icon={icon} end={end} onNavigate={onNavigate} />
       ))}
       {isFieldOps && (
         <>
           <div className="mt-4 mb-1.5 px-3">
-            <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-600">
+            <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">
               Field Operations
             </p>
           </div>
@@ -224,6 +224,16 @@ export function AppShell({ children }: PropsWithChildren) {
     </div>
   );
 
+  // Lock body scroll when mobile drawer is open
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = originalOverflow;
+    };
+  }, [mobileOpen]);
+
   return (
     <div className="min-h-screen bg-transparent text-white relative">
       {/* Ambient glowing aura effects */}
@@ -286,8 +296,15 @@ export function AppShell({ children }: PropsWithChildren) {
       </header>
 
       {mobileOpen ? (
-        <div className="fixed inset-0 z-30 bg-slate-950/80 pt-16 backdrop-blur-md lg:hidden">
-          <aside className="ml-auto flex h-full w-[min(86vw,320px)] flex-col border-l border-white/10 bg-slate-950/95 p-4 shadow-2xl backdrop-blur-2xl">
+        <div className="fixed inset-0 z-30 flex bg-slate-950/80 pt-16 backdrop-blur-md lg:hidden">
+          {/* Backdrop button to click outside */}
+          <button
+            aria-label="Close navigation"
+            className="min-w-0 flex-1 cursor-default"
+            onClick={() => setMobileOpen(false)}
+            type="button"
+          />
+          <aside className="relative flex h-full w-[min(86vw,320px)] flex-col border-l border-white/10 bg-slate-950/95 p-4 shadow-2xl backdrop-blur-2xl">
             <div className="mb-3 flex-shrink-0">
               <Button
                 onClick={() => {

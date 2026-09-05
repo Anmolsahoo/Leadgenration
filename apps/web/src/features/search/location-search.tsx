@@ -115,7 +115,7 @@ export function LocationSearch({ onChange }: LocationSearchProps) {
       ) : null}
       {results.length > 0 ? (
         <div
-          className="absolute z-[1001] mt-2 w-full overflow-hidden rounded-xl border border-white/15 bg-slate-900 shadow-2xl"
+          className="absolute z-[1001] mt-2 max-h-60 w-full overflow-y-auto rounded-xl border border-white/15 bg-slate-900 shadow-2xl [scrollbar-width:thin]"
           role="listbox"
         >
           {results.map((result) => (
