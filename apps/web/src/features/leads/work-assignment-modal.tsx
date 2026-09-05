@@ -54,8 +54,8 @@ export function WorkAssignmentModal({
     },
   });
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4">
-      <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-slate-900 p-5 shadow-2xl">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 backdrop-blur-md p-2.5 sm:p-6 overflow-hidden">
+      <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-slate-900 p-4 sm:p-5 shadow-2xl max-h-[92dvh] sm:max-h-[85vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <ClipboardCheck className="h-5 w-5 text-sky-400" />

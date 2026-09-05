@@ -78,11 +78,13 @@ export function TeamsPage() {
       addExecutiveToTeam(teamId, input),
     onSuccess: (data) => {
       setSelectedTeam(null);
+      const execName =
+        typeof data.user?.displayName === 'string' ? data.user.displayName : 'Executive';
       setRawCodeInfo({
         code: data.rawCode,
-        name: (data.user.displayName as string) ?? 'Executive',
+        name: execName,
       });
-      toast.success('Executive Added', `${data.user.displayName ?? 'Executive'} added to team.`);
+      toast.success('Executive Added', `${execName} added to team.`);
       void queryClient.invalidateQueries({ queryKey: ['teams'] });
     },
     onError: (err) => {
@@ -216,8 +218,8 @@ export function TeamsPage() {
 
       {/* CREATE TEAM MODAL */}
       {showCreate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-6 overflow-hidden">
-          <div className="relative w-full max-w-lg rounded-2xl border border-white/10 bg-slate-900 shadow-2xl flex flex-col max-h-[90vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-2.5 sm:p-6 overflow-hidden">
+          <div className="relative w-full max-w-lg rounded-2xl border border-white/10 bg-slate-900 shadow-2xl flex flex-col max-h-[92dvh] sm:max-h-[85vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between border-b border-white/10 p-4 sm:p-5 shrink-0 bg-slate-900">
               <div>
                 <h2 className="text-lg sm:text-xl font-semibold text-white">Create New Team</h2>
@@ -365,8 +367,8 @@ export function TeamsPage() {
 
       {/* ADD FIELD EXECUTIVE MODAL */}
       {selectedTeam && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-6 overflow-hidden">
-          <div className="relative w-full max-w-lg rounded-2xl border border-white/10 bg-slate-900 shadow-2xl flex flex-col max-h-[90vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-2.5 sm:p-6 overflow-hidden">
+          <div className="relative w-full max-w-lg rounded-2xl border border-white/10 bg-slate-900 shadow-2xl flex flex-col max-h-[92dvh] sm:max-h-[85vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between border-b border-white/10 p-4 sm:p-5 shrink-0 bg-slate-900">
               <div>
                 <h2 className="text-lg sm:text-xl font-semibold text-white">Add Field Executive</h2>
@@ -607,8 +609,8 @@ export function TeamsPage() {
 
       {/* TEAM DETAILS MODAL (MANAGER & MEMBERS) */}
       {viewingTeam && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-6 overflow-hidden">
-          <div className="relative w-full max-w-2xl rounded-2xl border border-white/10 bg-slate-900 shadow-2xl flex flex-col max-h-[90vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-2.5 sm:p-6 overflow-hidden">
+          <div className="relative w-full max-w-2xl rounded-2xl border border-white/10 bg-slate-900 shadow-2xl flex flex-col max-h-[92dvh] sm:max-h-[85vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-start justify-between border-b border-white/10 p-4 sm:p-5 shrink-0 bg-slate-900">
               <div>
                 <div className="flex items-center gap-2.5">

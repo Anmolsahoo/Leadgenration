@@ -1,5 +1,6 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ArrowLeft,
   Calendar,
   CalendarPlus,
   CheckCircle2,
@@ -10,16 +11,16 @@ import {
   MapPin,
   MessageSquare,
   Navigation,
-  Phone,
   PhoneCall,
   Plus,
-  User,
   UserCheck,
   X,
+  type LucideIcon,
 } from 'lucide-react';
 import { useState } from 'react';
-import type { LeadFollowUp, WorkAssignment } from '@leadsphere/contracts';
+import type { LeadFollowUp, LeadStatus, WorkAssignment } from '@leadsphere/contracts';
 import { Button } from '../../components/ui/button';
+import { Input } from '../../components/ui/input';
 import { toast } from '../../components/ui/toast';
 import { copyToClipboard } from '../../lib/clipboard';
 import {
@@ -31,6 +32,7 @@ import {
   getLeadVisits,
   getSavedLead,
   getWorkAssignments,
+  updateSavedLead,
   updateWorkAssignment,
 } from '../../lib/api';
 import { LeadActivityModal } from './lead-activity-modal';
@@ -38,7 +40,26 @@ import { LeadAssignmentModal } from './lead-assignment-modal';
 import { LeadFollowUpModal } from './lead-followup-modal';
 import { LeadVisitModal } from './lead-visit-modal';
 import { WorkAssignmentModal } from './work-assignment-modal';
+import { PhoneActionDropdown } from '../search/phone-action-dropdown';
 import { useCurrentUser } from '../auth/auth-hooks';
+
+const statuses: LeadStatus[] = [
+  'NEW',
+  'CONTACTED',
+  'INTERESTED',
+  'FOLLOW_UP',
+  'PROPOSAL',
+  'WON',
+  'LOST',
+  'OPEN',
+  'ACTIVE',
+  'CLOSED',
+  'ARCHIVED',
+];
+
+function websiteUrl(value: string): string {
+  return value.startsWith('http://') || value.startsWith('https://') ? value : `https://${value}`;
+}
 
 interface LeadDetailDrawerProps {
   leadId: string;
@@ -47,6 +68,7 @@ interface LeadDetailDrawerProps {
 }
 
 export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawerProps) {
+  const queryClient = useQueryClient();
   const authQuery = useCurrentUser();
   const currentUserId = authQuery.data?.user.id;
   const [activeTab, setActiveTab] = useState<
@@ -103,10 +125,14 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
     onSuccess: () => {
       void workAssignmentsQuery.refetch();
       void activitiesQuery.refetch();
+      void queryClient.invalidateQueries({ queryKey: ['lead-overview'] });
+      void queryClient.invalidateQueries({ queryKey: ['saved-leads'] });
     },
   });
 
   const lead = leadQuery.data;
+
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState<boolean>(false);
 
   const handleAddNote = async () => {
     if (!newNote.trim()) return;
@@ -115,6 +141,8 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
       setNewNote('');
       void leadQuery.refetch();
       void activitiesQuery.refetch();
+      void queryClient.invalidateQueries({ queryKey: ['lead-overview'] });
+      void queryClient.invalidateQueries({ queryKey: ['saved-leads'] });
       toast.success('Note Added', 'Your note has been saved.');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Could not add note.';
@@ -122,7 +150,23 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
     }
   };
 
-  const typeIcons: Record<string, typeof Phone> = {
+  const handleStatusChange = async (nextStatus: LeadStatus) => {
+    try {
+      setIsUpdatingStatus(true);
+      await updateSavedLead(leadId, { status: nextStatus });
+      void leadQuery.refetch();
+      void activitiesQuery.refetch();
+      void queryClient.invalidateQueries({ queryKey: ['lead-overview'] });
+      void queryClient.invalidateQueries({ queryKey: ['saved-leads'] });
+      toast.success('Status Updated', `Lead status updated to ${nextStatus}.`);
+    } catch (err) {
+      toast.error('Update Failed', err instanceof Error ? err.message : 'Could not update status.');
+    } finally {
+      setIsUpdatingStatus(false);
+    }
+  };
+
+  const typeIcons: Record<string, LucideIcon> = {
     CALL: PhoneCall,
     EMAIL: Mail,
     WHATSAPP: MessageSquare,
@@ -134,187 +178,306 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
   };
 
   return (
-    <div className="fixed inset-y-0 right-0 z-50 flex w-full max-w-2xl flex-col bg-slate-900 border-l border-white/10 shadow-2xl">
-      {/* Header */}
-      <div className="flex items-center justify-between border-b border-white/10 p-5">
-        <div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="rounded-md bg-sky-500/10 px-2 py-0.5 text-xs font-semibold text-sky-400">
-              {lead?.stage ?? 'LEAD'}
-            </span>
-            <span className="rounded-md bg-slate-800 px-2 py-0.5 text-xs text-slate-300">
-              {lead?.status ?? 'NEW'}
-            </span>
-            <span className="text-xs font-semibold text-amber-400">
-              Priority: {lead?.priority ?? 'MEDIUM'}
-            </span>
-            {lead?.source && (
-              <span className="rounded-md bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 text-[11px] font-mono text-emerald-400">
-                Source: {lead.source}
+    <div
+      aria-modal="true"
+      className="fixed inset-0 z-50 flex justify-end bg-slate-950/80 backdrop-blur-sm transition-opacity"
+      role="dialog"
+    >
+      <button
+        aria-label="Close drawer"
+        className="fixed inset-0 h-full w-full cursor-default border-0 bg-transparent p-0"
+        onClick={onClose}
+        type="button"
+      />
+
+      <aside
+        aria-label={`Lead details for ${lead?.business.name || 'Lead'}`}
+        className="relative flex h-full w-full max-w-2xl flex-col border-l border-white/10 bg-slate-900 shadow-2xl"
+      >
+        {/* Sticky Mobile-First Header with Back Navigation & Close */}
+        <div className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-white/10 bg-slate-900/95 px-4 py-3 sm:px-6 sm:py-4 backdrop-blur">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Button
+              aria-label="Back to saved leads"
+              onClick={onClose}
+              size="sm"
+              variant="outline"
+              className="h-8 gap-1.5 px-2.5 text-xs text-slate-300 hover:text-white sm:h-9 sm:px-3 sm:text-sm shrink-0 border-white/15 bg-white/5 hover:bg-white/10"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span>Back</span>
+            </Button>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="rounded bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-sky-400 uppercase tracking-wider">
+                  {lead?.stage ?? 'LEAD'}
+                </span>
+                <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300">
+                  {lead?.status ?? 'NEW'}
+                </span>
+                <span className="text-[10px] font-semibold text-amber-400">
+                  {lead?.priority ?? 'MEDIUM'}
+                </span>
+              </div>
+              <p className="truncate text-sm font-bold text-white max-w-[170px] sm:max-w-[320px]">
+                {lead?.business.name || 'Lead Details'}
+              </p>
+            </div>
+          </div>
+          <Button
+            aria-label="Close lead details"
+            onClick={onClose}
+            size="icon"
+            variant="ghost"
+            className="h-8 w-8 text-slate-400 hover:bg-white/10 hover:text-white shrink-0 sm:h-9 sm:w-9"
+          >
+            <X className="h-5 w-5" />
+          </Button>
+        </div>
+
+        {/* Scrollable Body Content */}
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
+          {/* Main Title & Overview Header inside body */}
+          <div className="border-b border-white/10 pb-4 space-y-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="rounded-md bg-sky-500/10 px-2 py-0.5 text-xs font-semibold text-sky-400">
+                {lead?.stage ?? 'LEAD'}
               </span>
-            )}
-          </div>
-          <h2 className="mt-1 text-xl font-bold text-white">
-            {lead?.business.name || 'Lead Details'}
-          </h2>
-          <p className="text-xs text-slate-400">
-            {lead?.business.category} · {lead?.business.type}
-            {lead?.locationSource ? ` · Location: ${lead.locationSource}` : ''}
-          </p>
-        </div>
-        <button
-          onClick={onClose}
-          className="rounded-lg p-2 text-slate-400 hover:bg-white/5 hover:text-white"
-        >
-          <X className="h-5 w-5" />
-        </button>
-      </div>
-
-      {/* Main content */}
-      <div className="flex-1 overflow-y-auto p-5 space-y-6">
-        {/* Quick Action Bar */}
-        <div className="flex flex-wrap items-center gap-2">
-          {(userRole === 'ADMIN' || userRole === 'LEAD_EXECUTIVE_MANAGER') && lead && (
-            <Button
-              variant="outline"
-              className="border-sky-500/30 text-sky-300 hover:bg-sky-500/10 text-xs h-8"
-              onClick={() => setShowAssignModal(true)}
-            >
-              <UserCheck className="mr-1.5 h-3.5 w-3.5" />
-              {lead.assignedToUserId ? 'Reassign' : 'Assign Lead'}
-            </Button>
-          )}
-          <Button
-            variant="outline"
-            className="border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10 text-xs h-8"
-            onClick={() => setShowVisitModal(true)}
-          >
-            <Navigation className="mr-1.5 h-3.5 w-3.5" />
-            Record Visit
-          </Button>
-          <Button
-            variant="outline"
-            className="border-sky-500/30 text-sky-300 hover:bg-sky-500/10 text-xs h-8"
-            onClick={() => setShowActivityModal(true)}
-          >
-            <PhoneCall className="mr-1.5 h-3.5 w-3.5" />
-            Log Activity
-          </Button>
-          <Button
-            variant="outline"
-            className="border-amber-500/30 text-amber-300 hover:bg-amber-500/10 text-xs h-8"
-            onClick={() => setShowFollowUpModal(true)}
-          >
-            <CalendarPlus className="mr-1.5 h-3.5 w-3.5" />
-            Schedule Follow-up
-          </Button>
-          {userRole === 'LEAD_EXECUTIVE_MANAGER' && lead && (
-            <Button
-              variant="outline"
-              className="border-purple-500/30 text-purple-300 hover:bg-purple-500/10 text-xs h-8"
-              onClick={() => {
-                setEditingWork(null);
-                setShowWorkAssignmentModal(true);
-              }}
-            >
-              <UserCheck className="mr-1.5 h-3.5 w-3.5" />
-              Assign Work
-            </Button>
-          )}
-        </div>
-
-        {/* Lead Summary Cards */}
-        {lead && (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <div className="rounded-xl border border-white/10 bg-slate-950/60 p-3">
-              <p className="text-[11px] font-medium text-slate-400">Assigned Executive</p>
-              <p className="mt-1 text-sm font-semibold text-white flex items-center gap-1">
-                <User className="h-3.5 w-3.5 text-sky-400" />
-                {lead.assignedToName || 'Unassigned'}
-              </p>
+              <span className="rounded-md bg-slate-800 px-2 py-0.5 text-xs text-slate-300">
+                {lead?.status ?? 'NEW'}
+              </span>
+              <span className="text-xs font-semibold text-amber-400">
+                Priority: {lead?.priority ?? 'MEDIUM'}
+              </span>
+              {lead?.source && (
+                <span className="rounded-md bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 text-[11px] font-mono text-emerald-400">
+                  Source: {lead.source}
+                </span>
+              )}
             </div>
-            <div className="rounded-xl border border-white/10 bg-slate-950/60 p-3">
-              <p className="text-[11px] font-medium text-slate-400">Lead Score</p>
-              <p className="mt-1 text-sm font-semibold text-sky-400">
-                {lead.business.leadScore}/100
-              </p>
-            </div>
-            <div className="rounded-xl border border-white/10 bg-slate-950/60 p-3">
-              <p className="text-[11px] font-medium text-slate-400">Next Follow-up</p>
-              <p className="mt-1 text-xs font-medium text-amber-300">
-                {lead.nextFollowUpAt || lead.followUpAt
-                  ? new Date(lead.nextFollowUpAt || lead.followUpAt!).toLocaleString([], {
-                      dateStyle: 'short',
-                      timeStyle: 'short',
-                    })
-                  : 'None scheduled'}
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* Business Contact Info */}
-        {lead && (
-          <div className="rounded-xl border border-white/10 bg-slate-950/60 p-4 space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Contact Info
+            <h2 className="text-xl sm:text-2xl font-bold text-white">
+              {lead?.business.name || 'Lead Details'}
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-400">
+              {lead?.business.category} · {lead?.business.type}
+              {lead?.locationSource ? ` · Location: ${lead.locationSource}` : ''}
             </p>
-            <div className="grid gap-2 text-xs sm:grid-cols-2">
-              <button
-                type="button"
-                className="flex items-center gap-2 text-slate-300 hover:text-white text-left transition"
-                onClick={() =>
-                  void copyToClipboard(lead.business.phone || lead.business.mobile, 'Phone Number')
+          </div>
+          {/* Metrics Grid */}
+          {lead && (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <Metric label="Lead Score" value={`${lead.business.leadScore}/100`} />
+              <Metric label="Data Quality" value={`${lead.business.dataQuality}%`} />
+              <Metric label="Assigned To" value={lead.assignedToName || 'Unassigned'} />
+              <Metric label="Manager" value={lead.assignedManagerName || '—'} />
+              <Metric label="Stage" value={lead.stage} />
+              <Metric
+                label="Next Follow-up"
+                value={
+                  lead.nextFollowUpAt || lead.followUpAt
+                    ? new Date(lead.nextFollowUpAt || lead.followUpAt!).toLocaleString([], {
+                        dateStyle: 'short',
+                        timeStyle: 'short',
+                      })
+                    : 'None scheduled'
                 }
-                title="Click to copy phone"
-              >
-                <Phone className="h-3.5 w-3.5 text-slate-500" />
-                {lead.business.phone || lead.business.mobile || 'No phone listed'}
-              </button>
-              <button
-                type="button"
-                className="flex items-center gap-2 text-slate-300 hover:text-white text-left transition"
-                onClick={() => void copyToClipboard(lead.business.email, 'Email Address')}
-                title="Click to copy email"
-              >
-                <Mail className="h-3.5 w-3.5 text-slate-500" />
-                {lead.business.email || 'No email listed'}
-              </button>
-              <button
-                type="button"
-                className="flex items-center gap-2 text-slate-300 hover:text-white text-left col-span-2 transition"
+              />
+            </div>
+          )}
+
+          {/* Contact Details Section */}
+          {lead && (
+            <Section title="Contact & Address">
+              <Detail label="Phone" value={lead.business.phone} />
+              <Detail label="Mobile" value={lead.business.mobile} />
+              <Detail label="Email" value={lead.business.email} />
+              <Detail label="Website" value={lead.business.website} />
+              <Detail label="Full Address" value={lead.business.address.fullAddress} />
+              <Detail label="Locality" value={lead.business.address.locality} />
+              <Detail label="City / District" value={`${lead.business.address.city || ''} ${lead.business.address.district ? `(${lead.business.address.district})` : ''}`} />
+              <Detail label="State / Pincode" value={`${lead.business.address.state || ''} ${lead.business.address.pincode || ''}`} />
+            </Section>
+          )}
+
+          {/* Source & Metadata Section */}
+          {lead && (
+            <Section title="Source & Tracking">
+              <Detail label="Tags" value={lead.tags.length ? lead.tags.map((t) => t.name).join(', ') : 'Not listed'} />
+              <Detail label="Source" value={lead.source} />
+              <Detail label="Provider ID" value={lead.business.providerId} />
+              <Detail label="Search Location" value={lead.business.searchLocation} />
+              <Detail label="Search Radius" value={`${lead.business.searchRadiusMeters / 1000} KM`} />
+              <Detail label="Saved Date" value={lead.createdAt ? new Date(lead.createdAt).toLocaleString() : 'Recently'} />
+            </Section>
+          )}
+
+          {/* Quick Actions Grid matching BusinessDetailsDrawer & Screenshot */}
+          <div className="pt-2 border-t border-white/10 space-y-3">
+            <h3 className="text-xs font-bold uppercase tracking-[.16em] text-sky-300">
+              Quick Actions
+            </h3>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <PhoneActionDropdown
+                businessName={lead?.business.name}
+                phone={lead?.business.phone || lead?.business.mobile}
+              />
+              <Button
+                disabled={!(lead?.business.phone || lead?.business.mobile)}
                 onClick={() =>
                   void copyToClipboard(
-                    lead.business.address.fullAddress ||
-                      `${lead.business.address.city || ''}, ${lead.business.address.state || ''}`,
-                    'Address',
+                    lead?.business.phone || lead?.business.mobile,
+                    'Phone Number',
                   )
                 }
-                title="Click to copy address"
+                variant="outline"
               >
-                <MapPin className="h-3.5 w-3.5 text-slate-500" />
-                {lead.business.address.fullAddress ||
-                  `${lead.business.address.city || ''}, ${lead.business.address.state || ''}`}
-              </button>
-              {lead.business.website && (
-                <div className="flex items-center gap-2 text-sky-400 col-span-2">
-                  <ExternalLink className="h-3.5 w-3.5" />
+                Copy Phone
+              </Button>
+              <Button
+                disabled={!lead?.business.email}
+                onClick={() => void copyToClipboard(lead?.business.email, 'Email Address')}
+                variant="outline"
+              >
+                Copy Email
+              </Button>
+              <Button
+                disabled={!lead?.business.address.fullAddress}
+                onClick={() =>
+                  void copyToClipboard(lead?.business.address.fullAddress, 'Address')
+                }
+                variant="outline"
+              >
+                Copy Address
+              </Button>
+              <Button
+                disabled={!lead?.business.website}
+                asChild={Boolean(lead?.business.website)}
+                variant="outline"
+              >
+                {lead?.business.website ? (
                   <a
-                    href={lead.business.website}
-                    target="_blank"
+                    href={websiteUrl(lead.business.website)}
                     rel="noreferrer"
+                    target="_blank"
                     onClick={() =>
                       toast.info('Opening Website', `Opening ${lead.business.website}`)
                     }
-                    className="hover:underline truncate"
                   >
-                    {lead.business.website}
+                    <ExternalLink className="h-4 w-4" />
+                    Visit Website
                   </a>
-                </div>
+                ) : (
+                  <span>Visit Website</span>
+                )}
+              </Button>
+              <Button asChild variant="outline">
+                <a
+                  href={
+                    lead
+                      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                          `${lead.business.name}, ${lead.business.address.fullAddress || lead.business.address.city || ''}`,
+                        )}`
+                      : '#'
+                  }
+                  rel="noreferrer"
+                  target="_blank"
+                  onClick={() =>
+                    toast.info(
+                      'Opening Google Maps',
+                      `Navigating to ${lead?.business.name}...`,
+                    )
+                  }
+                >
+                  <MapPin className="h-4 w-4" />
+                  View on Google Maps
+                </a>
+              </Button>
+
+              {/* Lead Operations Actions */}
+              {(userRole === 'ADMIN' || userRole === 'LEAD_EXECUTIVE_MANAGER') && (
+                <Button
+                  variant="outline"
+                  className="border-sky-500/30 text-sky-300 hover:bg-sky-500/10"
+                  onClick={() => setShowAssignModal(true)}
+                >
+                  <UserCheck className="mr-1.5 h-4 w-4" />
+                  {lead?.assignedToUserId ? 'Reassign Lead' : 'Assign Lead'}
+                </Button>
               )}
+              <Button
+                variant="outline"
+                className="border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10"
+                onClick={() => setShowVisitModal(true)}
+              >
+                <Navigation className="mr-1.5 h-4 w-4" />
+                Record Visit
+              </Button>
+              <Button
+                variant="outline"
+                className="border-sky-500/30 text-sky-300 hover:bg-sky-500/10"
+                onClick={() => setShowActivityModal(true)}
+              >
+                <PhoneCall className="mr-1.5 h-4 w-4" />
+                Log Activity
+              </Button>
+              <Button
+                variant="outline"
+                className="border-amber-500/30 text-amber-300 hover:bg-amber-500/10"
+                onClick={() => setShowFollowUpModal(true)}
+              >
+                <CalendarPlus className="mr-1.5 h-4 w-4" />
+                Schedule Follow-up
+              </Button>
+              {userRole === 'LEAD_EXECUTIVE_MANAGER' && (
+                <Button
+                  variant="outline"
+                  className="border-purple-500/30 text-purple-300 hover:bg-purple-500/10"
+                  onClick={() => {
+                    setEditingWork(null);
+                    setShowWorkAssignmentModal(true);
+                  }}
+                >
+                  <UserCheck className="mr-1.5 h-4 w-4" />
+                  Assign Work
+                </Button>
+              )}
+
+              {/* Status Select Dropdown */}
+              <select
+                className="h-11 rounded-xl border border-white/10 bg-slate-900 px-3 text-sm text-white focus:border-sky-500 focus:outline-none"
+                value={lead?.status ?? 'NEW'}
+                onChange={(event) => void handleStatusChange(event.target.value as LeadStatus)}
+                disabled={isUpdatingStatus}
+              >
+                {statuses.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Add Note Bar */}
+            <div className="mt-3 flex gap-2">
+              <Input
+                placeholder="Add a note (press Enter to save)"
+                value={newNote}
+                onChange={(event) => setNewNote(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    void handleAddNote();
+                  }
+                }}
+              />
+              <Button
+                disabled={!newNote.trim()}
+                onClick={() => void handleAddNote()}
+              >
+                Add Note
+              </Button>
             </div>
           </div>
-        )}
 
         {/* Navigation Tabs */}
         <div>
@@ -682,24 +845,29 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
             {activeTab === 'notes' && (
               <div className="space-y-4">
                 <div className="flex gap-2">
-                  <input
-                    className="flex-1 rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-sky-500 focus:outline-none"
+                  <Input
                     placeholder="Add a new note..."
                     value={newNote}
                     onChange={(e) => setNewNote(e.target.value)}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter') void handleAddNote();
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        void handleAddNote();
+                      }
                     }}
                   />
                   <Button
                     size="icon"
-                    className="h-8 w-8 shrink-0"
+                    className="h-9 w-9 shrink-0"
                     onClick={() => void handleAddNote()}
                   >
-                    <Plus className="h-3.5 w-3.5" />
+                    <Plus className="h-4 w-4" />
                   </Button>
                 </div>
                 <div className="space-y-2">
+                  {lead?.notes.length === 0 && (
+                    <p className="py-4 text-center text-xs text-slate-500">No notes yet.</p>
+                  )}
                   {lead?.notes.map((n) => (
                     <div
                       key={n.id}
@@ -716,6 +884,18 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
             )}
           </div>
         </div>
+
+        {/* Bottom Back Button specifically matching the design in screenshot */}
+        <div className="pt-3 border-t border-white/10">
+          <Button
+            variant="outline"
+            onClick={onClose}
+            className="w-full flex items-center justify-center gap-2 py-3 bg-white/[0.04] text-slate-300 hover:bg-white/[0.08] hover:text-white"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Back to Saved Leads
+          </Button>
+        </div>
       </div>
 
       {/* Child Modals */}
@@ -727,6 +907,8 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
             void leadQuery.refetch();
             void assignmentsQuery.refetch();
             void activitiesQuery.refetch();
+            void queryClient.invalidateQueries({ queryKey: ['lead-overview'] });
+            void queryClient.invalidateQueries({ queryKey: ['saved-leads'] });
             toast.success('Assignment Updated', 'The lead has been assigned successfully.');
           }}
         />
@@ -738,6 +920,8 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
           onSuccess={() => {
             void leadQuery.refetch();
             void activitiesQuery.refetch();
+            void queryClient.invalidateQueries({ queryKey: ['lead-overview'] });
+            void queryClient.invalidateQueries({ queryKey: ['saved-leads'] });
             toast.success('Activity Logged', 'The executive activity has been recorded.');
           }}
         />
@@ -750,6 +934,8 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
             void leadQuery.refetch();
             void visitsQuery.refetch();
             void activitiesQuery.refetch();
+            void queryClient.invalidateQueries({ queryKey: ['lead-overview'] });
+            void queryClient.invalidateQueries({ queryKey: ['saved-leads'] });
             toast.success('Visit Recorded', 'The field visit details have been saved.');
           }}
         />
@@ -766,6 +952,8 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
             void leadQuery.refetch();
             void followUpsQuery.refetch();
             void activitiesQuery.refetch();
+            void queryClient.invalidateQueries({ queryKey: ['lead-overview'] });
+            void queryClient.invalidateQueries({ queryKey: ['saved-leads'] });
             toast.success('Follow-up Saved', 'The follow-up schedule has been updated.');
           }}
         />
@@ -781,9 +969,47 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
           onSuccess={() => {
             void workAssignmentsQuery.refetch();
             void activitiesQuery.refetch();
+            void queryClient.invalidateQueries({ queryKey: ['lead-overview'] });
+            void queryClient.invalidateQueries({ queryKey: ['saved-leads'] });
           }}
         />
       )}
+      </aside>
+    </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="mt-4 pt-4 border-t border-white/10">
+      <h3 className="text-xs font-bold uppercase tracking-[.16em] text-sky-300">{title}</h3>
+      <dl className="mt-3 grid gap-3 sm:grid-cols-2 text-xs">{children}</dl>
+    </section>
+  );
+}
+
+function Metric({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl border border-white/10 bg-slate-950/60 p-3">
+      <p className="text-[11px] font-medium text-slate-400">{label}</p>
+      <p className="mt-1 text-sm font-semibold text-white">{value}</p>
+    </div>
+  );
+}
+
+function Detail({
+  label,
+  value,
+  missing = 'Not listed',
+}: {
+  label: string;
+  value: string | null | undefined;
+  missing?: string;
+}) {
+  return (
+    <div>
+      <dt className="text-[11px] uppercase tracking-wide text-slate-500">{label}</dt>
+      <dd className="mt-0.5 break-words text-xs text-slate-200">{value || missing}</dd>
     </div>
   );
 }

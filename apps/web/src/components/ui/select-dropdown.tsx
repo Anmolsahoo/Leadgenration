@@ -69,7 +69,7 @@ export function SelectDropdown({
   }, [isOpen]);
 
   const sizeClasses =
-    size === 'sm' ? 'h-8 px-3 text-xs gap-1.5 rounded-xl' : 'h-10 px-3.5 text-sm gap-2 rounded-xl';
+    size === 'sm' ? 'h-9 px-2.5 text-xs gap-1.5 rounded-xl' : 'h-10 px-3.5 text-sm gap-2 rounded-xl';
 
   return (
     <div className={cn('relative inline-block text-left', className)} ref={dropdownRef}>

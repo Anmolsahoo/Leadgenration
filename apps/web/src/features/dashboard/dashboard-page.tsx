@@ -81,31 +81,31 @@ export function DashboardPage() {
   ];
 
   return (
-    <main className="min-h-screen bg-transparent px-4 py-8 text-white sm:px-6 lg:px-8">
-      <section className="mx-auto max-w-7xl space-y-8 py-6 sm:py-10">
+    <main className="min-h-screen bg-transparent px-3 py-4 text-white sm:px-6 sm:py-8 lg:px-8">
+      <section className="mx-auto max-w-7xl space-y-6 sm:space-y-8 py-4 sm:py-10">
         {/* Welcome Header */}
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between border-b border-white/10 pb-6">
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between border-b border-white/10 pb-5 sm:pb-6">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-sky-400">
               Authenticated Workspace
             </p>
-            <h1 className="mt-2 text-3xl font-bold tracking-tight text-white sm:text-4xl">
+            <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-white sm:text-4xl">
               Welcome back, {user?.displayName || 'User'}
             </h1>
-            <p className="mt-1.5 text-xs sm:text-sm text-slate-400">
+            <p className="mt-1 text-xs sm:text-sm text-slate-400">
               Real-time summary of saved leads, assigned managers, scheduled site meetings & field
               visits.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <Button asChild size="default">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+            <Button asChild size="default" className="text-xs sm:text-sm">
               <Link to="/search" className="flex items-center gap-2">
                 <Search className="h-4 w-4" />
                 Find New Leads
               </Link>
             </Button>
-            <Button asChild variant="outline" size="default">
+            <Button asChild variant="outline" size="default" className="text-xs sm:text-sm">
               <Link to="/field-ops" className="flex items-center gap-2">
                 <Briefcase className="h-4 w-4 text-purple-400" />
                 Field Ops Hub
@@ -115,20 +115,20 @@ export function DashboardPage() {
         </div>
 
         {/* Top Key Metric Cards */}
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
           {metrics.map(({ label, value, icon: Icon, colorClass }) => (
             <div
               key={label}
-              className="rounded-2xl border border-white/10 bg-slate-900/60 p-4 sm:p-5 backdrop-blur shadow-lg flex items-center gap-3.5"
+              className="rounded-2xl border border-white/10 bg-slate-900/60 p-3.5 sm:p-5 backdrop-blur shadow-lg flex items-center gap-3 sm:gap-3.5"
             >
               <div
-                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${colorClass}`}
+                className={`flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-xl border ${colorClass}`}
               >
-                <Icon className="h-5 w-5" />
+                <Icon className="h-4 w-4 sm:h-5 sm:w-5" />
               </div>
-              <div>
-                <p className="text-2xl sm:text-3xl font-bold tracking-tight text-white">{value}</p>
-                <p className="text-xs text-slate-400 font-medium">{label}</p>
+              <div className="min-w-0">
+                <p className="text-xl sm:text-3xl font-bold tracking-tight text-white">{value}</p>
+                <p className="text-[11px] sm:text-xs text-slate-400 font-medium truncate">{label}</p>
               </div>
             </div>
           ))}

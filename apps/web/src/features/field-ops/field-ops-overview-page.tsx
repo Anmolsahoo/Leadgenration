@@ -487,7 +487,7 @@ export function FieldOpsOverviewPage() {
       </div>
 
       {/* Module Navigation Tabs / Related Links */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none text-xs sm:text-sm font-medium">
+      <div className="flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [-webkit-overflow-scrolling:touch] text-xs sm:text-sm font-medium">
         <Link
           to="/field-ops/teams"
           className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[.03] px-3.5 py-2 text-slate-300 hover:bg-sky-500/15 hover:border-sky-500/30 hover:text-sky-300 transition shrink-0"
@@ -516,7 +516,7 @@ export function FieldOpsOverviewPage() {
       </div>
 
       {/* Metric Cards Grid */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
         <StatCard
           label="Total Saved Leads"
           value={savedLeads.length}

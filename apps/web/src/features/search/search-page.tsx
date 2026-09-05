@@ -90,20 +90,20 @@ export function SearchPage() {
 
   return (
     <main className="min-h-screen bg-transparent text-white">
-      <div className="mx-auto grid max-w-[1500px] gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[430px_minmax(0,1fr)]">
+      <div className="mx-auto grid max-w-[1500px] gap-6 px-3 py-4 sm:px-6 sm:py-6 lg:grid-cols-[430px_minmax(0,1fr)]">
         <section>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-sky-300">
             Find leads
           </p>
-          <h1 className="mt-2 text-3xl font-bold">Choose your search area</h1>
-          <p className="mt-2 text-sm leading-6 text-slate-400">
+          <h1 className="mt-1.5 text-2xl font-bold sm:text-3xl">Choose your search area</h1>
+          <p className="mt-2 text-xs sm:text-sm leading-5 sm:leading-6 text-slate-400">
             Select a location, choose an industry and business type, and set the radius. Results are
             powered by Google Maps and filtered to match your exact selection.
           </p>
 
-          <Card className="mt-6 p-5 sm:p-6">
+          <Card className="mt-5 sm:mt-6 p-4 sm:p-6">
             <form
-              className="space-y-5"
+              className="space-y-4 sm:space-y-5"
               onSubmit={(event) => void handleSubmit(prepareSearch)(event)}
             >
               <div>
@@ -280,10 +280,10 @@ export function SearchPage() {
           </Card>
         </section>
 
-        <section aria-label="Map preview">
+        <section aria-label="Map preview" className="min-h-[280px] sm:min-h-[420px]">
           <Suspense
             fallback={
-              <div className="grid min-h-[420px] place-items-center rounded-2xl bg-slate-900 text-slate-400">
+              <div className="grid min-h-[280px] sm:min-h-[420px] place-items-center rounded-2xl bg-slate-900 text-slate-400">
                 Loading map…
               </div>
             }
