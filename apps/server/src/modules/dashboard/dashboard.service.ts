@@ -13,25 +13,26 @@ export class DashboardService {
     const userSearches = await SearchModel.find({ userId }).select('_id').lean().exec();
     const searchIds = userSearches.map((s) => s._id);
 
-    const [searchesThisMonth, discovery, savedLeads, hotLeads, scaleAggregation] = await Promise.all([
-      SearchModel.countDocuments({
-        userId,
-        createdAt: { $gte: monthStart },
-      }).exec(),
-      SearchModel.aggregate<{ total: number }>([
-        { $match: { userId: new Types.ObjectId(userId) } },
-        { $group: { _id: null, total: { $sum: '$uniquePlaces' } } },
-      ]).exec(),
-      SavedLeadModel.countDocuments({ userId }).exec(),
-      SavedLeadModel.countDocuments({
-        userId,
-        'businessSnapshot.leadScore': { $gte: 80 },
-      }).exec(),
-      SearchPlaceModel.aggregate<{ _id: string; count: number }>([
-        { $match: { searchId: { $in: searchIds } } },
-        { $group: { _id: '$providerSnapshot.scale', count: { $sum: 1 } } },
-      ]).exec(),
-    ]);
+    const [searchesThisMonth, discovery, savedLeads, hotLeads, scaleAggregation] =
+      await Promise.all([
+        SearchModel.countDocuments({
+          userId,
+          createdAt: { $gte: monthStart },
+        }).exec(),
+        SearchModel.aggregate<{ total: number }>([
+          { $match: { userId: new Types.ObjectId(userId) } },
+          { $group: { _id: null, total: { $sum: '$uniquePlaces' } } },
+        ]).exec(),
+        SavedLeadModel.countDocuments({ userId }).exec(),
+        SavedLeadModel.countDocuments({
+          userId,
+          'businessSnapshot.leadScore': { $gte: 80 },
+        }).exec(),
+        SearchPlaceModel.aggregate<{ _id: string; count: number }>([
+          { $match: { searchId: { $in: searchIds } } },
+          { $group: { _id: '$providerSnapshot.scale', count: { $sum: 1 } } },
+        ]).exec(),
+      ]);
 
     const scaleBreakdown = { micro: 0, small: 0, medium: 0, large: 0 };
     for (const item of scaleAggregation) {

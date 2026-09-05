@@ -183,8 +183,8 @@ export class SearchService {
           parsed.scale && parsed.scale !== 'Unknown' && parsed.scale !== 'Any Scale'
             ? parsed.scale
             : resolvedScale !== 'Any Scale'
-            ? resolvedScale
-            : 'Unknown',
+              ? resolvedScale
+              : 'Unknown',
         dataQuality: calculateDataQuality(parsed),
         crmStatus: lead?.status ?? 'NEW',
         notes: lead

@@ -96,9 +96,10 @@ export function normalizeOverpassElement(
   const address = buildOsmAddress(tags);
   const type = typeMapping.label;
   const emp = parseInt(tags['employees'] || tags['staff'] || '0', 10) || 0;
-  const computedScale = scale !== 'Unknown' && scale !== 'Any Scale'
-    ? scale
-    : calculateBusinessScale({ employeeCount: emp, branchCount: 1, reviewCount: 0 });
+  const computedScale =
+    scale !== 'Unknown' && scale !== 'Any Scale'
+      ? scale
+      : calculateBusinessScale({ employeeCount: emp, branchCount: 1, reviewCount: 0 });
 
   const normalized = {
     id: `openstreetmap:${element.type}:${element.id}`,

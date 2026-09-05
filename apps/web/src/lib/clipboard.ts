@@ -19,7 +19,11 @@ export async function copyToClipboard(
   const preview = cleanText.length > 40 ? `${cleanText.slice(0, 37)}...` : cleanText;
 
   // 1. Try modern navigator.clipboard API
-  if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+  if (
+    typeof navigator !== 'undefined' &&
+    navigator.clipboard &&
+    typeof navigator.clipboard.writeText === 'function'
+  ) {
     try {
       await navigator.clipboard.writeText(cleanText);
       toast.success(`${label} Copied`, `Copied "${preview}" to clipboard.`);

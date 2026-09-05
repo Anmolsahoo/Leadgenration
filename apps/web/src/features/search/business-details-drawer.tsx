@@ -6,6 +6,7 @@ import { Input } from '../../components/ui/input';
 import { toast } from '../../components/ui/toast';
 import { copyToClipboard } from '../../lib/clipboard';
 import { formatDistance } from './map-utils';
+import { PhoneActionDropdown } from './phone-action-dropdown';
 
 function websiteUrl(value: string): string {
   return /^https?:\/\//i.test(value) ? value : `https://${value}`;
@@ -186,6 +187,7 @@ export function BusinessDetailsDrawer({
           <div className="pt-2 border-t border-white/10">
             <h3 className="mb-3 text-xs font-bold uppercase tracking-[.16em] text-sky-300">Quick Actions</h3>
             <div className="grid gap-2 sm:grid-cols-2">
+              <PhoneActionDropdown businessName={business.name} phone={business.phone} />
               <Button
                 disabled={!business.phone}
                 onClick={() => void copyToClipboard(business.phone, 'Phone Number')}

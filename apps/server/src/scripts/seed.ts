@@ -124,10 +124,16 @@ async function seed() {
   console.log('\nSeed completed successfully!');
   console.log('--------------------------------------------------');
   console.log(`Admin Login:          admin@leadsphere.com / ${DEFAULT_PASSWORD}`);
-  console.log(`Manager Login:        manager@leadsphere.com / ${DEFAULT_PASSWORD} (Code: LS-MGR01)`);
+  console.log(
+    `Manager Login:        manager@leadsphere.com / ${DEFAULT_PASSWORD} (Code: LS-MGR01)`,
+  );
   console.log(`Manager (Senpa):      senpa@gmail.com / ${DEFAULT_PASSWORD} (Code: LS-SENPA1)`);
-  console.log(`Executive Login:      executive@leadsphere.com / ${DEFAULT_PASSWORD} (Code: LS-EXEC01)`);
-  console.log(`Field Exec Login:     executive2@leadsphere.com / ${DEFAULT_PASSWORD} (Code: LS-EXEC02)`);
+  console.log(
+    `Executive Login:      executive@leadsphere.com / ${DEFAULT_PASSWORD} (Code: LS-EXEC01)`,
+  );
+  console.log(
+    `Field Exec Login:     executive2@leadsphere.com / ${DEFAULT_PASSWORD} (Code: LS-EXEC02)`,
+  );
   console.log('--------------------------------------------------');
 
   await mongoose.disconnect();

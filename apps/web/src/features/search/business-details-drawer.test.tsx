@@ -71,7 +71,7 @@ describe('BusinessDetailsDrawer Buttons & Toasts', () => {
       </ToastProvider>,
     );
 
-    expect(screen.getByRole('button', { name: 'Copy Phone' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /phone options/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Copy Email' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Copy Address' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /visit website/i })).toBeInTheDocument();
@@ -81,7 +81,7 @@ describe('BusinessDetailsDrawer Buttons & Toasts', () => {
     expect(screen.getByRole('button', { name: 'Add Note' })).toBeInTheDocument();
   });
 
-  it('triggers toast on Copy Phone click', async () => {
+  it('triggers toast on Copy Phone click within Phone Options dropdown', async () => {
     render(
       <ToastProvider>
         <BusinessDetailsDrawer
@@ -96,7 +96,10 @@ describe('BusinessDetailsDrawer Buttons & Toasts', () => {
       </ToastProvider>,
     );
 
-    const copyPhoneBtn = screen.getByRole('button', { name: 'Copy Phone' });
+    const phoneOptionsBtn = screen.getByRole('button', { name: /phone options/i });
+    fireEvent.click(phoneOptionsBtn);
+
+    const copyPhoneBtn = screen.getByRole('menuitem', { name: /copy phone/i });
     fireEvent.click(copyPhoneBtn);
 
     expect(await screen.findByText('Phone Number Copied')).toBeInTheDocument();
@@ -146,7 +149,7 @@ describe('BusinessDetailsDrawer Buttons & Toasts', () => {
     expect(await screen.findByText('Address Copied')).toBeInTheDocument();
   });
 
-  it('calls onAddNote when clicking Add Note button or pressing Enter', async () => {
+  it('calls onAddNote when clicking Add Note button or pressing Enter', () => {
     const handleAddNote = vi.fn().mockResolvedValue(undefined);
     render(
       <ToastProvider>

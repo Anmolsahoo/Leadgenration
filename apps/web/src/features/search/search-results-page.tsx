@@ -189,7 +189,8 @@ export function SearchResultsPage() {
       setActionMessage(msg);
       toast.success('Details Refreshed', msg);
     } catch (error) {
-      const msg = error instanceof ApiClientError ? error.message : 'Business details could not be loaded.';
+      const msg =
+        error instanceof ApiClientError ? error.message : 'Business details could not be loaded.';
       setActionMessage(msg);
       toast.error('Refresh Failed', msg);
     } finally {
@@ -240,7 +241,8 @@ export function SearchResultsPage() {
       setActionMessage(msg);
       toast.info('Results Selected', msg);
     } catch (error) {
-      const msg = error instanceof ApiClientError ? error.message : 'Results could not be selected.';
+      const msg =
+        error instanceof ApiClientError ? error.message : 'Results could not be selected.';
       setActionMessage(msg);
       toast.error('Selection Failed', msg);
     } finally {
@@ -261,7 +263,8 @@ export function SearchResultsPage() {
       setActionMessage(msg);
       toast.success('Export Ready', 'Your XLSX export has been generated and downloaded.');
     } catch (error) {
-      const msg = error instanceof ApiClientError ? error.message : 'The XLSX export could not be generated.';
+      const msg =
+        error instanceof ApiClientError ? error.message : 'The XLSX export could not be generated.';
       setActionMessage(msg);
       toast.error('Export Failed', msg);
     } finally {

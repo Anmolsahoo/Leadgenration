@@ -66,7 +66,10 @@ export function TeamsPage() {
       void queryClient.invalidateQueries({ queryKey: ['teams'] });
     },
     onError: (err) => {
-      toast.error('Team Creation Failed', err instanceof Error ? err.message : 'Could not create team.');
+      toast.error(
+        'Team Creation Failed',
+        err instanceof Error ? err.message : 'Could not create team.',
+      );
     },
   });
 
@@ -83,7 +86,10 @@ export function TeamsPage() {
       void queryClient.invalidateQueries({ queryKey: ['teams'] });
     },
     onError: (err) => {
-      toast.error('Failed to Add Executive', err instanceof Error ? err.message : 'Could not add executive.');
+      toast.error(
+        'Failed to Add Executive',
+        err instanceof Error ? err.message : 'Could not add executive.',
+      );
     },
   });
 
