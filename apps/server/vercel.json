@@ -3,29 +3,7 @@
   "rewrites": [
     {
       "source": "/(.*)",
-      "destination": "/api/index"
+      "destination": "/api/index.js"
     }
-  ],
-  "functions": {
-    "api/index.ts": {
-      "includeFiles": [
-        "package.json",
-        "node_modules/**",
-        "node_modules/@leadsphere/**",
-        "node_modules/@leadsphere/contracts/**",
-        "node_modules/@leadsphere/config/**",
-        "node_modules/@*/**"
-      ]
-    },
-    "src/app.ts": {
-      "includeFiles": [
-        "package.json",
-        "node_modules/**",
-        "node_modules/@leadsphere/**",
-        "node_modules/@leadsphere/contracts/**",
-        "node_modules/@leadsphere/config/**",
-        "node_modules/@*/**"
-      ]
-    }
-  }
+  ]
 }

@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && node scripts/deref-symlinks.mjs",
+    "build": "tsc -p tsconfig.build.json && esbuild src/app.ts --bundle --platform=node --format=esm --target=node20 --outfile=api/index.js --packages=external",
     "dev": "node scripts/dev.mjs",
     "dev:api": "tsx watch src/server.ts",
     "dev:worker": "tsx watch src/worker.ts",
@@ -42,6 +42,7 @@
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.3",
     "@types/supertest": "^6.0.3",
+    "esbuild": "^0.25.0",
     "rimraf": "^6.0.1",
     "supertest": "^7.1.4",
     "tsx": "^4.20.3",
