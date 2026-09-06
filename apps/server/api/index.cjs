@@ -1,94 +1,129 @@
+"use strict";
+var __create = Object.create;
+var __defProp = Object.defineProperty;
+var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __getProtoOf = Object.getPrototypeOf;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __export = (target, all) => {
+  for (var name in all)
+    __defProp(target, name, { get: all[name], enumerable: true });
+};
+var __copyProps = (to, from, except, desc) => {
+  if (from && typeof from === "object" || typeof from === "function") {
+    for (let key of __getOwnPropNames(from))
+      if (!__hasOwnProp.call(to, key) && key !== except)
+        __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+  }
+  return to;
+};
+var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+  // If the importer is in node compatibility mode or this is not an ESM
+  // file that has been converted to a CommonJS file using a Babel-
+  // compatible transform (i.e. "__esModule" has not been set), then set
+  // "default" to the CommonJS "module.exports" for node compatibility.
+  isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+  mod
+));
+var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
 // src/app.ts
-import { randomUUID as randomUUID3 } from "node:crypto";
-import compression from "compression";
-import cookieParser from "cookie-parser";
-import cors from "cors";
-import express from "express";
-import helmet from "helmet";
-import { pinoHttp } from "pino-http";
+var app_exports = {};
+__export(app_exports, {
+  createApp: () => createApp,
+  default: () => app_default
+});
+module.exports = __toCommonJS(app_exports);
+var import_node_crypto6 = require("node:crypto");
+var import_compression = __toESM(require("compression"), 1);
+var import_cookie_parser = __toESM(require("cookie-parser"), 1);
+var import_cors = __toESM(require("cors"), 1);
+var import_express10 = __toESM(require("express"), 1);
+var import_helmet = __toESM(require("helmet"), 1);
+var import_pino_http = require("pino-http");
 
 // src/config/env.ts
-import { resolve } from "node:path";
-import dotenv from "dotenv";
-import { z } from "zod";
-dotenv.config({
-  path: [resolve(process.cwd(), ".env"), resolve(process.cwd(), "../../.env")],
+var import_node_path = require("node:path");
+var import_dotenv = __toESM(require("dotenv"), 1);
+var import_zod = require("zod");
+import_dotenv.default.config({
+  path: [(0, import_node_path.resolve)(process.cwd(), ".env"), (0, import_node_path.resolve)(process.cwd(), "../../.env")],
   quiet: true
 });
-var booleanFromString = z.enum(["true", "false"]).transform((value) => value === "true");
-var optionalNonEmptyString = z.preprocess(
+var booleanFromString = import_zod.z.enum(["true", "false"]).transform((value) => value === "true");
+var optionalNonEmptyString = import_zod.z.preprocess(
   (value) => typeof value === "string" && value.trim() === "" ? void 0 : value,
-  z.string().trim().min(1).optional()
+  import_zod.z.string().trim().min(1).optional()
 );
-var environmentSchema = z.object({
-  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-  API_PORT: z.coerce.number().int().positive().max(65535).default(4e3),
-  APP_URL: z.string().url().default("http://localhost:3000"),
-  API_URL: z.string().url().default("http://localhost:4000"),
-  MONGODB_URI: z.string().min(1, "MONGODB_URI is required"),
-  REDIS_URL: z.string().min(1, "REDIS_URL is required"),
-  JWT_ACCESS_SECRET: z.string().min(32, "JWT_ACCESS_SECRET must contain at least 32 characters"),
-  JWT_REFRESH_SECRET: z.string().min(32, "JWT_REFRESH_SECRET must contain at least 32 characters"),
-  JWT_ACCESS_TTL: z.string().default("15m"),
-  JWT_REFRESH_TTL_DAYS: z.coerce.number().int().positive().default(30),
-  BUSINESS_DATA_PROVIDER: z.enum(["osm", "google"]).default("osm"),
-  NOMINATIM_BASE_URL: z.string().url().default("https://nominatim.openstreetmap.org"),
-  OVERPASS_API_URL: z.string().url().default("https://overpass.openstreetmap.fr/api/interpreter"),
-  OVERPASS_API_URLS: z.string().default(
+var environmentSchema = import_zod.z.object({
+  NODE_ENV: import_zod.z.enum(["development", "test", "production"]).default("development"),
+  API_PORT: import_zod.z.coerce.number().int().positive().max(65535).default(4e3),
+  APP_URL: import_zod.z.string().url().default("http://localhost:3000"),
+  API_URL: import_zod.z.string().url().default("http://localhost:4000"),
+  MONGODB_URI: import_zod.z.string().min(1, "MONGODB_URI is required"),
+  REDIS_URL: import_zod.z.string().min(1, "REDIS_URL is required"),
+  JWT_ACCESS_SECRET: import_zod.z.string().min(32, "JWT_ACCESS_SECRET must contain at least 32 characters"),
+  JWT_REFRESH_SECRET: import_zod.z.string().min(32, "JWT_REFRESH_SECRET must contain at least 32 characters"),
+  JWT_ACCESS_TTL: import_zod.z.string().default("15m"),
+  JWT_REFRESH_TTL_DAYS: import_zod.z.coerce.number().int().positive().default(30),
+  BUSINESS_DATA_PROVIDER: import_zod.z.enum(["osm", "google"]).default("osm"),
+  NOMINATIM_BASE_URL: import_zod.z.string().url().default("https://nominatim.openstreetmap.org"),
+  OVERPASS_API_URL: import_zod.z.string().url().default("https://overpass.openstreetmap.fr/api/interpreter"),
+  OVERPASS_API_URLS: import_zod.z.string().default(
     "https://overpass.openstreetmap.fr/api/interpreter,https://overpass-api.de/api/interpreter,https://lz4.overpass-api.de/api/interpreter,https://overpass.kumi.systems/api/interpreter"
   ),
-  OSM_USER_AGENT: z.string().trim().min(10).default("LeadSphere/1.0 preetiranjanoditech@gmail.com"),
-  OSM_TILE_URL: z.string().url().default("https://tile.openstreetmap.org/{z}/{x}/{y}.png"),
-  NOMINATIM_MIN_REQUEST_INTERVAL_MS: z.coerce.number().int().min(1e3).default(1100),
-  OVERPASS_TIMEOUT_MS: z.coerce.number().int().min(3e3).max(12e4).default(12e3),
-  OVERPASS_MAX_RETRIES: z.coerce.number().int().min(0).max(5).default(3),
-  OSM_SEARCH_CACHE_TTL_SECONDS: z.coerce.number().int().min(60).default(86400),
+  OSM_USER_AGENT: import_zod.z.string().trim().min(10).default("LeadSphere/1.0 preetiranjanoditech@gmail.com"),
+  OSM_TILE_URL: import_zod.z.string().url().default("https://tile.openstreetmap.org/{z}/{x}/{y}.png"),
+  NOMINATIM_MIN_REQUEST_INTERVAL_MS: import_zod.z.coerce.number().int().min(1e3).default(1100),
+  OVERPASS_TIMEOUT_MS: import_zod.z.coerce.number().int().min(3e3).max(12e4).default(12e3),
+  OVERPASS_MAX_RETRIES: import_zod.z.coerce.number().int().min(0).max(5).default(3),
+  OSM_SEARCH_CACHE_TTL_SECONDS: import_zod.z.coerce.number().int().min(60).default(86400),
   GOOGLE_MAPS_SERVER_API_KEY: optionalNonEmptyString,
   GOOGLE_OAUTH_CLIENT_ID: optionalNonEmptyString,
   GOOGLE_OAUTH_CLIENT_SECRET: optionalNonEmptyString,
-  GOOGLE_OAUTH_REDIRECT_URI: z.string().url().default("http://localhost:4000/api/v1/auth/google/callback"),
-  CORS_ALLOWED_ORIGINS: z.string().default("http://localhost:3000"),
+  GOOGLE_OAUTH_REDIRECT_URI: import_zod.z.string().url().default("http://localhost:4000/api/v1/auth/google/callback"),
+  CORS_ALLOWED_ORIGINS: import_zod.z.string().default("http://localhost:3000"),
   COOKIE_SECURE: booleanFromString.default("false"),
-  COOKIE_SAME_SITE: z.enum(["strict", "lax", "none"]).default("lax"),
+  COOKIE_SAME_SITE: import_zod.z.enum(["strict", "lax", "none"]).default("lax"),
   COOKIE_DOMAIN: optionalNonEmptyString,
-  LOGIN_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().max(100).default(5),
-  REGISTER_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().max(100).default(5),
-  EXPORT_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().max(100).default(10),
-  SEARCH_CELL_RADIUS_METERS: z.coerce.number().int().min(100).max(5e3).default(800),
-  MAX_SEARCH_CELLS_PER_SEARCH: z.coerce.number().int().min(1).max(100).default(30),
-  GOOGLE_REQUEST_CONCURRENCY: z.coerce.number().int().min(1).max(20).default(3),
-  GOOGLE_MAX_RETRIES: z.coerce.number().int().min(0).max(5).default(3),
-  MAX_ENRICHMENT_PER_SEARCH: z.coerce.number().int().min(1).max(500).default(100),
-  LEAD_SCORE_HAS_PHONE: z.coerce.number().int().min(0).max(100).default(20),
-  LEAD_SCORE_HAS_EMAIL: z.coerce.number().int().min(0).max(100).default(10),
-  LEAD_SCORE_NO_WEBSITE: z.coerce.number().int().min(0).max(100).default(25),
-  LEAD_SCORE_HAS_ADDRESS: z.coerce.number().int().min(0).max(100).default(10),
-  LEAD_SCORE_WITHIN_2KM: z.coerce.number().int().min(0).max(100).default(10),
-  LEAD_SCORE_HAS_OPENING_HOURS: z.coerce.number().int().min(0).max(100).default(5),
-  LEAD_SCORE_NAMED_BUSINESS: z.coerce.number().int().min(0).max(100).default(10),
-  LEAD_SCORE_HAS_CONTACT: z.coerce.number().int().min(0).max(100).default(10),
-  FREE_SEARCHES_PER_MONTH: z.coerce.number().int().min(0).default(10),
-  PROVIDER_DATA_TTL_HOURS: z.coerce.number().int().positive().default(24),
-  EXPORT_FILE_TTL_HOURS: z.coerce.number().int().positive().default(24),
-  LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info")
+  LOGIN_RATE_LIMIT_PER_MINUTE: import_zod.z.coerce.number().int().positive().max(100).default(5),
+  REGISTER_RATE_LIMIT_PER_MINUTE: import_zod.z.coerce.number().int().positive().max(100).default(5),
+  EXPORT_RATE_LIMIT_PER_MINUTE: import_zod.z.coerce.number().int().positive().max(100).default(10),
+  SEARCH_CELL_RADIUS_METERS: import_zod.z.coerce.number().int().min(100).max(5e3).default(800),
+  MAX_SEARCH_CELLS_PER_SEARCH: import_zod.z.coerce.number().int().min(1).max(100).default(30),
+  GOOGLE_REQUEST_CONCURRENCY: import_zod.z.coerce.number().int().min(1).max(20).default(3),
+  GOOGLE_MAX_RETRIES: import_zod.z.coerce.number().int().min(0).max(5).default(3),
+  MAX_ENRICHMENT_PER_SEARCH: import_zod.z.coerce.number().int().min(1).max(500).default(100),
+  LEAD_SCORE_HAS_PHONE: import_zod.z.coerce.number().int().min(0).max(100).default(20),
+  LEAD_SCORE_HAS_EMAIL: import_zod.z.coerce.number().int().min(0).max(100).default(10),
+  LEAD_SCORE_NO_WEBSITE: import_zod.z.coerce.number().int().min(0).max(100).default(25),
+  LEAD_SCORE_HAS_ADDRESS: import_zod.z.coerce.number().int().min(0).max(100).default(10),
+  LEAD_SCORE_WITHIN_2KM: import_zod.z.coerce.number().int().min(0).max(100).default(10),
+  LEAD_SCORE_HAS_OPENING_HOURS: import_zod.z.coerce.number().int().min(0).max(100).default(5),
+  LEAD_SCORE_NAMED_BUSINESS: import_zod.z.coerce.number().int().min(0).max(100).default(10),
+  LEAD_SCORE_HAS_CONTACT: import_zod.z.coerce.number().int().min(0).max(100).default(10),
+  FREE_SEARCHES_PER_MONTH: import_zod.z.coerce.number().int().min(0).default(10),
+  PROVIDER_DATA_TTL_HOURS: import_zod.z.coerce.number().int().positive().default(24),
+  EXPORT_FILE_TTL_HOURS: import_zod.z.coerce.number().int().positive().default(24),
+  LOG_LEVEL: import_zod.z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info")
 }).superRefine((configuration, context) => {
   if (configuration.JWT_ACCESS_SECRET === configuration.JWT_REFRESH_SECRET) {
     context.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: import_zod.z.ZodIssueCode.custom,
       path: ["JWT_REFRESH_SECRET"],
       message: "JWT access and refresh secrets must be different."
     });
   }
   if (configuration.COOKIE_SAME_SITE === "none" && !configuration.COOKIE_SECURE) {
     context.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: import_zod.z.ZodIssueCode.custom,
       path: ["COOKIE_SECURE"],
       message: "COOKIE_SECURE must be true when COOKIE_SAME_SITE is none."
     });
   }
   if (configuration.BUSINESS_DATA_PROVIDER === "google" && !configuration.GOOGLE_MAPS_SERVER_API_KEY) {
     context.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: import_zod.z.ZodIssueCode.custom,
       path: ["GOOGLE_MAPS_SERVER_API_KEY"],
       message: "GOOGLE_MAPS_SERVER_API_KEY is required when BUSINESS_DATA_PROVIDER=google."
     });
@@ -99,7 +134,7 @@ var environmentSchema = z.object({
   ];
   if (googleOAuthValues.some(Boolean) && !googleOAuthValues.every(Boolean)) {
     context.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: import_zod.z.ZodIssueCode.custom,
       path: ["GOOGLE_OAUTH_CLIENT_ID"],
       message: "GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET must be configured together."
     });
@@ -121,11 +156,11 @@ var env = {
 };
 
 // src/infrastructure/database/mongodb.ts
-import mongoose from "mongoose";
+var import_mongoose15 = __toESM(require("mongoose"), 1);
 
 // src/infrastructure/logging/logger.ts
-import pino from "pino";
-var logger = pino({
+var import_pino = __toESM(require("pino"), 1);
+var logger = (0, import_pino.default)({
   level: env.LOG_LEVEL,
   base: {
     service: "leadsphere-server",
@@ -149,14 +184,14 @@ var logger = pino({
 });
 
 // src/modules/admin/admin-audit-log.model.ts
-import { Schema, model } from "mongoose";
-var adminAuditLogSchema = new Schema(
+var import_mongoose = require("mongoose");
+var adminAuditLogSchema = new import_mongoose.Schema(
   {
-    actorUserId: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    actorUserId: { type: import_mongoose.Schema.Types.ObjectId, ref: "User", required: true },
     action: { type: String, required: true, maxlength: 100 },
     targetType: { type: String, required: true, maxlength: 100 },
     targetId: { type: String, maxlength: 200 },
-    metadata: { type: Schema.Types.Mixed },
+    metadata: { type: import_mongoose.Schema.Types.Mixed },
     requestId: { type: String, required: true, maxlength: 128 }
   },
   { timestamps: true, versionKey: false }
@@ -164,19 +199,19 @@ var adminAuditLogSchema = new Schema(
 adminAuditLogSchema.index({ actorUserId: 1, createdAt: -1 });
 adminAuditLogSchema.index({ action: 1, createdAt: -1 });
 adminAuditLogSchema.index({ targetType: 1, targetId: 1 });
-var AdminAuditLogModel = model("AdminAuditLog", adminAuditLogSchema);
+var AdminAuditLogModel = (0, import_mongoose.model)("AdminAuditLog", adminAuditLogSchema);
 
 // src/modules/auth/refresh-session.model.ts
-import { Schema as Schema2, model as model2 } from "mongoose";
-var refreshSessionSchema = new Schema2(
+var import_mongoose2 = require("mongoose");
+var refreshSessionSchema = new import_mongoose2.Schema(
   {
-    userId: { type: Schema2.Types.ObjectId, ref: "User", required: true },
+    userId: { type: import_mongoose2.Schema.Types.ObjectId, ref: "User", required: true },
     familyId: { type: String, required: true },
     tokenHash: { type: String, required: true, select: false },
     expiresAt: { type: Date, required: true },
     rotatedAt: { type: Date },
     revokedAt: { type: Date },
-    replacedBySessionId: { type: Schema2.Types.ObjectId, ref: "RefreshSession" },
+    replacedBySessionId: { type: import_mongoose2.Schema.Types.ObjectId, ref: "RefreshSession" },
     ipHash: { type: String, select: false },
     userAgent: { type: String, maxlength: 512 }
   },
@@ -186,15 +221,15 @@ refreshSessionSchema.index({ userId: 1, createdAt: -1 });
 refreshSessionSchema.index({ familyId: 1 });
 refreshSessionSchema.index({ tokenHash: 1 }, { unique: true });
 refreshSessionSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
-var RefreshSessionModel = model2("RefreshSession", refreshSessionSchema);
+var RefreshSessionModel = (0, import_mongoose2.model)("RefreshSession", refreshSessionSchema);
 
 // src/modules/exports/export-job.model.ts
-import { Schema as Schema3, model as model3 } from "mongoose";
+var import_mongoose3 = require("mongoose");
 var exportStatuses = ["QUEUED", "PROCESSING", "COMPLETED", "FAILED", "EXPIRED"];
-var exportJobSchema = new Schema3(
+var exportJobSchema = new import_mongoose3.Schema(
   {
-    userId: { type: Schema3.Types.ObjectId, ref: "User", required: true },
-    searchId: { type: Schema3.Types.ObjectId, ref: "Search" },
+    userId: { type: import_mongoose3.Schema.Types.ObjectId, ref: "User", required: true },
+    searchId: { type: import_mongoose3.Schema.Types.ObjectId, ref: "Search" },
     status: { type: String, required: true, enum: exportStatuses, default: "QUEUED" },
     selectionMode: { type: String, required: true, enum: ["SELECTED", "FILTERED"] },
     allowedColumns: { type: [String], required: true, default: [] },
@@ -213,10 +248,10 @@ exportJobSchema.index({ userId: 1, createdAt: -1 });
 exportJobSchema.index({ searchId: 1 });
 exportJobSchema.index({ status: 1 });
 exportJobSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
-var ExportJobModel = model3("ExportJob", exportJobSchema);
+var ExportJobModel = (0, import_mongoose3.model)("ExportJob", exportJobSchema);
 
 // src/modules/field-ops/activity-log.model.ts
-import { Schema as Schema4, model as model4 } from "mongoose";
+var import_mongoose4 = require("mongoose");
 var activityLogActions = [
   "CREATED",
   "ASSIGNED",
@@ -227,13 +262,13 @@ var activityLogActions = [
   "CANCELLED",
   "NOTES_ADDED"
 ];
-var activityLogSchema = new Schema4(
+var activityLogSchema = new import_mongoose4.Schema(
   {
-    visitId: { type: Schema4.Types.ObjectId, ref: "FieldVisit", required: true, index: true },
+    visitId: { type: import_mongoose4.Schema.Types.ObjectId, ref: "FieldVisit", required: true, index: true },
     action: { type: String, enum: activityLogActions, required: true },
-    performedBy: { type: Schema4.Types.ObjectId, ref: "User", required: true },
+    performedBy: { type: import_mongoose4.Schema.Types.ObjectId, ref: "User", required: true },
     performedByRole: { type: String, required: true },
-    targetUserId: { type: Schema4.Types.ObjectId, ref: "User", default: null },
+    targetUserId: { type: import_mongoose4.Schema.Types.ObjectId, ref: "User", default: null },
     previousValue: { type: String, default: null },
     newValue: { type: String, default: null },
     notes: { type: String, default: "" },
@@ -245,28 +280,28 @@ activityLogSchema.index({ visitId: 1, createdAt: -1 });
 activityLogSchema.index({ visitDate: 1, createdAt: -1 });
 activityLogSchema.index({ performedBy: 1, createdAt: -1 });
 activityLogSchema.index({ targetUserId: 1, createdAt: -1 }, { sparse: true });
-var ActivityLogModel = model4("ActivityLog", activityLogSchema);
+var ActivityLogModel = (0, import_mongoose4.model)("ActivityLog", activityLogSchema);
 
 // src/modules/leads/lead-note.model.ts
-import { Schema as Schema5, model as model5 } from "mongoose";
-var leadNoteSchema = new Schema5(
+var import_mongoose5 = require("mongoose");
+var leadNoteSchema = new import_mongoose5.Schema(
   {
-    savedLeadId: { type: Schema5.Types.ObjectId, ref: "SavedLead", required: true },
-    userId: { type: Schema5.Types.ObjectId, ref: "User", required: true },
+    savedLeadId: { type: import_mongoose5.Schema.Types.ObjectId, ref: "SavedLead", required: true },
+    userId: { type: import_mongoose5.Schema.Types.ObjectId, ref: "User", required: true },
     body: { type: String, required: true, trim: true, maxlength: 1e4 }
   },
   { timestamps: true, versionKey: false }
 );
 leadNoteSchema.index({ savedLeadId: 1, createdAt: -1 });
 leadNoteSchema.index({ userId: 1 });
-var LeadNoteModel = model5("LeadNote", leadNoteSchema);
+var LeadNoteModel = (0, import_mongoose5.model)("LeadNote", leadNoteSchema);
 
 // src/modules/leads/lead-tag.model.ts
-import { Schema as Schema6, model as model6 } from "mongoose";
-var leadTagSchema = new Schema6(
+var import_mongoose6 = require("mongoose");
+var leadTagSchema = new import_mongoose6.Schema(
   {
-    savedLeadId: { type: Schema6.Types.ObjectId, ref: "SavedLead", required: true },
-    userId: { type: Schema6.Types.ObjectId, ref: "User", required: true },
+    savedLeadId: { type: import_mongoose6.Schema.Types.ObjectId, ref: "SavedLead", required: true },
+    userId: { type: import_mongoose6.Schema.Types.ObjectId, ref: "User", required: true },
     name: { type: String, required: true, trim: true, maxlength: 50 },
     normalizedName: { type: String, required: true, trim: true, lowercase: true, maxlength: 50 }
   },
@@ -275,10 +310,10 @@ var leadTagSchema = new Schema6(
 leadTagSchema.index({ savedLeadId: 1 });
 leadTagSchema.index({ userId: 1 });
 leadTagSchema.index({ savedLeadId: 1, normalizedName: 1 }, { unique: true });
-var LeadTagModel = model6("LeadTag", leadTagSchema);
+var LeadTagModel = (0, import_mongoose6.model)("LeadTag", leadTagSchema);
 
 // src/modules/leads/saved-lead.model.ts
-import { Schema as Schema7, model as model7 } from "mongoose";
+var import_mongoose7 = require("mongoose");
 var leadStages = [
   "NEW",
   "CONTACTED",
@@ -307,9 +342,9 @@ var leadPriorities = ["LOW", "MEDIUM", "HIGH", "CRITICAL", "URGENT"];
 var leadApprovalStatuses = ["NONE", "PENDING_APPROVAL", "APPROVED", "REJECTED"];
 var leadSources = ["manual", "google_maps", "field_visit", "import", "other"];
 var leadLocationSources = ["manual_pin", "google_places", "geocoded"];
-var savedLeadSchema = new Schema7(
+var savedLeadSchema = new import_mongoose7.Schema(
   {
-    userId: { type: Schema7.Types.ObjectId, ref: "User", required: true },
+    userId: { type: import_mongoose7.Schema.Types.ObjectId, ref: "User", required: true },
     provider: {
       type: String,
       required: true,
@@ -317,21 +352,21 @@ var savedLeadSchema = new Schema7(
       default: "OPENSTREETMAP"
     },
     providerPlaceId: { type: String, required: true, trim: true },
-    businessSnapshot: { type: Schema7.Types.Mixed, required: true },
-    sourceSearchId: { type: Schema7.Types.ObjectId, ref: "Search" },
+    businessSnapshot: { type: import_mongoose7.Schema.Types.Mixed, required: true },
+    sourceSearchId: { type: import_mongoose7.Schema.Types.ObjectId, ref: "Search" },
     source: { type: String, enum: leadSources, default: "manual" },
     locationSource: { type: String, enum: leadLocationSources, default: "manual_pin" },
     status: { type: String, required: true, enum: leadStatuses, default: "NEW" },
     stage: { type: String, required: true, enum: leadStages, default: "NEW" },
     priority: { type: String, required: true, enum: leadPriorities, default: "MEDIUM" },
     assignedPerson: { type: String, trim: true, maxlength: 120 },
-    assignedToUserId: { type: Schema7.Types.ObjectId, ref: "User" },
-    assignedManagerId: { type: Schema7.Types.ObjectId, ref: "User" },
+    assignedToUserId: { type: import_mongoose7.Schema.Types.ObjectId, ref: "User" },
+    assignedManagerId: { type: import_mongoose7.Schema.Types.ObjectId, ref: "User" },
     approvalStatus: { type: String, enum: leadApprovalStatuses, default: "NONE" },
     approvedAt: { type: Date },
-    approvedByUserId: { type: Schema7.Types.ObjectId, ref: "User" },
+    approvedByUserId: { type: import_mongoose7.Schema.Types.ObjectId, ref: "User" },
     managerReviewNotes: { type: String, trim: true, maxlength: 1e3 },
-    assignedByUserId: { type: Schema7.Types.ObjectId, ref: "User" },
+    assignedByUserId: { type: import_mongoose7.Schema.Types.ObjectId, ref: "User" },
     assignedAt: { type: Date },
     followUpAt: { type: Date },
     nextFollowUpAt: { type: Date },
@@ -358,10 +393,10 @@ savedLeadSchema.index({ userId: 1, lastActivityAt: -1 });
 savedLeadSchema.index({ "businessSnapshot.name": 1, "businessSnapshot.phone": 1 });
 savedLeadSchema.index({ "businessSnapshot.name": 1, "businessSnapshot.address.city": 1 });
 savedLeadSchema.index({ "businessSnapshot.latitude": 1, "businessSnapshot.longitude": 1 });
-var SavedLeadModel = model7("SavedLead", savedLeadSchema);
+var SavedLeadModel = (0, import_mongoose7.model)("SavedLead", savedLeadSchema);
 
 // src/modules/leads/work-assignment.model.ts
-import { Schema as Schema8, model as model8 } from "mongoose";
+var import_mongoose8 = require("mongoose");
 var workAssignmentTypes = [
   "VISIT",
   "CALL",
@@ -381,12 +416,12 @@ var workAssignmentStatuses = [
   "CANCELLED",
   "OVERDUE"
 ];
-var workAssignmentSchema = new Schema8(
+var workAssignmentSchema = new import_mongoose8.Schema(
   {
-    leadId: { type: Schema8.Types.ObjectId, ref: "SavedLead", required: true },
-    managerId: { type: Schema8.Types.ObjectId, ref: "User", required: true },
-    assignedToUserId: { type: Schema8.Types.ObjectId, ref: "User", required: true },
-    assignedByUserId: { type: Schema8.Types.ObjectId, ref: "User", required: true },
+    leadId: { type: import_mongoose8.Schema.Types.ObjectId, ref: "SavedLead", required: true },
+    managerId: { type: import_mongoose8.Schema.Types.ObjectId, ref: "User", required: true },
+    assignedToUserId: { type: import_mongoose8.Schema.Types.ObjectId, ref: "User", required: true },
+    assignedByUserId: { type: import_mongoose8.Schema.Types.ObjectId, ref: "User", required: true },
     type: { type: String, enum: workAssignmentTypes, required: true },
     status: { type: String, enum: workAssignmentStatuses, required: true, default: "ASSIGNED" },
     priority: {
@@ -398,7 +433,7 @@ var workAssignmentSchema = new Schema8(
     dueAt: { type: Date, default: null },
     instructions: { type: String, trim: true, maxlength: 5e3, default: "" },
     completionNotes: { type: String, trim: true, maxlength: 5e3, default: null },
-    previousAssigneeId: { type: Schema8.Types.ObjectId, ref: "User", default: null },
+    previousAssigneeId: { type: import_mongoose8.Schema.Types.ObjectId, ref: "User", default: null },
     completedAt: { type: Date, default: null }
   },
   { timestamps: true, versionKey: false }
@@ -406,13 +441,13 @@ var workAssignmentSchema = new Schema8(
 workAssignmentSchema.index({ leadId: 1, createdAt: -1 });
 workAssignmentSchema.index({ managerId: 1, status: 1, dueAt: 1 });
 workAssignmentSchema.index({ assignedToUserId: 1, status: 1, dueAt: 1 });
-var WorkAssignmentModel = model8("WorkAssignment", workAssignmentSchema);
+var WorkAssignmentModel = (0, import_mongoose8.model)("WorkAssignment", workAssignmentSchema);
 
 // src/modules/searches/search-place.model.ts
-import { Schema as Schema9, model as model9 } from "mongoose";
-var searchPlaceSchema = new Schema9(
+var import_mongoose9 = require("mongoose");
+var searchPlaceSchema = new import_mongoose9.Schema(
   {
-    searchId: { type: Schema9.Types.ObjectId, ref: "Search", required: true },
+    searchId: { type: import_mongoose9.Schema.Types.ObjectId, ref: "Search", required: true },
     provider: {
       type: String,
       required: true,
@@ -422,7 +457,7 @@ var searchPlaceSchema = new Schema9(
     providerPlaceId: { type: String, required: true, trim: true },
     distanceMeters: { type: Number, required: true, min: 0 },
     leadScore: { type: Number, required: true, min: 0, max: 100, default: 0 },
-    providerSnapshot: { type: Schema9.Types.Mixed, required: true },
+    providerSnapshot: { type: import_mongoose9.Schema.Types.Mixed, required: true },
     providerFetchedAt: { type: Date, required: true },
     providerExpiresAt: { type: Date, required: true },
     detailsFetchedAt: { type: Date }
@@ -443,10 +478,10 @@ searchPlaceSchema.index({ searchId: 1, "providerSnapshot.phone": 1 });
 searchPlaceSchema.index({ searchId: 1, "providerSnapshot.website": 1 });
 searchPlaceSchema.index({ searchId: 1, "providerSnapshot.email": 1 });
 searchPlaceSchema.index({ providerExpiresAt: 1 });
-var SearchPlaceModel = model9("SearchPlace", searchPlaceSchema);
+var SearchPlaceModel = (0, import_mongoose9.model)("SearchPlace", searchPlaceSchema);
 
 // src/modules/searches/search.model.ts
-import { Schema as Schema10, model as model10 } from "mongoose";
+var import_mongoose10 = require("mongoose");
 var searchStatuses = [
   "QUEUED",
   "SEARCHING",
@@ -460,7 +495,7 @@ var searchStatuses = [
   "FAILED",
   "CANCELLED"
 ];
-var pointSchema = new Schema10(
+var pointSchema = new import_mongoose10.Schema(
   {
     type: { type: String, enum: ["Point"], required: true, default: "Point" },
     coordinates: {
@@ -474,9 +509,9 @@ var pointSchema = new Schema10(
   },
   { _id: false }
 );
-var searchSchema = new Schema10(
+var searchSchema = new import_mongoose10.Schema(
   {
-    userId: { type: Schema10.Types.ObjectId, ref: "User", required: true },
+    userId: { type: import_mongoose10.Schema.Types.ObjectId, ref: "User", required: true },
     locationName: { type: String, required: true, trim: true, maxlength: 500 },
     locationPlaceId: { type: String, required: true, trim: true },
     locationProvider: {
@@ -521,13 +556,13 @@ searchSchema.index({ createdAt: -1 });
 searchSchema.index({ status: 1 });
 searchSchema.index({ userId: 1, createdAt: -1 });
 searchSchema.index({ center: "2dsphere" });
-var SearchModel = model10("Search", searchSchema);
+var SearchModel = (0, import_mongoose10.model)("Search", searchSchema);
 
 // src/modules/subscriptions/credit-transaction.model.ts
-import { Schema as Schema11, model as model11 } from "mongoose";
-var creditTransactionSchema = new Schema11(
+var import_mongoose11 = require("mongoose");
+var creditTransactionSchema = new import_mongoose11.Schema(
   {
-    userId: { type: Schema11.Types.ObjectId, ref: "User", required: true },
+    userId: { type: import_mongoose11.Schema.Types.ObjectId, ref: "User", required: true },
     type: { type: String, required: true, enum: ["CREDIT", "DEBIT"] },
     amount: { type: Number, required: true, min: 1 },
     reason: { type: String, required: true, maxlength: 200 },
@@ -537,13 +572,13 @@ var creditTransactionSchema = new Schema11(
 );
 creditTransactionSchema.index({ userId: 1, createdAt: -1 });
 creditTransactionSchema.index({ referenceId: 1 }, { sparse: true });
-var CreditTransactionModel = model11("CreditTransaction", creditTransactionSchema);
+var CreditTransactionModel = (0, import_mongoose11.model)("CreditTransaction", creditTransactionSchema);
 
 // src/modules/subscriptions/subscription.model.ts
-import { Schema as Schema12, model as model12 } from "mongoose";
-var subscriptionSchema = new Schema12(
+var import_mongoose12 = require("mongoose");
+var subscriptionSchema = new import_mongoose12.Schema(
   {
-    userId: { type: Schema12.Types.ObjectId, ref: "User", required: true },
+    userId: { type: import_mongoose12.Schema.Types.ObjectId, ref: "User", required: true },
     plan: { type: String, required: true, default: "FREE", maxlength: 50 },
     status: {
       type: String,
@@ -558,14 +593,14 @@ var subscriptionSchema = new Schema12(
 );
 subscriptionSchema.index({ userId: 1 }, { unique: true });
 subscriptionSchema.index({ status: 1, periodEnd: 1 });
-var SubscriptionModel = model12("Subscription", subscriptionSchema);
+var SubscriptionModel = (0, import_mongoose12.model)("Subscription", subscriptionSchema);
 
 // src/modules/usage/api-usage.model.ts
-import { Schema as Schema13, model as model13 } from "mongoose";
-var apiUsageSchema = new Schema13(
+var import_mongoose13 = require("mongoose");
+var apiUsageSchema = new import_mongoose13.Schema(
   {
-    userId: { type: Schema13.Types.ObjectId, ref: "User", required: true },
-    searchId: { type: Schema13.Types.ObjectId, ref: "Search" },
+    userId: { type: import_mongoose13.Schema.Types.ObjectId, ref: "User", required: true },
+    searchId: { type: import_mongoose13.Schema.Types.ObjectId, ref: "Search" },
     provider: { type: String, required: true, enum: ["GOOGLE", "OPENSTREETMAP"] },
     endpoint: { type: String, required: true, maxlength: 100 },
     requestCount: { type: Number, required: true, min: 1, default: 1 },
@@ -580,10 +615,10 @@ apiUsageSchema.index({ searchId: 1 });
 apiUsageSchema.index({ endpoint: 1 });
 apiUsageSchema.index({ occurredAt: -1 });
 apiUsageSchema.index({ userId: 1, occurredAt: -1 });
-var ApiUsageModel = model13("ApiUsage", apiUsageSchema);
+var ApiUsageModel = (0, import_mongoose13.model)("ApiUsage", apiUsageSchema);
 
 // src/modules/users/user.model.ts
-import { Schema as Schema14, model as model14 } from "mongoose";
+var import_mongoose14 = require("mongoose");
 var userRoles = [
   "USER",
   "ADMIN",
@@ -592,7 +627,7 @@ var userRoles = [
   "FIELD_EXECUTIVE"
 ];
 var userStatuses = ["ACTIVE", "SUSPENDED", "DELETED"];
-var userSchema = new Schema14(
+var userSchema = new import_mongoose14.Schema(
   {
     email: { type: String, required: true, trim: true, lowercase: true },
     passwordHash: { type: String, select: false },
@@ -602,8 +637,8 @@ var userSchema = new Schema14(
     status: { type: String, required: true, enum: userStatuses, default: "ACTIVE" },
     lastLoginAt: { type: Date },
     // Field-ops hierarchy fields (optional, backward-compatible)
-    managerId: { type: Schema14.Types.ObjectId, ref: "User", default: null },
-    teamId: { type: Schema14.Types.ObjectId, ref: "FieldOpsTeam", default: null },
+    managerId: { type: import_mongoose14.Schema.Types.ObjectId, ref: "User", default: null },
+    teamId: { type: import_mongoose14.Schema.Types.ObjectId, ref: "FieldOpsTeam", default: null },
     employeeId: { type: String, trim: true, maxlength: 50 },
     phone: { type: String, trim: true, maxlength: 20 }
   },
@@ -616,21 +651,21 @@ userSchema.index({ createdAt: -1 });
 userSchema.index({ managerId: 1 }, { sparse: true });
 userSchema.index({ teamId: 1 }, { sparse: true });
 userSchema.index({ employeeId: 1 }, { unique: true, sparse: true });
-var UserModel = model14("User", userSchema);
+var UserModel = (0, import_mongoose14.model)("User", userSchema);
 
 // src/infrastructure/database/mongodb.ts
 var connectPromise = null;
 async function connectMongo() {
-  mongoose.set("strictQuery", true);
-  mongoose.set("sanitizeFilter", true);
-  await mongoose.connect(env.MONGODB_URI, {
+  import_mongoose15.default.set("strictQuery", true);
+  import_mongoose15.default.set("sanitizeFilter", true);
+  await import_mongoose15.default.connect(env.MONGODB_URI, {
     autoIndex: env.NODE_ENV !== "production",
     serverSelectionTimeoutMS: 1e4
   });
   logger.info("MongoDB connected");
 }
 function isMongoConnected() {
-  return mongoose.connection.readyState === mongoose.ConnectionStates.connected;
+  return import_mongoose15.default.connection.readyState === import_mongoose15.default.ConnectionStates.connected;
 }
 async function ensureMongoConnected() {
   if (isMongoConnected()) {
@@ -646,7 +681,7 @@ async function ensureMongoConnected() {
 }
 
 // src/modules/users/user.repository.ts
-import { isValidObjectId, mongo } from "mongoose";
+var import_mongoose16 = require("mongoose");
 
 // src/modules/users/user.errors.ts
 var EmailAlreadyExistsError = class extends Error {
@@ -678,7 +713,7 @@ var MongooseUserRepository = class {
       });
       return toAuthUser(document);
     } catch (error) {
-      if (error instanceof mongo.MongoServerError && error.code === 11e3) {
+      if (error instanceof import_mongoose16.mongo.MongoServerError && error.code === 11e3) {
         throw new EmailAlreadyExistsError();
       }
       throw error;
@@ -696,7 +731,7 @@ var MongooseUserRepository = class {
     };
   }
   async findActiveById(id) {
-    if (!isValidObjectId(id)) return null;
+    if (!(0, import_mongoose16.isValidObjectId)(id)) return null;
     const document = await UserModel.findOne({ _id: id, status: "ACTIVE" }).lean().exec();
     return document ? toAuthUser(document) : null;
   }
@@ -725,7 +760,7 @@ var MongooseUserRepository = class {
       });
       return toAuthUser(created);
     } catch (error) {
-      if (error instanceof mongo.MongoServerError && error.code === 11e3) {
+      if (error instanceof import_mongoose16.mongo.MongoServerError && error.code === 11e3) {
         throw new EmailAlreadyExistsError();
       }
       throw error;
@@ -749,26 +784,22 @@ var MongooseUserRepository = class {
     return documents.map(toAuthUser);
   }
   async findByManagerId(managerId) {
-    if (!isValidObjectId(managerId)) return [];
+    if (!(0, import_mongoose16.isValidObjectId)(managerId)) return [];
     const documents = await UserModel.find({ managerId, status: "ACTIVE" }).sort({ displayName: 1 }).lean().exec();
     return documents.map(toAuthUser);
   }
   async findByTeamId(teamId) {
-    if (!isValidObjectId(teamId)) return [];
+    if (!(0, import_mongoose16.isValidObjectId)(teamId)) return [];
     const documents = await UserModel.find({ teamId, status: "ACTIVE" }).sort({ displayName: 1 }).lean().exec();
     return documents.map(toAuthUser);
   }
 };
 
 // src/modules/auth/auth.routes.ts
-import {
-  fieldExecutiveLoginRequestSchema,
-  loginRequestSchema,
-  registerRequestSchema
-} from "@leadsphere/contracts";
-import { randomBytes as randomBytes2, timingSafeEqual as timingSafeEqual2 } from "node:crypto";
-import { Router } from "express";
-import { rateLimit } from "express-rate-limit";
+var import_contracts = require("@leadsphere/contracts");
+var import_node_crypto2 = require("node:crypto");
+var import_express = require("express");
+var import_express_rate_limit = require("express-rate-limit");
 
 // src/shared/errors/app-error.ts
 var AppError = class extends Error {
@@ -871,7 +902,7 @@ function requireRole(...roles) {
 }
 
 // src/modules/auth/csrf.middleware.ts
-import { randomBytes, timingSafeEqual } from "node:crypto";
+var import_node_crypto = require("node:crypto");
 var csrfHeader = "x-csrf-token";
 function csrfCookieOptions() {
   return {
@@ -884,14 +915,14 @@ function csrfCookieOptions() {
   };
 }
 function issueCsrfToken(response) {
-  const token = randomBytes(32).toString("base64url");
+  const token = (0, import_node_crypto.randomBytes)(32).toString("base64url");
   response.cookie(CSRF_COOKIE, token, csrfCookieOptions());
   return token;
 }
 function tokensMatch(left, right) {
   const leftBuffer = Buffer.from(left);
   const rightBuffer = Buffer.from(right);
-  return leftBuffer.length === rightBuffer.length && timingSafeEqual(leftBuffer, rightBuffer);
+  return leftBuffer.length === rightBuffer.length && (0, import_node_crypto.timingSafeEqual)(leftBuffer, rightBuffer);
 }
 var requireCsrf = (request, _response, next) => {
   const cookieToken = readCookie(request, CSRF_COOKIE);
@@ -904,11 +935,11 @@ var requireCsrf = (request, _response, next) => {
 };
 
 // src/modules/auth/google-oauth.service.ts
-import { OAuth2Client } from "google-auth-library";
+var import_google_auth_library = require("google-auth-library");
 var GoogleOAuthService = class {
   enabled = env.googleOAuthEnabled;
   clientId = env.GOOGLE_OAUTH_CLIENT_ID ?? "";
-  client = new OAuth2Client({
+  client = new import_google_auth_library.OAuth2Client({
     clientId: this.clientId,
     clientSecret: env.GOOGLE_OAUTH_CLIENT_SECRET ?? "",
     redirectUri: env.GOOGLE_OAUTH_REDIRECT_URI
@@ -981,10 +1012,10 @@ function valuesMatch(left, right) {
   if (!left || !right) return false;
   const leftBuffer = Buffer.from(left);
   const rightBuffer = Buffer.from(right);
-  return leftBuffer.length === rightBuffer.length && timingSafeEqual2(leftBuffer, rightBuffer);
+  return leftBuffer.length === rightBuffer.length && (0, import_node_crypto2.timingSafeEqual)(leftBuffer, rightBuffer);
 }
 function createAuthRateLimit(limit, message) {
-  return rateLimit({
+  return (0, import_express_rate_limit.rateLimit)({
     windowMs: 6e4,
     limit,
     standardHeaders: "draft-8",
@@ -1008,7 +1039,7 @@ function sessionMetadata(request) {
   };
 }
 function createAuthRouter(authService, googleOAuth = new GoogleOAuthService()) {
-  const router = Router();
+  const router = (0, import_express.Router)();
   const requireAuth = createRequireAuth(authService);
   const loginRateLimit = createAuthRateLimit(
     env.LOGIN_RATE_LIMIT_PER_MINUTE,
@@ -1025,8 +1056,8 @@ function createAuthRouter(authService, googleOAuth = new GoogleOAuthService()) {
     response.json({ google: googleOAuth.enabled });
   });
   router.get("/google", loginRateLimit, (_request, response) => {
-    const state = randomBytes2(32).toString("base64url");
-    const nonce = randomBytes2(32).toString("base64url");
+    const state = (0, import_node_crypto2.randomBytes)(32).toString("base64url");
+    const nonce = (0, import_node_crypto2.randomBytes)(32).toString("base64url");
     const options = oauthCookieOptions();
     response.cookie(googleStateCookie, state, options);
     response.cookie(googleNonceCookie, nonce, options);
@@ -1057,9 +1088,9 @@ function createAuthRouter(authService, googleOAuth = new GoogleOAuthService()) {
     "/register",
     registerRateLimit,
     requireCsrf,
-    validateBody(registerRequestSchema),
+    validateBody(import_contracts.registerRequestSchema),
     async (request, response) => {
-      const input = registerRequestSchema.parse(request.validatedBody);
+      const input = import_contracts.registerRequestSchema.parse(request.validatedBody);
       const result = await authService.register(input, sessionMetadata(request));
       setAuthCookies(response, result.tokens);
       issueCsrfToken(response);
@@ -1070,9 +1101,9 @@ function createAuthRouter(authService, googleOAuth = new GoogleOAuthService()) {
     "/login",
     loginRateLimit,
     requireCsrf,
-    validateBody(loginRequestSchema),
+    validateBody(import_contracts.loginRequestSchema),
     async (request, response) => {
-      const input = loginRequestSchema.parse(request.validatedBody);
+      const input = import_contracts.loginRequestSchema.parse(request.validatedBody);
       const result = await authService.login(input, sessionMetadata(request));
       setAuthCookies(response, result.tokens);
       issueCsrfToken(response);
@@ -1106,9 +1137,9 @@ function createAuthRouter(authService, googleOAuth = new GoogleOAuthService()) {
     "/login/executive",
     loginRateLimit,
     requireCsrf,
-    validateBody(fieldExecutiveLoginRequestSchema),
+    validateBody(import_contracts.fieldExecutiveLoginRequestSchema),
     async (request, response) => {
-      const input = fieldExecutiveLoginRequestSchema.parse(request.validatedBody);
+      const input = import_contracts.fieldExecutiveLoginRequestSchema.parse(request.validatedBody);
       const result = await authService.loginFieldExecutive(input, sessionMetadata(request));
       setAuthCookies(response, result.tokens);
       issueCsrfToken(response);
@@ -1119,26 +1150,26 @@ function createAuthRouter(authService, googleOAuth = new GoogleOAuthService()) {
 }
 
 // src/modules/auth/auth.service.ts
-import { createHash, createHmac, randomUUID } from "node:crypto";
+var import_node_crypto4 = require("node:crypto");
 
 // src/modules/field-ops/field-ops.service.ts
-import { randomBytes as randomBytes3 } from "node:crypto";
-import { Types, isValidObjectId as isValidObjectId2 } from "mongoose";
+var import_node_crypto3 = require("node:crypto");
+var import_mongoose20 = require("mongoose");
 
 // src/modules/field-ops/access-code.model.ts
-import { Schema as Schema15, model as model15 } from "mongoose";
+var import_mongoose17 = require("mongoose");
 var accessCodeStatuses = ["ACTIVE", "REVOKED", "EXPIRED"];
 var accessCodeAssignedTypes = ["MANAGER", "FIELD_EXECUTIVE"];
-var accessCodeSchema = new Schema15(
+var accessCodeSchema = new import_mongoose17.Schema(
   {
     hashedCode: { type: String, required: true, select: false },
     displayIdentifier: { type: String, required: true, trim: true, maxlength: 64 },
-    assignedTo: { type: Schema15.Types.ObjectId, ref: "User", required: true },
+    assignedTo: { type: import_mongoose17.Schema.Types.ObjectId, ref: "User", required: true },
     assignedType: { type: String, required: true, enum: accessCodeAssignedTypes },
     status: { type: String, required: true, enum: accessCodeStatuses, default: "ACTIVE" },
     expiresAt: { type: Date, default: null },
     lastUsedAt: { type: Date, default: null },
-    createdBy: { type: Schema15.Types.ObjectId, ref: "User", required: true },
+    createdBy: { type: import_mongoose17.Schema.Types.ObjectId, ref: "User", required: true },
     failedAttempts: { type: Number, default: 0 },
     lockedUntil: { type: Date, default: null, select: false }
   },
@@ -1147,10 +1178,10 @@ var accessCodeSchema = new Schema15(
 accessCodeSchema.index({ assignedTo: 1 });
 accessCodeSchema.index({ status: 1 });
 accessCodeSchema.index({ expiresAt: 1 }, { sparse: true });
-var AccessCodeModel = model15("AccessCode", accessCodeSchema);
+var AccessCodeModel = (0, import_mongoose17.model)("AccessCode", accessCodeSchema);
 
 // src/modules/field-ops/field-visit.model.ts
-import { Schema as Schema16, model as model16 } from "mongoose";
+var import_mongoose18 = require("mongoose");
 var fieldVisitStatuses = [
   "SCHEDULED",
   "PENDING",
@@ -1158,12 +1189,12 @@ var fieldVisitStatuses = [
   "COMPLETED",
   "CANCELLED"
 ];
-var fieldVisitSchema = new Schema16(
+var fieldVisitSchema = new import_mongoose18.Schema(
   {
-    leadId: { type: Schema16.Types.ObjectId, ref: "SavedLead", default: null },
-    executiveId: { type: Schema16.Types.ObjectId, ref: "User", required: true },
-    teamId: { type: Schema16.Types.ObjectId, ref: "FieldOpsTeam", default: null },
-    managerId: { type: Schema16.Types.ObjectId, ref: "User", default: null },
+    leadId: { type: import_mongoose18.Schema.Types.ObjectId, ref: "SavedLead", default: null },
+    executiveId: { type: import_mongoose18.Schema.Types.ObjectId, ref: "User", required: true },
+    teamId: { type: import_mongoose18.Schema.Types.ObjectId, ref: "FieldOpsTeam", default: null },
+    managerId: { type: import_mongoose18.Schema.Types.ObjectId, ref: "User", default: null },
     scheduledDate: { type: String, required: true, trim: true },
     scheduledTime: { type: String, trim: true, default: null },
     status: { type: String, required: true, enum: fieldVisitStatuses, default: "SCHEDULED" },
@@ -1175,8 +1206,8 @@ var fieldVisitSchema = new Schema16(
     completedAt: { type: Date, default: null },
     completionNotes: { type: String, trim: true, maxlength: 5e3, default: "" },
     approvedAt: { type: Date, default: null },
-    approvedBy: { type: Schema16.Types.ObjectId, ref: "User", default: null },
-    createdBy: { type: Schema16.Types.ObjectId, ref: "User", required: true }
+    approvedBy: { type: import_mongoose18.Schema.Types.ObjectId, ref: "User", default: null },
+    createdBy: { type: import_mongoose18.Schema.Types.ObjectId, ref: "User", required: true }
   },
   { timestamps: true, versionKey: false }
 );
@@ -1188,16 +1219,16 @@ fieldVisitSchema.index({ scheduledDate: -1 });
 fieldVisitSchema.index({ executiveId: 1, scheduledDate: -1 });
 fieldVisitSchema.index({ teamId: 1, scheduledDate: -1 });
 fieldVisitSchema.index({ status: 1, scheduledDate: 1 });
-var FieldVisitModel = model16("FieldVisit", fieldVisitSchema);
+var FieldVisitModel = (0, import_mongoose18.model)("FieldVisit", fieldVisitSchema);
 
 // src/modules/field-ops/team.model.ts
-import { Schema as Schema17, model as model17 } from "mongoose";
+var import_mongoose19 = require("mongoose");
 var teamStatuses = ["ACTIVE", "INACTIVE"];
-var fieldOpsTeamSchema = new Schema17(
+var fieldOpsTeamSchema = new import_mongoose19.Schema(
   {
     name: { type: String, required: true, trim: true, maxlength: 120 },
     code: { type: String, required: true, trim: true, uppercase: true, maxlength: 20 },
-    managerId: { type: Schema17.Types.ObjectId, ref: "User", required: true },
+    managerId: { type: import_mongoose19.Schema.Types.ObjectId, ref: "User", required: true },
     description: { type: String, trim: true, maxlength: 500, default: null },
     status: { type: String, required: true, enum: teamStatuses, default: "ACTIVE" }
   },
@@ -1206,7 +1237,7 @@ var fieldOpsTeamSchema = new Schema17(
 fieldOpsTeamSchema.index({ managerId: 1 });
 fieldOpsTeamSchema.index({ code: 1 }, { unique: true });
 fieldOpsTeamSchema.index({ status: 1 });
-var FieldOpsTeamModel = model17("FieldOpsTeam", fieldOpsTeamSchema);
+var FieldOpsTeamModel = (0, import_mongoose19.model)("FieldOpsTeam", fieldOpsTeamSchema);
 
 // src/modules/field-ops/field-ops.service.ts
 async function hashCode(code) {
@@ -1236,7 +1267,7 @@ async function hashPassword(password) {
   });
 }
 function generateRawCode(prefix = "LS") {
-  const rand = randomBytes3(4).toString("hex").toUpperCase();
+  const rand = (0, import_node_crypto3.randomBytes)(4).toString("hex").toUpperCase();
   return `${prefix}-${rand}`;
 }
 function serializeVisit(doc, extra) {
@@ -1368,7 +1399,7 @@ var FieldOpsService = class {
       displayIdentifier,
       assignedTo: doc._id,
       assignedType: "MANAGER",
-      createdBy: new Types.ObjectId(adminUserId),
+      createdBy: new import_mongoose20.Types.ObjectId(adminUserId),
       status: "ACTIVE"
     });
     return { ...serializeManager(doc), rawCode };
@@ -1386,7 +1417,7 @@ var FieldOpsService = class {
     );
   }
   async getManager(managerId) {
-    if (!isValidObjectId2(managerId))
+    if (!(0, import_mongoose20.isValidObjectId)(managerId))
       throw new AppError(404, "RESOURCE_NOT_FOUND", "Manager not found.");
     const m = await UserModel.findOne({ _id: managerId, role: "LEAD_EXECUTIVE_MANAGER" }).lean().exec();
     if (!m) throw new AppError(404, "RESOURCE_NOT_FOUND", "Manager not found.");
@@ -1397,7 +1428,7 @@ var FieldOpsService = class {
     return serializeManager(m, teamCount, executiveCount);
   }
   async resetUserPassword(userId, newPassword, actorId, actorRole) {
-    if (!isValidObjectId2(userId)) throw new AppError(404, "RESOURCE_NOT_FOUND", "User not found.");
+    if (!(0, import_mongoose20.isValidObjectId)(userId)) throw new AppError(404, "RESOURCE_NOT_FOUND", "User not found.");
     const user = await UserModel.findById(userId).exec();
     if (!user) throw new AppError(404, "RESOURCE_NOT_FOUND", "User not found.");
     if (actorRole === "LEAD_EXECUTIVE_MANAGER") {
@@ -1421,7 +1452,7 @@ var FieldOpsService = class {
   }
   // ─── Teams ────────────────────────────────────────────────────────────────
   async createTeam(input, actorId, actorRole) {
-    if (!isValidObjectId2(input.managerId))
+    if (!(0, import_mongoose20.isValidObjectId)(input.managerId))
       throw new AppError(400, "INVALID_MANAGER_ID", "Invalid manager ID.");
     if (actorRole === "LEAD_EXECUTIVE_MANAGER" && input.managerId !== actorId) {
       throw new AppError(
@@ -1441,7 +1472,7 @@ var FieldOpsService = class {
       doc = await FieldOpsTeamModel.create({
         name: input.name,
         code: input.code.toUpperCase(),
-        managerId: new Types.ObjectId(input.managerId),
+        managerId: new import_mongoose20.Types.ObjectId(input.managerId),
         description: input.description ?? null
       });
     } catch (error) {
@@ -1453,7 +1484,7 @@ var FieldOpsService = class {
   }
   async listTeams(actorId, actorRole) {
     const query = { status: "ACTIVE" };
-    if (actorRole === "LEAD_EXECUTIVE_MANAGER") query.managerId = new Types.ObjectId(actorId);
+    if (actorRole === "LEAD_EXECUTIVE_MANAGER") query.managerId = new import_mongoose20.Types.ObjectId(actorId);
     if (actorRole === "FIELD_EXECUTIVE") {
       const user = await UserModel.findById(actorId).lean().exec();
       if (user?.teamId) query._id = user.teamId;
@@ -1471,7 +1502,7 @@ var FieldOpsService = class {
     );
   }
   async updateTeam(teamId, input, actorId, actorRole) {
-    if (!isValidObjectId2(teamId)) throw new AppError(404, "RESOURCE_NOT_FOUND", "Team not found.");
+    if (!(0, import_mongoose20.isValidObjectId)(teamId)) throw new AppError(404, "RESOURCE_NOT_FOUND", "Team not found.");
     const team = await FieldOpsTeamModel.findById(teamId).lean().exec();
     if (!team) throw new AppError(404, "RESOURCE_NOT_FOUND", "Team not found.");
     if (actorRole === "LEAD_EXECUTIVE_MANAGER" && team.managerId.toString() !== actorId) {
@@ -1490,7 +1521,7 @@ var FieldOpsService = class {
     return serializeTeam(updated, manager, executiveCount);
   }
   async addExecutiveToTeam(teamId, input, actorId, actorRole) {
-    if (!isValidObjectId2(teamId)) throw new AppError(404, "RESOURCE_NOT_FOUND", "Team not found.");
+    if (!(0, import_mongoose20.isValidObjectId)(teamId)) throw new AppError(404, "RESOURCE_NOT_FOUND", "Team not found.");
     const team = await FieldOpsTeamModel.findById(teamId).lean().exec();
     if (!team) throw new AppError(404, "RESOURCE_NOT_FOUND", "Team not found.");
     if (actorRole === "LEAD_EXECUTIVE_MANAGER" && team.managerId.toString() !== actorId) {
@@ -1510,7 +1541,7 @@ var FieldOpsService = class {
         displayName: input.displayName.trim(),
         passwordHash,
         role: "FIELD_EXECUTIVE",
-        teamId: new Types.ObjectId(teamId),
+        teamId: new import_mongoose20.Types.ObjectId(teamId),
         managerId: team.managerId,
         ...phone ? { phone } : {},
         ...employeeId ? { employeeId } : {},
@@ -1542,7 +1573,7 @@ var FieldOpsService = class {
       displayIdentifier,
       assignedTo: exec._id,
       assignedType: "FIELD_EXECUTIVE",
-      createdBy: new Types.ObjectId(actorId),
+      createdBy: new import_mongoose20.Types.ObjectId(actorId),
       status: "ACTIVE"
     });
     return {
@@ -1557,7 +1588,7 @@ var FieldOpsService = class {
     };
   }
   async removeExecutiveFromTeam(teamId, executiveUserId, actorId, actorRole) {
-    if (!isValidObjectId2(teamId) || !isValidObjectId2(executiveUserId))
+    if (!(0, import_mongoose20.isValidObjectId)(teamId) || !(0, import_mongoose20.isValidObjectId)(executiveUserId))
       throw new AppError(404, "RESOURCE_NOT_FOUND", "Not found.");
     const team = await FieldOpsTeamModel.findById(teamId).lean().exec();
     if (!team) throw new AppError(404, "RESOURCE_NOT_FOUND", "Team not found.");
@@ -1565,14 +1596,14 @@ var FieldOpsService = class {
       throw new AppError(403, "INSUFFICIENT_PERMISSIONS", "You can only manage your own teams.");
     }
     await UserModel.findOneAndUpdate(
-      { _id: executiveUserId, teamId: new Types.ObjectId(teamId), role: "FIELD_EXECUTIVE" },
+      { _id: executiveUserId, teamId: new import_mongoose20.Types.ObjectId(teamId), role: "FIELD_EXECUTIVE" },
       { $set: { teamId: null } }
     );
   }
   async listExecutives(actorId, actorRole) {
     const query = { role: "FIELD_EXECUTIVE", status: "ACTIVE" };
     if (actorRole === "LEAD_EXECUTIVE_MANAGER") {
-      query.managerId = new Types.ObjectId(actorId);
+      query.managerId = new import_mongoose20.Types.ObjectId(actorId);
     }
     const users = await UserModel.find(query).sort({ displayName: 1 }).lean().exec();
     return Promise.all(
@@ -1595,12 +1626,12 @@ var FieldOpsService = class {
   }
   // ─── Access Codes ─────────────────────────────────────────────────────────
   async createAccessCode(input, adminUserId) {
-    if (!isValidObjectId2(input.assignedTo))
+    if (!(0, import_mongoose20.isValidObjectId)(input.assignedTo))
       throw new AppError(404, "RESOURCE_NOT_FOUND", "User not found.");
     const assignedUser = await UserModel.findOne({ _id: input.assignedTo, status: "ACTIVE" }).lean().exec();
     if (!assignedUser) throw new AppError(404, "RESOURCE_NOT_FOUND", "User not found.");
     await AccessCodeModel.updateMany(
-      { assignedTo: new Types.ObjectId(input.assignedTo), status: "ACTIVE" },
+      { assignedTo: new import_mongoose20.Types.ObjectId(input.assignedTo), status: "ACTIVE" },
       { $set: { status: "REVOKED" } }
     );
     const prefix = input.assignedType === "MANAGER" ? "MGR" : "EXEC";
@@ -1612,10 +1643,10 @@ var FieldOpsService = class {
     const doc = await AccessCodeModel.create({
       hashedCode,
       displayIdentifier,
-      assignedTo: new Types.ObjectId(input.assignedTo),
+      assignedTo: new import_mongoose20.Types.ObjectId(input.assignedTo),
       assignedType: input.assignedType,
       expiresAt: input.expiresAt ? new Date(input.expiresAt) : null,
-      createdBy: new Types.ObjectId(adminUserId),
+      createdBy: new import_mongoose20.Types.ObjectId(adminUserId),
       status: "ACTIVE"
     });
     return {
@@ -1633,7 +1664,7 @@ var FieldOpsService = class {
     );
   }
   async regenerateAccessCode(codeId, _adminUserId) {
-    if (!isValidObjectId2(codeId))
+    if (!(0, import_mongoose20.isValidObjectId)(codeId))
       throw new AppError(404, "RESOURCE_NOT_FOUND", "Access code not found.");
     const existing = await AccessCodeModel.findById(codeId).lean().exec();
     if (!existing) throw new AppError(404, "RESOURCE_NOT_FOUND", "Access code not found.");
@@ -1662,7 +1693,7 @@ var FieldOpsService = class {
     return { ...serializeAccessCode(updated, user), rawCode };
   }
   async setFixedAccessCode(codeId, customCode) {
-    if (!isValidObjectId2(codeId))
+    if (!(0, import_mongoose20.isValidObjectId)(codeId))
       throw new AppError(404, "RESOURCE_NOT_FOUND", "Access code not found.");
     const rawCode = customCode.trim();
     if (!rawCode || rawCode.length < 3)
@@ -1688,7 +1719,7 @@ var FieldOpsService = class {
     return { ...serializeAccessCode(updated, user), rawCode };
   }
   async updateAccessCodeStatus(codeId, status) {
-    if (!isValidObjectId2(codeId))
+    if (!(0, import_mongoose20.isValidObjectId)(codeId))
       throw new AppError(404, "RESOURCE_NOT_FOUND", "Access code not found.");
     const updated = await AccessCodeModel.findByIdAndUpdate(
       codeId,
@@ -1701,10 +1732,10 @@ var FieldOpsService = class {
   }
   async verifyAccessCode(userId, rawCode) {
     const clean = rawCode.trim();
-    if (!clean || !isValidObjectId2(userId)) return false;
+    if (!clean || !(0, import_mongoose20.isValidObjectId)(userId)) return false;
     try {
       const docs = await AccessCodeModel.find({
-        assignedTo: new Types.ObjectId(userId),
+        assignedTo: new import_mongoose20.Types.ObjectId(userId),
         status: "ACTIVE"
       }).select("+hashedCode +lockedUntil +failedAttempts").lean().exec();
       if (!docs || docs.length === 0) return false;
@@ -1743,10 +1774,10 @@ var FieldOpsService = class {
   async createFieldVisit(input, actorId, actorRole) {
     let executive = null;
     const cleanId = (input.executiveId || actorId).trim();
-    if (isValidObjectId2(cleanId)) {
+    if ((0, import_mongoose20.isValidObjectId)(cleanId)) {
       executive = await UserModel.findOne({ _id: cleanId }).lean().exec();
     }
-    if (!executive && isValidObjectId2(actorId)) {
+    if (!executive && (0, import_mongoose20.isValidObjectId)(actorId)) {
       executive = await UserModel.findById(actorId).lean().exec();
     }
     if (!executive) {
@@ -1766,10 +1797,10 @@ var FieldOpsService = class {
       }
     }
     const doc = await FieldVisitModel.create({
-      leadId: input.leadId && isValidObjectId2(input.leadId) ? new Types.ObjectId(input.leadId) : null,
-      executiveId: new Types.ObjectId(executive._id.toString()),
-      teamId: executive.teamId ? new Types.ObjectId(executive.teamId.toString()) : null,
-      managerId: executive.managerId ? new Types.ObjectId(executive.managerId.toString()) : null,
+      leadId: input.leadId && (0, import_mongoose20.isValidObjectId)(input.leadId) ? new import_mongoose20.Types.ObjectId(input.leadId) : null,
+      executiveId: new import_mongoose20.Types.ObjectId(executive._id.toString()),
+      teamId: executive.teamId ? new import_mongoose20.Types.ObjectId(executive.teamId.toString()) : null,
+      managerId: executive.managerId ? new import_mongoose20.Types.ObjectId(executive.managerId.toString()) : null,
       scheduledDate: input.scheduledDate,
       scheduledTime: input.scheduledTime ?? null,
       purpose: input.purpose ?? "Client Visit",
@@ -1777,7 +1808,7 @@ var FieldOpsService = class {
       visitAddress: input.visitAddress ?? null,
       latitude: input.latitude ?? null,
       longitude: input.longitude ?? null,
-      createdBy: new Types.ObjectId(actorId),
+      createdBy: new import_mongoose20.Types.ObjectId(actorId),
       status: "SCHEDULED"
     });
     await this.logActivity({
@@ -1798,24 +1829,24 @@ var FieldOpsService = class {
   async listFieldVisits(actorId, actorRole, filters) {
     const query = {};
     if (actorRole === "FIELD_EXECUTIVE" || actorRole === "EXECUTIVE") {
-      query.executiveId = new Types.ObjectId(actorId);
+      query.executiveId = new import_mongoose20.Types.ObjectId(actorId);
     } else if (actorRole === "USER") {
       query.$or = [
-        { createdBy: new Types.ObjectId(actorId) },
-        { executiveId: new Types.ObjectId(actorId) }
+        { createdBy: new import_mongoose20.Types.ObjectId(actorId) },
+        { executiveId: new import_mongoose20.Types.ObjectId(actorId) }
       ];
     } else if (actorRole === "LEAD_EXECUTIVE_MANAGER") {
-      query.managerId = new Types.ObjectId(actorId);
+      query.managerId = new import_mongoose20.Types.ObjectId(actorId);
     } else if (actorRole === "ADMIN") {
-      if (filters?.managerId && isValidObjectId2(filters.managerId))
-        query.managerId = new Types.ObjectId(filters.managerId);
-      if (filters?.teamId && isValidObjectId2(filters.teamId))
-        query.teamId = new Types.ObjectId(filters.teamId);
+      if (filters?.managerId && (0, import_mongoose20.isValidObjectId)(filters.managerId))
+        query.managerId = new import_mongoose20.Types.ObjectId(filters.managerId);
+      if (filters?.teamId && (0, import_mongoose20.isValidObjectId)(filters.teamId))
+        query.teamId = new import_mongoose20.Types.ObjectId(filters.teamId);
     }
     if (filters?.status && filters.status !== "all") query.status = filters.status;
     if (filters?.date) query.scheduledDate = filters.date;
-    if (filters?.executiveId && isValidObjectId2(filters.executiveId) && actorRole !== "FIELD_EXECUTIVE" && actorRole !== "EXECUTIVE")
-      query.executiveId = new Types.ObjectId(filters.executiveId);
+    if (filters?.executiveId && (0, import_mongoose20.isValidObjectId)(filters.executiveId) && actorRole !== "FIELD_EXECUTIVE" && actorRole !== "EXECUTIVE")
+      query.executiveId = new import_mongoose20.Types.ObjectId(filters.executiveId);
     const docs = await FieldVisitModel.find(query).sort({ scheduledDate: -1, createdAt: -1 }).limit(300).lean().exec();
     return Promise.all(
       docs.map(async (doc) => {
@@ -1832,7 +1863,7 @@ var FieldOpsService = class {
     );
   }
   async getFieldVisit(visitId, actorId, actorRole) {
-    if (!isValidObjectId2(visitId))
+    if (!(0, import_mongoose20.isValidObjectId)(visitId))
       throw new AppError(404, "RESOURCE_NOT_FOUND", "Field visit not found.");
     const doc = await FieldVisitModel.findById(visitId).lean().exec();
     if (!doc) throw new AppError(404, "RESOURCE_NOT_FOUND", "Field visit not found.");
@@ -1861,11 +1892,11 @@ var FieldOpsService = class {
     });
   }
   async completeFieldVisit(visitId, input, executiveId) {
-    if (!isValidObjectId2(visitId))
+    if (!(0, import_mongoose20.isValidObjectId)(visitId))
       throw new AppError(404, "RESOURCE_NOT_FOUND", "Field visit not found.");
     const doc = await FieldVisitModel.findOne({
       _id: visitId,
-      executiveId: new Types.ObjectId(executiveId)
+      executiveId: new import_mongoose20.Types.ObjectId(executiveId)
     }).lean().exec();
     if (!doc) throw new AppError(404, "RESOURCE_NOT_FOUND", "Field visit not found.");
     if (doc.status === "CANCELLED")
@@ -1907,7 +1938,7 @@ var FieldOpsService = class {
     });
   }
   async approveFieldVisit(visitId, actorId, actorRole) {
-    if (!isValidObjectId2(visitId))
+    if (!(0, import_mongoose20.isValidObjectId)(visitId))
       throw new AppError(404, "RESOURCE_NOT_FOUND", "Field visit not found.");
     const doc = await FieldVisitModel.findById(visitId).lean().exec();
     if (!doc) throw new AppError(404, "RESOURCE_NOT_FOUND", "Field visit not found.");
@@ -1924,7 +1955,7 @@ var FieldOpsService = class {
         $set: {
           status: "COMPLETED",
           approvedAt: /* @__PURE__ */ new Date(),
-          approvedBy: new Types.ObjectId(actorId)
+          approvedBy: new import_mongoose20.Types.ObjectId(actorId)
         }
       },
       { new: true }
@@ -1951,7 +1982,7 @@ var FieldOpsService = class {
     });
   }
   async cancelFieldVisit(visitId, actorId, actorRole) {
-    if (!isValidObjectId2(visitId))
+    if (!(0, import_mongoose20.isValidObjectId)(visitId))
       throw new AppError(404, "RESOURCE_NOT_FOUND", "Field visit not found.");
     const doc = await FieldVisitModel.findById(visitId).lean().exec();
     if (!doc) throw new AppError(404, "RESOURCE_NOT_FOUND", "Field visit not found.");
@@ -2041,7 +2072,7 @@ var FieldOpsService = class {
       filters?.executiveId ? { executiveId: filters.executiveId } : void 0
     );
     const visits = await FieldVisitModel.find(scope).select("_id").lean().exec();
-    const visitIds = visits.map((visit) => String(visit._id)).filter((id) => /^[a-f\d]{24}$/i.test(id)).map((id) => new Types.ObjectId(id));
+    const visitIds = visits.map((visit) => String(visit._id)).filter((id) => /^[a-f\d]{24}$/i.test(id)).map((id) => new import_mongoose20.Types.ObjectId(id));
     if (!visitIds.length) return [];
     const allowedVisitIds = new Set(visitIds.map((id) => id.toString()));
     const logs = await ActivityLogModel.find({ visitDate: date }).sort({ createdAt: -1 }).limit(500).lean().exec();
@@ -2068,12 +2099,12 @@ var FieldOpsService = class {
   buildVisitScope(actorId, actorRole, filters) {
     const query = {};
     if (actorRole === "FIELD_EXECUTIVE" || actorRole === "EXECUTIVE")
-      query.executiveId = new Types.ObjectId(actorId);
-    else if (actorRole === "LEAD_EXECUTIVE_MANAGER") query.managerId = new Types.ObjectId(actorId);
-    if (filters?.executiveId && isValidObjectId2(filters.executiveId) && actorRole !== "FIELD_EXECUTIVE" && actorRole !== "EXECUTIVE")
-      query.executiveId = new Types.ObjectId(filters.executiveId);
-    if (filters?.teamId && isValidObjectId2(filters.teamId))
-      query.teamId = new Types.ObjectId(filters.teamId);
+      query.executiveId = new import_mongoose20.Types.ObjectId(actorId);
+    else if (actorRole === "LEAD_EXECUTIVE_MANAGER") query.managerId = new import_mongoose20.Types.ObjectId(actorId);
+    if (filters?.executiveId && (0, import_mongoose20.isValidObjectId)(filters.executiveId) && actorRole !== "FIELD_EXECUTIVE" && actorRole !== "EXECUTIVE")
+      query.executiveId = new import_mongoose20.Types.ObjectId(filters.executiveId);
+    if (filters?.teamId && (0, import_mongoose20.isValidObjectId)(filters.teamId))
+      query.teamId = new import_mongoose20.Types.ObjectId(filters.teamId);
     return query;
   }
   async logActivity(input) {
@@ -2082,13 +2113,13 @@ var FieldOpsService = class {
   async getFieldVisitStats(actorId, actorRole) {
     const query = {};
     if (actorRole === "FIELD_EXECUTIVE" || actorRole === "EXECUTIVE")
-      query.executiveId = new Types.ObjectId(actorId);
+      query.executiveId = new import_mongoose20.Types.ObjectId(actorId);
     else if (actorRole === "USER")
       query.$or = [
-        { createdBy: new Types.ObjectId(actorId) },
-        { executiveId: new Types.ObjectId(actorId) }
+        { createdBy: new import_mongoose20.Types.ObjectId(actorId) },
+        { executiveId: new import_mongoose20.Types.ObjectId(actorId) }
       ];
-    else if (actorRole === "LEAD_EXECUTIVE_MANAGER") query.managerId = new Types.ObjectId(actorId);
+    else if (actorRole === "LEAD_EXECUTIVE_MANAGER") query.managerId = new import_mongoose20.Types.ObjectId(actorId);
     const now = /* @__PURE__ */ new Date();
     const y = now.getFullYear();
     const m = String(now.getMonth() + 1).padStart(2, "0");
@@ -2144,10 +2175,10 @@ var invalidPasswordHashPromise = import("argon2").then(
   })
 );
 function hashToken(token) {
-  return createHash("sha256").update(token).digest("hex");
+  return (0, import_node_crypto4.createHash)("sha256").update(token).digest("hex");
 }
 function hashIp(ipAddress, secret) {
-  return ipAddress === void 0 ? void 0 : createHmac("sha256", secret).update(ipAddress).digest("hex");
+  return ipAddress === void 0 ? void 0 : (0, import_node_crypto4.createHmac)("sha256", secret).update(ipAddress).digest("hex");
 }
 var AuthService = class {
   constructor(users, sessions, passwords, tokens, configuration) {
@@ -2176,7 +2207,7 @@ var AuthService = class {
       }
       throw error;
     }
-    return { user, tokens: await this.issueTokens(user, randomUUID(), metadata) };
+    return { user, tokens: await this.issueTokens(user, (0, import_node_crypto4.randomUUID)(), metadata) };
   }
   async login(input, metadata) {
     const user = await this.users.findByEmailWithPassword(input.email);
@@ -2191,7 +2222,7 @@ var AuthService = class {
       displayName: user.displayName,
       role: user.role
     };
-    return { user: authUser, tokens: await this.issueTokens(authUser, randomUUID(), metadata) };
+    return { user: authUser, tokens: await this.issueTokens(authUser, (0, import_node_crypto4.randomUUID)(), metadata) };
   }
   async loginFieldExecutive(input, metadata) {
     const fieldOps = new FieldOpsService();
@@ -2247,12 +2278,12 @@ var AuthService = class {
       employeeId: userRecord.employeeId,
       phone: userRecord.phone
     };
-    return { user: authUser, tokens: await this.issueTokens(authUser, randomUUID(), metadata) };
+    return { user: authUser, tokens: await this.issueTokens(authUser, (0, import_node_crypto4.randomUUID)(), metadata) };
   }
   async loginWithGoogle(profile, metadata) {
     try {
       const user = await this.users.findOrCreateGoogleUser(profile);
-      return { user, tokens: await this.issueTokens(user, randomUUID(), metadata) };
+      return { user, tokens: await this.issueTokens(user, (0, import_node_crypto4.randomUUID)(), metadata) };
     } catch (error) {
       if (error instanceof EmailAlreadyExistsError) {
         throw new AppError(
@@ -2352,11 +2383,11 @@ var AuthService = class {
 };
 
 // src/modules/auth/password.service.ts
-import argon2 from "argon2";
+var import_argon2 = __toESM(require("argon2"), 1);
 var ArgonPasswordService = class {
   hash(password) {
-    return argon2.hash(password, {
-      type: argon2.argon2id,
+    return import_argon2.default.hash(password, {
+      type: import_argon2.default.argon2id,
       memoryCost: 19456,
       timeCost: 2,
       parallelism: 1
@@ -2364,7 +2395,7 @@ var ArgonPasswordService = class {
   }
   async verify(hash, password) {
     try {
-      return await argon2.verify(hash, password);
+      return await import_argon2.default.verify(hash, password);
     } catch {
       return false;
     }
@@ -2372,10 +2403,10 @@ var ArgonPasswordService = class {
 };
 
 // src/modules/auth/refresh-session.repository.ts
-import mongoose2, { Types as Types2 } from "mongoose";
+var import_mongoose21 = __toESM(require("mongoose"), 1);
 var MongooseRefreshSessionRepository = class {
   nextId() {
-    return new Types2.ObjectId().toString();
+    return new import_mongoose21.Types.ObjectId().toString();
   }
   async create(input) {
     await RefreshSessionModel.create({
@@ -2393,9 +2424,9 @@ var MongooseRefreshSessionRepository = class {
       {
         _id: id,
         tokenHash,
-        rotatedAt: mongoose2.trusted({ $exists: false }),
-        revokedAt: mongoose2.trusted({ $exists: false }),
-        expiresAt: mongoose2.trusted({ $gt: /* @__PURE__ */ new Date() })
+        rotatedAt: import_mongoose21.default.trusted({ $exists: false }),
+        revokedAt: import_mongoose21.default.trusted({ $exists: false }),
+        expiresAt: import_mongoose21.default.trusted({ $gt: /* @__PURE__ */ new Date() })
       },
       {
         $set: {
@@ -2421,32 +2452,32 @@ var MongooseRefreshSessionRepository = class {
   }
   async revokeFamily(familyId) {
     await RefreshSessionModel.updateMany(
-      { familyId, revokedAt: mongoose2.trusted({ $exists: false }) },
+      { familyId, revokedAt: import_mongoose21.default.trusted({ $exists: false }) },
       { $set: { revokedAt: /* @__PURE__ */ new Date() } }
     ).exec();
   }
   async revokeSession(id) {
     await RefreshSessionModel.updateOne(
-      { _id: id, revokedAt: mongoose2.trusted({ $exists: false }) },
+      { _id: id, revokedAt: import_mongoose21.default.trusted({ $exists: false }) },
       { $set: { revokedAt: /* @__PURE__ */ new Date() } }
     ).exec();
   }
 };
 
 // src/modules/auth/token.service.ts
-import { randomUUID as randomUUID2 } from "node:crypto";
-import { SignJWT, jwtVerify, errors as joseErrors } from "jose";
+var import_node_crypto5 = require("node:crypto");
+var import_jose = require("jose");
 var issuer = "leadsphere-api";
 var audience = "leadsphere-web";
 var TokenService = class {
   accessSecret = new TextEncoder().encode(env.JWT_ACCESS_SECRET);
   refreshSecret = new TextEncoder().encode(env.JWT_REFRESH_SECRET);
   async createAccessToken(userId, role) {
-    return new SignJWT({ type: "access", role }).setProtectedHeader({ alg: "HS256", typ: "JWT" }).setIssuer(issuer).setAudience(audience).setSubject(userId).setJti(randomUUID2()).setIssuedAt().setExpirationTime(env.JWT_ACCESS_TTL).sign(this.accessSecret);
+    return new import_jose.SignJWT({ type: "access", role }).setProtectedHeader({ alg: "HS256", typ: "JWT" }).setIssuer(issuer).setAudience(audience).setSubject(userId).setJti((0, import_node_crypto5.randomUUID)()).setIssuedAt().setExpirationTime(env.JWT_ACCESS_TTL).sign(this.accessSecret);
   }
   async createRefreshToken(input) {
-    const tokenId = randomUUID2();
-    const token = await new SignJWT({
+    const tokenId = (0, import_node_crypto5.randomUUID)();
+    const token = await new import_jose.SignJWT({
       type: "refresh",
       sid: input.sessionId,
       fid: input.familyId
@@ -2458,13 +2489,13 @@ var TokenService = class {
   }
   async verifyAccessToken(token) {
     try {
-      const { payload } = await jwtVerify(token, this.accessSecret, { issuer, audience });
+      const { payload } = await (0, import_jose.jwtVerify)(token, this.accessSecret, { issuer, audience });
       if (payload.type !== "access" || typeof payload.sub !== "string" || payload.role !== "USER" && payload.role !== "ADMIN" && payload.role !== "EXECUTIVE" && payload.role !== "LEAD_EXECUTIVE_MANAGER" && payload.role !== "FIELD_EXECUTIVE") {
         throw new Error("Invalid access claims");
       }
       return { userId: payload.sub, role: payload.role };
     } catch (error) {
-      if (error instanceof joseErrors.JOSEError || error instanceof Error) {
+      if (error instanceof import_jose.errors.JOSEError || error instanceof Error) {
         throw new AppError(401, "INVALID_ACCESS_TOKEN", "Your session is invalid or has expired.");
       }
       throw error;
@@ -2472,7 +2503,7 @@ var TokenService = class {
   }
   async verifyRefreshToken(token) {
     try {
-      const { payload } = await jwtVerify(token, this.refreshSecret, { issuer, audience });
+      const { payload } = await (0, import_jose.jwtVerify)(token, this.refreshSecret, { issuer, audience });
       if (payload.type !== "refresh" || typeof payload.sub !== "string" || typeof payload.sid !== "string" || typeof payload.fid !== "string" || typeof payload.jti !== "string" || typeof payload.exp !== "number") {
         throw new Error("Invalid refresh claims");
       }
@@ -2484,7 +2515,7 @@ var TokenService = class {
         expiresAt: new Date(payload.exp * 1e3)
       };
     } catch (error) {
-      if (error instanceof joseErrors.JOSEError || error instanceof Error) {
+      if (error instanceof import_jose.errors.JOSEError || error instanceof Error) {
         throw new AppError(
           401,
           "INVALID_REFRESH_TOKEN",
@@ -2515,9 +2546,9 @@ function createAuthModule(providedAuthService, providedGoogleOAuth) {
 }
 
 // src/modules/health/health.routes.ts
-import { Router as Router2 } from "express";
+var import_express2 = require("express");
 function createHealthRouter(healthService) {
-  const router = Router2();
+  const router = (0, import_express2.Router)();
   router.get("/", (_request, response) => {
     const health = healthService.getHealth();
     response.status(health.status === "ok" ? 200 : 503).json(health);
@@ -2526,8 +2557,8 @@ function createHealthRouter(healthService) {
 }
 
 // src/infrastructure/redis/redis.ts
-import { Redis } from "ioredis";
-var redis = new Redis(env.REDIS_URL, {
+var import_ioredis = require("ioredis");
+var redis = new import_ioredis.Redis(env.REDIS_URL, {
   enableReadyCheck: true,
   lazyConnect: true,
   maxRetriesPerRequest: null
@@ -2561,7 +2592,7 @@ var HealthService = class {
 };
 
 // src/shared/middleware/error-handler.ts
-import { ZodError } from "zod";
+var import_zod2 = require("zod");
 var errorHandler = (error, request, response, _next) => {
   void _next;
   const requestId = request.id;
@@ -2576,7 +2607,7 @@ var errorHandler = (error, request, response, _next) => {
     });
     return;
   }
-  if (error instanceof ZodError) {
+  if (error instanceof import_zod2.ZodError) {
     response.status(400).json({
       error: {
         code: "VALIDATION_ERROR",
@@ -2609,9 +2640,9 @@ var notFoundHandler = (request, response) => {
 };
 
 // src/modules/locations/location.routes.ts
-import { Router as Router3 } from "express";
-import { rateLimit as rateLimit2 } from "express-rate-limit";
-import { z as z2 } from "zod";
+var import_express3 = require("express");
+var import_express_rate_limit2 = require("express-rate-limit");
+var import_zod3 = require("zod");
 
 // src/modules/locations/location.service.ts
 function isRecord(value) {
@@ -2774,13 +2805,13 @@ var LocationService = class {
 };
 
 // src/modules/locations/location.routes.ts
-var querySchema = z2.object({ q: z2.string().trim().min(3).max(200) });
+var querySchema = import_zod3.z.object({ q: import_zod3.z.string().trim().min(3).max(200) });
 function createLocationRouter(authService, service = new LocationService()) {
-  const router = Router3();
+  const router = (0, import_express3.Router)();
   router.use(createRequireAuth(authService));
   router.get(
     "/search",
-    rateLimit2({ windowMs: 6e4, limit: 60, standardHeaders: "draft-8", legacyHeaders: false }),
+    (0, import_express_rate_limit2.rateLimit)({ windowMs: 6e4, limit: 60, standardHeaders: "draft-8", legacyHeaders: false }),
     async (request, response) => {
       const query = querySchema.parse(request.query);
       response.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
@@ -2796,23 +2827,20 @@ function createLocationRouter(authService, service = new LocationService()) {
 }
 
 // src/modules/searches/search.routes.ts
-import { createSearchRequestSchema } from "@leadsphere/contracts";
-import { Router as Router4 } from "express";
-import { rateLimit as rateLimit3 } from "express-rate-limit";
-import { z as z3 } from "zod";
+var import_contracts3 = require("@leadsphere/contracts");
+var import_express4 = require("express");
+var import_express_rate_limit3 = require("express-rate-limit");
+var import_zod4 = require("zod");
 
 // src/modules/searches/search.service.ts
-import {
-  businessResultSchema,
-  searchProgressEventSchema
-} from "@leadsphere/contracts";
-import mongoose4, { Types as Types3 } from "mongoose";
+var import_contracts2 = require("@leadsphere/contracts");
+var import_mongoose23 = __toESM(require("mongoose"), 1);
 
 // src/infrastructure/queues/queues.ts
-import { ENRICHMENT_QUEUE_NAME, EXPORT_QUEUE_NAME, SEARCH_QUEUE_NAME } from "@leadsphere/config";
-import { Queue, QueueEvents } from "bullmq";
+var import_config = require("@leadsphere/config");
+var import_bullmq = require("bullmq");
 var connection = { url: env.REDIS_URL };
-var searchQueue = new Queue(SEARCH_QUEUE_NAME, {
+var searchQueue = new import_bullmq.Queue(import_config.SEARCH_QUEUE_NAME, {
   connection,
   defaultJobOptions: {
     attempts: 2,
@@ -2821,18 +2849,18 @@ var searchQueue = new Queue(SEARCH_QUEUE_NAME, {
     removeOnFail: { age: 604800, count: 5e3 }
   }
 });
-var enrichmentQueue = new Queue(ENRICHMENT_QUEUE_NAME, { connection });
-var exportQueue = new Queue(EXPORT_QUEUE_NAME, { connection });
+var enrichmentQueue = new import_bullmq.Queue(import_config.ENRICHMENT_QUEUE_NAME, { connection });
+var exportQueue = new import_bullmq.Queue(import_config.EXPORT_QUEUE_NAME, { connection });
 
 // src/modules/searches/search-result-query.ts
-import mongoose3 from "mongoose";
+var import_mongoose22 = __toESM(require("mongoose"), 1);
 function escapeRegularExpression(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 function buildSearchPlaceQuery(searchId, query) {
   const filter = { searchId };
   if (query.name?.trim()) {
-    filter["providerSnapshot.name"] = mongoose3.trusted({
+    filter["providerSnapshot.name"] = import_mongoose22.default.trusted({
       $regex: escapeRegularExpression(query.name.trim()),
       $options: "i"
     });
@@ -2847,37 +2875,37 @@ function buildSearchPlaceQuery(searchId, query) {
     ["address.pincode", query.pincode]
   ]) {
     if (value?.trim())
-      filter[`providerSnapshot.${field}`] = mongoose3.trusted({
+      filter[`providerSnapshot.${field}`] = import_mongoose22.default.trusted({
         $regex: `^${escapeRegularExpression(value.trim())}$`,
         $options: "i"
       });
   }
   if (query.maxDistanceMeters !== void 0)
-    filter.distanceMeters = mongoose3.trusted({ $lte: query.maxDistanceMeters });
+    filter.distanceMeters = import_mongoose22.default.trusted({ $lte: query.maxDistanceMeters });
   if (query.minLeadScore !== void 0)
-    filter.leadScore = mongoose3.trusted({ $gte: query.minLeadScore });
+    filter.leadScore = import_mongoose22.default.trusted({ $gte: query.minLeadScore });
   if (query.minDataQuality !== void 0)
-    filter["providerSnapshot.dataQuality"] = mongoose3.trusted({ $gte: query.minDataQuality });
+    filter["providerSnapshot.dataQuality"] = import_mongoose22.default.trusted({ $gte: query.minDataQuality });
   if (query.contact === "phone")
-    filter["providerSnapshot.phone"] = mongoose3.trusted({ $nin: [null, ""] });
+    filter["providerSnapshot.phone"] = import_mongoose22.default.trusted({ $nin: [null, ""] });
   if (query.contact === "noPhone")
-    filter["providerSnapshot.phone"] = mongoose3.trusted({ $in: [null, ""] });
+    filter["providerSnapshot.phone"] = import_mongoose22.default.trusted({ $in: [null, ""] });
   if (query.contact === "email")
-    filter["providerSnapshot.email"] = mongoose3.trusted({ $nin: [null, ""] });
+    filter["providerSnapshot.email"] = import_mongoose22.default.trusted({ $nin: [null, ""] });
   if (query.website === "present")
-    filter["providerSnapshot.website"] = mongoose3.trusted({ $nin: [null, ""] });
+    filter["providerSnapshot.website"] = import_mongoose22.default.trusted({ $nin: [null, ""] });
   if (query.website === "missing")
-    filter["providerSnapshot.website"] = mongoose3.trusted({ $in: [null, ""] });
+    filter["providerSnapshot.website"] = import_mongoose22.default.trusted({ $in: [null, ""] });
   if (query.addressQuality === "full") {
-    filter["providerSnapshot.address.city"] = mongoose3.trusted({ $nin: [null, ""] });
-    filter["providerSnapshot.address.state"] = mongoose3.trusted({ $nin: [null, ""] });
-    filter["providerSnapshot.address.pincode"] = mongoose3.trusted({ $nin: [null, ""] });
+    filter["providerSnapshot.address.city"] = import_mongoose22.default.trusted({ $nin: [null, ""] });
+    filter["providerSnapshot.address.state"] = import_mongoose22.default.trusted({ $nin: [null, ""] });
+    filter["providerSnapshot.address.pincode"] = import_mongoose22.default.trusted({ $nin: [null, ""] });
   }
   if (query.addressQuality === "partial") {
     filter.$or = [
-      { "providerSnapshot.address.city": mongoose3.trusted({ $in: [null, ""] }) },
-      { "providerSnapshot.address.state": mongoose3.trusted({ $in: [null, ""] }) },
-      { "providerSnapshot.address.pincode": mongoose3.trusted({ $in: [null, ""] }) }
+      { "providerSnapshot.address.city": import_mongoose22.default.trusted({ $in: [null, ""] }) },
+      { "providerSnapshot.address.state": import_mongoose22.default.trusted({ $in: [null, ""] }) },
+      { "providerSnapshot.address.pincode": import_mongoose22.default.trusted({ $in: [null, ""] }) }
     ];
   }
   const sortField = query.sortBy === "leadScore" ? "leadScore" : query.sortBy === "dataQuality" ? "providerSnapshot.dataQuality" : query.sortBy === "businessName" ? "providerSnapshot.name" : query.sortBy === "category" ? "providerSnapshot.category" : query.sortBy === "type" ? "providerSnapshot.type" : query.sortBy === "scale" ? "providerSnapshot.scale" : query.sortBy === "city" ? "providerSnapshot.address.city" : "distanceMeters";
@@ -3139,7 +3167,7 @@ var SearchService = class {
     return { id: searchId, status: "QUEUED" };
   }
   async get(userId, id, query) {
-    if (!Types3.ObjectId.isValid(id))
+    if (!import_mongoose23.Types.ObjectId.isValid(id))
       throw new AppError(404, "RESOURCE_NOT_FOUND", "Search not found.");
     const user = await UserModel.findById(userId).lean().exec();
     const search = user?.role === "ADMIN" ? await SearchModel.findById(id).lean().exec() : await SearchModel.findOne({ _id: id, userId }).lean().exec();
@@ -3162,26 +3190,26 @@ var SearchService = class {
         sourceSearchId: id,
         status: query.crmStatus
       }).select("provider providerPlaceId").lean().exec();
-      filter.providerPlaceId = mongoose4.trusted({
+      filter.providerPlaceId = import_mongoose23.default.trusted({
         $in: matchingLeads.map((lead) => lead.providerPlaceId)
       });
     }
     const fullAddressCondition = {
-      "providerSnapshot.address.city": mongoose4.trusted({ $nin: [null, ""] }),
-      "providerSnapshot.address.state": mongoose4.trusted({ $nin: [null, ""] }),
-      "providerSnapshot.address.pincode": mongoose4.trusted({ $nin: [null, ""] })
+      "providerSnapshot.address.city": import_mongoose23.default.trusted({ $nin: [null, ""] }),
+      "providerSnapshot.address.state": import_mongoose23.default.trusted({ $nin: [null, ""] }),
+      "providerSnapshot.address.pincode": import_mongoose23.default.trusted({ $nin: [null, ""] })
     };
     const [documents, total, withPhone, withWebsite, withEmail, withFullAddress, savedLeads] = await Promise.all([
       SearchPlaceModel.find(filter).sort(sort).skip((query.page - 1) * query.limit).limit(query.limit).lean().exec(),
       SearchPlaceModel.countDocuments(filter).exec(),
       SearchPlaceModel.countDocuments({
-        $and: [filter, { "providerSnapshot.phone": mongoose4.trusted({ $nin: [null, ""] }) }]
+        $and: [filter, { "providerSnapshot.phone": import_mongoose23.default.trusted({ $nin: [null, ""] }) }]
       }).exec(),
       SearchPlaceModel.countDocuments({
-        $and: [filter, { "providerSnapshot.website": mongoose4.trusted({ $nin: [null, ""] }) }]
+        $and: [filter, { "providerSnapshot.website": import_mongoose23.default.trusted({ $nin: [null, ""] }) }]
       }).exec(),
       SearchPlaceModel.countDocuments({
-        $and: [filter, { "providerSnapshot.email": mongoose4.trusted({ $nin: [null, ""] }) }]
+        $and: [filter, { "providerSnapshot.email": import_mongoose23.default.trusted({ $nin: [null, ""] }) }]
       }).exec(),
       SearchPlaceModel.countDocuments({
         $and: [filter, fullAddressCondition]
@@ -3202,23 +3230,23 @@ var SearchService = class {
     const leadIds = leads.map((lead) => lead._id);
     const [notes, tags] = leadIds.length ? await Promise.all([
       LeadNoteModel.find({
-        savedLeadId: mongoose4.trusted({ $in: leadIds })
+        savedLeadId: import_mongoose23.default.trusted({ $in: leadIds })
       }).sort({ createdAt: -1 }).lean().exec(),
       LeadTagModel.find({
-        savedLeadId: mongoose4.trusted({ $in: leadIds })
+        savedLeadId: import_mongoose23.default.trusted({ $in: leadIds })
       }).lean().exec()
     ]) : [[], []];
     const leadsByIdentity = new Map(
       leads.map((lead) => [`${lead.provider}:${lead.providerPlaceId}`, lead])
     );
     const places = documents.map((document) => {
-      const parsed = businessResultSchema.parse({
+      const parsed = import_contracts2.businessResultSchema.parse({
         ...document.providerSnapshot,
         distanceMeters: document.distanceMeters,
         leadScore: document.leadScore
       });
       const lead = leadsByIdentity.get(`${document.provider}:${document.providerPlaceId}`);
-      return businessResultSchema.parse({
+      return import_contracts2.businessResultSchema.parse({
         ...parsed,
         category: resolvedCategory ?? parsed.category,
         type: parsed.type === "Business" ? humanizeType(search.businessType ?? "Business") : parsed.type,
@@ -3280,14 +3308,14 @@ var SearchService = class {
     }));
   }
   async getProgress(userId, id) {
-    if (!Types3.ObjectId.isValid(id))
+    if (!import_mongoose23.Types.ObjectId.isValid(id))
       throw new AppError(404, "RESOURCE_NOT_FOUND", "Search not found.");
     const user = await UserModel.findById(userId).lean().exec();
     const search = await (user?.role === "ADMIN" ? SearchModel.findById(id) : SearchModel.findOne({ _id: id, userId })).select(
       "status progressPercent progressMessage placesDiscovered duplicatesRemoved withinRadius requestCount errorCode"
     ).lean().exec();
     if (!search) throw new AppError(404, "RESOURCE_NOT_FOUND", "Search not found.");
-    return searchProgressEventSchema.parse({
+    return import_contracts2.searchProgressEventSchema.parse({
       searchId: id,
       status: search.status,
       progressPercent: search.progressPercent,
@@ -3304,7 +3332,7 @@ var SearchService = class {
       {
         _id: id,
         userId,
-        status: mongoose4.trusted({ $nin: ["COMPLETED", "PARTIAL", "FAILED", "CANCELLED"] })
+        status: import_mongoose23.default.trusted({ $nin: ["COMPLETED", "PARTIAL", "FAILED", "CANCELLED"] })
       },
       { $set: { cancelRequestedAt: /* @__PURE__ */ new Date(), progressMessage: "Cancellation requested" } }
     ).exec();
@@ -3334,26 +3362,26 @@ var SearchService = class {
 
 // src/modules/searches/search.routes.ts
 var terminalStatuses = /* @__PURE__ */ new Set(["COMPLETED", "PARTIAL", "FAILED", "CANCELLED"]);
-var identifierSchema = z3.string().min(1).max(100);
-var paginationSchema = z3.object({
-  page: z3.coerce.number().int().min(1).default(1),
-  limit: z3.coerce.number().int().min(1).max(100).default(25),
-  name: z3.string().trim().max(200).optional(),
-  category: z3.string().trim().max(120).optional(),
-  type: z3.string().trim().max(120).optional(),
-  scale: z3.string().trim().max(40).optional(),
-  city: z3.string().trim().max(120).optional(),
-  district: z3.string().trim().max(120).optional(),
-  state: z3.string().trim().max(120).optional(),
-  pincode: z3.string().trim().max(20).optional(),
-  maxDistanceMeters: z3.coerce.number().int().min(100).max(1e4).optional(),
-  minLeadScore: z3.coerce.number().int().min(0).max(100).optional(),
-  minDataQuality: z3.coerce.number().int().min(0).max(100).optional(),
-  contact: z3.enum(["all", "phone", "noPhone", "email"]).default("all"),
-  website: z3.enum(["all", "present", "missing"]).default("all"),
-  addressQuality: z3.enum(["all", "full", "partial"]).default("all"),
-  crmStatus: z3.enum(["all", "NEW", "CONTACTED", "INTERESTED", "FOLLOW_UP", "PROPOSAL", "WON", "LOST"]).default("all"),
-  sortBy: z3.enum([
+var identifierSchema = import_zod4.z.string().min(1).max(100);
+var paginationSchema = import_zod4.z.object({
+  page: import_zod4.z.coerce.number().int().min(1).default(1),
+  limit: import_zod4.z.coerce.number().int().min(1).max(100).default(25),
+  name: import_zod4.z.string().trim().max(200).optional(),
+  category: import_zod4.z.string().trim().max(120).optional(),
+  type: import_zod4.z.string().trim().max(120).optional(),
+  scale: import_zod4.z.string().trim().max(40).optional(),
+  city: import_zod4.z.string().trim().max(120).optional(),
+  district: import_zod4.z.string().trim().max(120).optional(),
+  state: import_zod4.z.string().trim().max(120).optional(),
+  pincode: import_zod4.z.string().trim().max(20).optional(),
+  maxDistanceMeters: import_zod4.z.coerce.number().int().min(100).max(1e4).optional(),
+  minLeadScore: import_zod4.z.coerce.number().int().min(0).max(100).optional(),
+  minDataQuality: import_zod4.z.coerce.number().int().min(0).max(100).optional(),
+  contact: import_zod4.z.enum(["all", "phone", "noPhone", "email"]).default("all"),
+  website: import_zod4.z.enum(["all", "present", "missing"]).default("all"),
+  addressQuality: import_zod4.z.enum(["all", "full", "partial"]).default("all"),
+  crmStatus: import_zod4.z.enum(["all", "NEW", "CONTACTED", "INTERESTED", "FOLLOW_UP", "PROPOSAL", "WON", "LOST"]).default("all"),
+  sortBy: import_zod4.z.enum([
     "distance",
     "leadScore",
     "dataQuality",
@@ -3363,21 +3391,21 @@ var paginationSchema = z3.object({
     "scale",
     "city"
   ]).default("distance"),
-  sortOrder: z3.enum(["asc", "desc"]).default("asc")
+  sortOrder: import_zod4.z.enum(["asc", "desc"]).default("asc")
 });
 function createSearchRouter(authService, service = new SearchService()) {
-  const router = Router4();
+  const router = (0, import_express4.Router)();
   router.use(createRequireAuth(authService));
   router.post(
     "/",
-    rateLimit3({ windowMs: 6e4, limit: 10, standardHeaders: "draft-8", legacyHeaders: false }),
+    (0, import_express_rate_limit3.rateLimit)({ windowMs: 6e4, limit: 10, standardHeaders: "draft-8", legacyHeaders: false }),
     requireCsrf,
-    validateBody(createSearchRequestSchema),
+    validateBody(import_contracts3.createSearchRequestSchema),
     async (request, response) => {
       response.status(202).json(
         await service.create(
           request.authUser.id,
-          createSearchRequestSchema.parse(request.validatedBody)
+          import_contracts3.createSearchRequestSchema.parse(request.validatedBody)
         )
       );
     }
@@ -3441,29 +3469,13 @@ data: ${JSON.stringify(event)}
 }
 
 // src/modules/leads/lead.routes.ts
-import {
-  approveLeadWorkRequestSchema,
-  assignLeadRequestSchema,
-  createWorkAssignmentRequestSchema,
-  checkLeadDuplicateRequestSchema,
-  createLeadActivityRequestSchema,
-  createLeadFollowUpRequestSchema,
-  createManualLeadRequestSchema,
-  recordLeadVisitRequestSchema,
-  rejectLeadWorkRequestSchema,
-  saveLeadRequestSchema,
-  updateLeadFollowUpRequestSchema,
-  updateLeadRequestSchema,
-  updateWorkAssignmentRequestSchema
-} from "@leadsphere/contracts";
-import { Router as Router5 } from "express";
-import { z as z4 } from "zod";
+var import_contracts5 = require("@leadsphere/contracts");
+var import_express5 = require("express");
+var import_zod5 = require("zod");
 
 // src/modules/leads/lead.service.ts
-import {
-  businessResultSchema as businessResultSchema2
-} from "@leadsphere/contracts";
-import mongoose5, { Types as Types4 } from "mongoose";
+var import_contracts4 = require("@leadsphere/contracts");
+var import_mongoose28 = __toESM(require("mongoose"), 1);
 
 // src/modules/leads/duplicate-detection.service.ts
 function normalizeBusinessName(name) {
@@ -3599,7 +3611,7 @@ function escapeRegex(text) {
 }
 
 // src/modules/leads/lead-activity.model.ts
-import { Schema as Schema18, model as model18 } from "mongoose";
+var import_mongoose24 = require("mongoose");
 var leadActivityTypes = [
   "ASSIGNED",
   "REASSIGNED",
@@ -3619,10 +3631,10 @@ var leadActivityTypes = [
   "LOST",
   "ADMIN_NOTE"
 ];
-var leadActivitySchema = new Schema18(
+var leadActivitySchema = new import_mongoose24.Schema(
   {
-    leadId: { type: Schema18.Types.ObjectId, ref: "SavedLead", required: true },
-    userId: { type: Schema18.Types.ObjectId, ref: "User", required: true },
+    leadId: { type: import_mongoose24.Schema.Types.ObjectId, ref: "SavedLead", required: true },
+    userId: { type: import_mongoose24.Schema.Types.ObjectId, ref: "User", required: true },
     activityType: {
       type: String,
       required: true,
@@ -3635,7 +3647,7 @@ var leadActivitySchema = new Schema18(
     newValue: { type: String, trim: true, maxlength: 500 },
     occurredAt: { type: Date, required: true, default: Date.now },
     location: { type: String, trim: true, maxlength: 200 },
-    metadata: { type: Schema18.Types.Mixed }
+    metadata: { type: import_mongoose24.Schema.Types.Mixed }
   },
   { timestamps: true, versionKey: false }
 );
@@ -3645,17 +3657,17 @@ leadActivitySchema.index({ activityType: 1 });
 leadActivitySchema.index({ occurredAt: -1 });
 leadActivitySchema.index({ leadId: 1, occurredAt: -1 });
 leadActivitySchema.index({ userId: 1, occurredAt: -1 });
-var LeadActivityModel = model18("LeadActivity", leadActivitySchema);
+var LeadActivityModel = (0, import_mongoose24.model)("LeadActivity", leadActivitySchema);
 
 // src/modules/leads/lead-assignment.model.ts
-import { Schema as Schema19, model as model19 } from "mongoose";
+var import_mongoose25 = require("mongoose");
 var leadAssignmentStatuses = ["ACTIVE", "REASSIGNED", "COMPLETED", "CANCELLED"];
 var leadAssignmentTypes = ["DIRECT", "AUTOMATIC", "REASSIGNMENT"];
-var leadAssignmentSchema = new Schema19(
+var leadAssignmentSchema = new import_mongoose25.Schema(
   {
-    leadId: { type: Schema19.Types.ObjectId, ref: "SavedLead", required: true },
-    assignedToUserId: { type: Schema19.Types.ObjectId, ref: "User", required: true },
-    assignedByUserId: { type: Schema19.Types.ObjectId, ref: "User", required: true },
+    leadId: { type: import_mongoose25.Schema.Types.ObjectId, ref: "SavedLead", required: true },
+    assignedToUserId: { type: import_mongoose25.Schema.Types.ObjectId, ref: "User", required: true },
+    assignedByUserId: { type: import_mongoose25.Schema.Types.ObjectId, ref: "User", required: true },
     assignmentType: {
       type: String,
       required: true,
@@ -3681,16 +3693,16 @@ leadAssignmentSchema.index({ assignedByUserId: 1 });
 leadAssignmentSchema.index({ status: 1 });
 leadAssignmentSchema.index({ leadId: 1, status: 1 });
 leadAssignmentSchema.index({ assignedToUserId: 1, status: 1 });
-var LeadAssignmentModel = model19("LeadAssignment", leadAssignmentSchema);
+var LeadAssignmentModel = (0, import_mongoose25.model)("LeadAssignment", leadAssignmentSchema);
 
 // src/modules/leads/lead-follow-up.model.ts
-import { Schema as Schema20, model as model20 } from "mongoose";
+var import_mongoose26 = require("mongoose");
 var leadFollowUpStatuses = ["PENDING", "COMPLETED", "CANCELLED", "OVERDUE"];
 var leadFollowUpPriorities = ["LOW", "MEDIUM", "HIGH", "CRITICAL", "URGENT"];
-var leadFollowUpSchema = new Schema20(
+var leadFollowUpSchema = new import_mongoose26.Schema(
   {
-    leadId: { type: Schema20.Types.ObjectId, ref: "SavedLead", required: true },
-    assignedToUserId: { type: Schema20.Types.ObjectId, ref: "User", required: true },
+    leadId: { type: import_mongoose26.Schema.Types.ObjectId, ref: "SavedLead", required: true },
+    assignedToUserId: { type: import_mongoose26.Schema.Types.ObjectId, ref: "User", required: true },
     dueAt: { type: Date, required: true },
     priority: {
       type: String,
@@ -3705,7 +3717,7 @@ var leadFollowUpSchema = new Schema20(
       default: "PENDING"
     },
     reason: { type: String, trim: true, default: "", maxlength: 500 },
-    sourceActivityId: { type: Schema20.Types.ObjectId, ref: "LeadActivity" },
+    sourceActivityId: { type: import_mongoose26.Schema.Types.ObjectId, ref: "LeadActivity" },
     completedAt: { type: Date }
   },
   { timestamps: true, versionKey: false }
@@ -3715,10 +3727,10 @@ leadFollowUpSchema.index({ assignedToUserId: 1 });
 leadFollowUpSchema.index({ status: 1 });
 leadFollowUpSchema.index({ dueAt: 1 });
 leadFollowUpSchema.index({ assignedToUserId: 1, status: 1, dueAt: 1 });
-var LeadFollowUpModel = model20("LeadFollowUp", leadFollowUpSchema);
+var LeadFollowUpModel = (0, import_mongoose26.model)("LeadFollowUp", leadFollowUpSchema);
 
 // src/modules/leads/lead-visit.model.ts
-import { Schema as Schema21, model as model21 } from "mongoose";
+var import_mongoose27 = require("mongoose");
 var leadVisitOutcomes = [
   "SUCCESSFUL",
   "FOLLOW_UP_REQUIRED",
@@ -3729,10 +3741,10 @@ var leadVisitOutcomes = [
   "CLOSED_WON",
   "CLOSED_LOST"
 ];
-var leadVisitSchema = new Schema21(
+var leadVisitSchema = new import_mongoose27.Schema(
   {
-    leadId: { type: Schema21.Types.ObjectId, ref: "SavedLead", required: true },
-    executiveUserId: { type: Schema21.Types.ObjectId, ref: "User", required: true },
+    leadId: { type: import_mongoose27.Schema.Types.ObjectId, ref: "SavedLead", required: true },
+    executiveUserId: { type: import_mongoose27.Schema.Types.ObjectId, ref: "User", required: true },
     visitDate: { type: String, required: true, trim: true },
     checkInAt: { type: Date },
     checkOutAt: { type: Date },
@@ -3760,7 +3772,7 @@ leadVisitSchema.index({ visitDate: -1 });
 leadVisitSchema.index({ outcome: 1 });
 leadVisitSchema.index({ leadId: 1, visitDate: -1 });
 leadVisitSchema.index({ executiveUserId: 1, visitDate: -1 });
-var LeadVisitModel = model21("LeadVisit", leadVisitSchema);
+var LeadVisitModel = (0, import_mongoose27.model)("LeadVisit", leadVisitSchema);
 
 // src/modules/leads/lead.service.ts
 var LeadService = class {
@@ -3771,7 +3783,7 @@ var LeadService = class {
   async createManual(userId, role, input) {
     const creator = await UserModel.findById(userId).lean().exec();
     if (!creator) throw new AppError(404, "RESOURCE_NOT_FOUND", "User not found.");
-    const placeObjectId = new Types4.ObjectId();
+    const placeObjectId = new import_mongoose28.Types.ObjectId();
     const providerPlaceId = `manual_${placeObjectId.toString()}`;
     const businessSnapshot = {
       id: `place_${providerPlaceId}`,
@@ -3812,49 +3824,49 @@ var LeadService = class {
     let assignedPerson = null;
     let assignedManagerId = null;
     if (role === "FIELD_EXECUTIVE" || role === "EXECUTIVE") {
-      assignedToUserId = new Types4.ObjectId(userId);
+      assignedToUserId = new import_mongoose28.Types.ObjectId(userId);
       assignedPerson = creator.displayName;
       if (creator.managerId) {
-        assignedManagerId = new Types4.ObjectId(creator.managerId.toString());
+        assignedManagerId = new import_mongoose28.Types.ObjectId(creator.managerId.toString());
       }
     } else if (role === "LEAD_EXECUTIVE_MANAGER") {
-      assignedManagerId = new Types4.ObjectId(userId);
-      if (input.assignedToUserId && Types4.ObjectId.isValid(input.assignedToUserId)) {
+      assignedManagerId = new import_mongoose28.Types.ObjectId(userId);
+      if (input.assignedToUserId && import_mongoose28.Types.ObjectId.isValid(input.assignedToUserId)) {
         const subExec = await UserModel.findOne({
           _id: input.assignedToUserId,
-          managerId: new Types4.ObjectId(userId),
+          managerId: new import_mongoose28.Types.ObjectId(userId),
           status: "ACTIVE"
         }).lean().exec();
         if (subExec) {
-          assignedToUserId = new Types4.ObjectId(subExec._id.toString());
+          assignedToUserId = new import_mongoose28.Types.ObjectId(subExec._id.toString());
           assignedPerson = subExec.displayName;
         } else {
-          assignedToUserId = new Types4.ObjectId(userId);
+          assignedToUserId = new import_mongoose28.Types.ObjectId(userId);
           assignedPerson = creator.displayName;
         }
       } else {
-        assignedToUserId = new Types4.ObjectId(userId);
+        assignedToUserId = new import_mongoose28.Types.ObjectId(userId);
         assignedPerson = creator.displayName;
       }
     } else if (role === "ADMIN") {
-      if (input.assignedToUserId && Types4.ObjectId.isValid(input.assignedToUserId)) {
+      if (input.assignedToUserId && import_mongoose28.Types.ObjectId.isValid(input.assignedToUserId)) {
         const target = await UserModel.findById(input.assignedToUserId).lean().exec();
         if (target) {
-          assignedToUserId = new Types4.ObjectId(target._id.toString());
+          assignedToUserId = new import_mongoose28.Types.ObjectId(target._id.toString());
           assignedPerson = target.displayName;
           if (target.role === "LEAD_EXECUTIVE_MANAGER") {
-            assignedManagerId = new Types4.ObjectId(target._id.toString());
+            assignedManagerId = new import_mongoose28.Types.ObjectId(target._id.toString());
           } else if (target.managerId) {
-            assignedManagerId = new Types4.ObjectId(target.managerId.toString());
+            assignedManagerId = new import_mongoose28.Types.ObjectId(target.managerId.toString());
           }
         }
       }
-      if (input.assignedManagerId && Types4.ObjectId.isValid(input.assignedManagerId)) {
-        assignedManagerId = new Types4.ObjectId(input.assignedManagerId);
+      if (input.assignedManagerId && import_mongoose28.Types.ObjectId.isValid(input.assignedManagerId)) {
+        assignedManagerId = new import_mongoose28.Types.ObjectId(input.assignedManagerId);
       }
     }
     const doc = await SavedLeadModel.create({
-      userId: new Types4.ObjectId(userId),
+      userId: new import_mongoose28.Types.ObjectId(userId),
       provider: "MANUAL",
       providerPlaceId,
       businessSnapshot,
@@ -3867,7 +3879,7 @@ var LeadService = class {
       assignedPerson,
       assignedToUserId,
       assignedManagerId,
-      assignedByUserId: new Types4.ObjectId(userId),
+      assignedByUserId: new import_mongoose28.Types.ObjectId(userId),
       assignedAt: /* @__PURE__ */ new Date(),
       lastActivityAt: /* @__PURE__ */ new Date()
     });
@@ -3889,13 +3901,13 @@ var LeadService = class {
     return this.get(userId, role, doc._id.toString());
   }
   async create(userId, input) {
-    if (!Types4.ObjectId.isValid(input.searchId))
+    if (!import_mongoose28.Types.ObjectId.isValid(input.searchId))
       throw new AppError(404, "RESOURCE_NOT_FOUND", "Search not found.");
     const user = await UserModel.findById(userId).lean().exec();
-    const ownsSearch = user?.role === "ADMIN" || user?.role === "LEAD_EXECUTIVE_MANAGER" ? await SearchModel.exists({ _id: input.searchId }) : await SearchModel.exists({ _id: input.searchId, userId: new Types4.ObjectId(userId) });
+    const ownsSearch = user?.role === "ADMIN" || user?.role === "LEAD_EXECUTIVE_MANAGER" ? await SearchModel.exists({ _id: input.searchId }) : await SearchModel.exists({ _id: input.searchId, userId: new import_mongoose28.Types.ObjectId(userId) });
     if (!ownsSearch) throw new AppError(404, "RESOURCE_NOT_FOUND", "Search not found.");
     const searchPlace = await SearchPlaceModel.findOne({
-      searchId: new Types4.ObjectId(input.searchId),
+      searchId: new import_mongoose28.Types.ObjectId(input.searchId),
       provider: input.business.provider,
       providerPlaceId: input.business.providerId
     }).select("provider providerPlaceId").lean().exec();
@@ -3905,18 +3917,18 @@ var LeadService = class {
     const isManager = user?.role === "LEAD_EXECUTIVE_MANAGER";
     const document = await SavedLeadModel.findOneAndUpdate(
       {
-        userId: new Types4.ObjectId(userId),
+        userId: new import_mongoose28.Types.ObjectId(userId),
         provider: searchPlace.provider,
         providerPlaceId: searchPlace.providerPlaceId
       },
       {
         $set: {
-          sourceSearchId: new Types4.ObjectId(input.searchId),
+          sourceSearchId: new import_mongoose28.Types.ObjectId(input.searchId),
           businessSnapshot: input.business,
           lastActivityAt: /* @__PURE__ */ new Date(),
           ...isManager ? {
-            assignedManagerId: new Types4.ObjectId(userId),
-            assignedToUserId: new Types4.ObjectId(userId),
+            assignedManagerId: new import_mongoose28.Types.ObjectId(userId),
+            assignedToUserId: new import_mongoose28.Types.ObjectId(userId),
             assignedPerson: user?.displayName ?? "Manager",
             assignedAt: /* @__PURE__ */ new Date()
           } : {}
@@ -3947,40 +3959,40 @@ var LeadService = class {
       if (filters?.scope === "unassigned") {
         scopeQuery.assignedToUserId = null;
       } else if (filters?.scope === "assigned") {
-        scopeQuery.assignedToUserId = mongoose5.trusted({ $ne: null });
+        scopeQuery.assignedToUserId = import_mongoose28.default.trusted({ $ne: null });
       } else if (filters?.scope === "mine") {
-        scopeQuery.assignedToUserId = new Types4.ObjectId(userId);
+        scopeQuery.assignedToUserId = new import_mongoose28.Types.ObjectId(userId);
       }
-      if (filters?.executiveId && Types4.ObjectId.isValid(filters.executiveId)) {
-        scopeQuery.assignedToUserId = new Types4.ObjectId(filters.executiveId);
+      if (filters?.executiveId && import_mongoose28.Types.ObjectId.isValid(filters.executiveId)) {
+        scopeQuery.assignedToUserId = new import_mongoose28.Types.ObjectId(filters.executiveId);
       }
     } else if (role === "LEAD_EXECUTIVE_MANAGER") {
-      const subExecutives = await UserModel.find({ managerId: new Types4.ObjectId(userId) }).select("_id").lean().exec();
+      const subExecutives = await UserModel.find({ managerId: new import_mongoose28.Types.ObjectId(userId) }).select("_id").lean().exec();
       const subExecObjectIds = subExecutives.map((e) => e._id);
-      const teamUserIds = [new Types4.ObjectId(userId), ...subExecObjectIds];
+      const teamUserIds = [new import_mongoose28.Types.ObjectId(userId), ...subExecObjectIds];
       if (filters?.scope === "unassigned") {
         scopeQuery.$or = [
           { assignedToUserId: null },
-          { assignedToUserId: new Types4.ObjectId(userId) }
+          { assignedToUserId: new import_mongoose28.Types.ObjectId(userId) }
         ];
       } else if (filters?.scope === "mine") {
         scopeQuery.$or = [
-          { userId: new Types4.ObjectId(userId) },
-          { assignedToUserId: new Types4.ObjectId(userId) }
+          { userId: new import_mongoose28.Types.ObjectId(userId) },
+          { assignedToUserId: new import_mongoose28.Types.ObjectId(userId) }
         ];
       } else if (filters?.scope === "assigned") {
         scopeQuery.$or = [
           { assignedToUserId: { $in: teamUserIds } },
-          { assignedManagerId: new Types4.ObjectId(userId) }
+          { assignedManagerId: new import_mongoose28.Types.ObjectId(userId) }
         ];
-      } else if (filters?.executiveId && Types4.ObjectId.isValid(filters.executiveId)) {
-        scopeQuery.assignedToUserId = new Types4.ObjectId(filters.executiveId);
+      } else if (filters?.executiveId && import_mongoose28.Types.ObjectId.isValid(filters.executiveId)) {
+        scopeQuery.assignedToUserId = new import_mongoose28.Types.ObjectId(filters.executiveId);
       } else {
         scopeQuery.$or = [
           { userId: { $in: teamUserIds } },
-          { userId: new Types4.ObjectId(userId) },
+          { userId: new import_mongoose28.Types.ObjectId(userId) },
           { assignedToUserId: { $in: teamUserIds } },
-          { assignedManagerId: new Types4.ObjectId(userId) },
+          { assignedManagerId: new import_mongoose28.Types.ObjectId(userId) },
           { assignedToUserId: null }
         ];
       }
@@ -3989,12 +4001,12 @@ var LeadService = class {
         scopeQuery.assignedToUserId = null;
       } else {
         scopeQuery.$or = [
-          { assignedToUserId: new Types4.ObjectId(userId) },
-          { userId: new Types4.ObjectId(userId) }
+          { assignedToUserId: new import_mongoose28.Types.ObjectId(userId) },
+          { userId: new import_mongoose28.Types.ObjectId(userId) }
         ];
       }
     } else {
-      scopeQuery.userId = new Types4.ObjectId(userId);
+      scopeQuery.userId = new import_mongoose28.Types.ObjectId(userId);
     }
     const conditions = [];
     if (Object.keys(scopeQuery).length > 0) {
@@ -4031,14 +4043,14 @@ var LeadService = class {
           l.assignedByUserId?.toString(),
           l.assignedManagerId?.toString(),
           l.approvedByUserId?.toString()
-        ]).filter((id) => typeof id === "string" && Types4.ObjectId.isValid(id))
+        ]).filter((id) => typeof id === "string" && import_mongoose28.Types.ObjectId.isValid(id))
       )
     ];
     const [notes, tags, users] = await Promise.all([
-      LeadNoteModel.find({ savedLeadId: mongoose5.trusted({ $in: ids }) }).sort({ createdAt: -1 }).lean().exec(),
-      LeadTagModel.find({ savedLeadId: mongoose5.trusted({ $in: ids }) }).lean().exec(),
+      LeadNoteModel.find({ savedLeadId: import_mongoose28.default.trusted({ $in: ids }) }).sort({ createdAt: -1 }).lean().exec(),
+      LeadTagModel.find({ savedLeadId: import_mongoose28.default.trusted({ $in: ids }) }).lean().exec(),
       userIds.length ? UserModel.find({
-        _id: mongoose5.trusted({ $in: userIds.map((id) => new Types4.ObjectId(id)) })
+        _id: import_mongoose28.default.trusted({ $in: userIds.map((id) => new import_mongoose28.Types.ObjectId(id)) })
       }).lean().exec() : []
     ]);
     const userMap = new Map(users.map((u) => [u._id.toString(), u]));
@@ -4069,12 +4081,12 @@ var LeadService = class {
       lead.assignedByUserId?.toString(),
       lead.assignedManagerId?.toString(),
       lead.approvedByUserId?.toString()
-    ].filter((item) => typeof item === "string" && Types4.ObjectId.isValid(item));
+    ].filter((item) => typeof item === "string" && import_mongoose28.Types.ObjectId.isValid(item));
     const [notes, tags, users] = await Promise.all([
       LeadNoteModel.find({ savedLeadId: id }).sort({ createdAt: -1 }).lean().exec(),
       LeadTagModel.find({ savedLeadId: id }).lean().exec(),
       userIds.length ? UserModel.find({
-        _id: mongoose5.trusted({ $in: userIds.map((u) => new Types4.ObjectId(u)) })
+        _id: import_mongoose28.default.trusted({ $in: userIds.map((u) => new import_mongoose28.Types.ObjectId(u)) })
       }).lean().exec() : []
     ]);
     const userMap = new Map(users.map((u) => [u._id.toString(), u]));
@@ -4102,9 +4114,9 @@ var LeadService = class {
     if (input.followUpAt !== void 0)
       values.followUpAt = input.followUpAt === null ? null : new Date(input.followUpAt);
     if (input.assignedToUserId !== void 0)
-      values.assignedToUserId = input.assignedToUserId && Types4.ObjectId.isValid(input.assignedToUserId) ? new Types4.ObjectId(input.assignedToUserId) : null;
+      values.assignedToUserId = input.assignedToUserId && import_mongoose28.Types.ObjectId.isValid(input.assignedToUserId) ? new import_mongoose28.Types.ObjectId(input.assignedToUserId) : null;
     if (input.assignedManagerId !== void 0)
-      values.assignedManagerId = input.assignedManagerId && Types4.ObjectId.isValid(input.assignedManagerId) ? new Types4.ObjectId(input.assignedManagerId) : null;
+      values.assignedManagerId = input.assignedManagerId && import_mongoose28.Types.ObjectId.isValid(input.assignedManagerId) ? new import_mongoose28.Types.ObjectId(input.assignedManagerId) : null;
     const isCompletionUpdate = input.stage === "WON" || input.status === "WON" || input.status === "CLOSED";
     if (isCompletionUpdate && (role === "FIELD_EXECUTIVE" || role === "EXECUTIVE")) {
       if (lead.assignedManagerId) {
@@ -4180,20 +4192,20 @@ var LeadService = class {
     });
     let assignedManagerId = null;
     if (targetUser.role === "LEAD_EXECUTIVE_MANAGER") {
-      assignedManagerId = new Types4.ObjectId(targetUser._id.toString());
+      assignedManagerId = new import_mongoose28.Types.ObjectId(targetUser._id.toString());
     } else if (targetUser.managerId) {
-      assignedManagerId = new Types4.ObjectId(targetUser.managerId.toString());
+      assignedManagerId = new import_mongoose28.Types.ObjectId(targetUser.managerId.toString());
     } else if (actorUser?.role === "LEAD_EXECUTIVE_MANAGER") {
-      assignedManagerId = new Types4.ObjectId(actorUser._id.toString());
+      assignedManagerId = new import_mongoose28.Types.ObjectId(actorUser._id.toString());
     } else if (lead.assignedManagerId) {
-      assignedManagerId = new Types4.ObjectId(lead.assignedManagerId.toString());
+      assignedManagerId = new import_mongoose28.Types.ObjectId(lead.assignedManagerId.toString());
     }
     const updateSet = {
-      assignedToUserId: new Types4.ObjectId(input.executiveUserId),
+      assignedToUserId: new import_mongoose28.Types.ObjectId(input.executiveUserId),
       assignedPerson: targetUser.displayName,
       assignedManagerId,
       approvalStatus: "NONE",
-      assignedByUserId: new Types4.ObjectId(adminUserId),
+      assignedByUserId: new import_mongoose28.Types.ObjectId(adminUserId),
       assignedAt: /* @__PURE__ */ new Date(),
       lastActivityAt: /* @__PURE__ */ new Date()
     };
@@ -4244,7 +4256,7 @@ var LeadService = class {
       throw new AppError(403, "FORBIDDEN", "Only managers or admins can approve lead work.");
     }
     if (role === "LEAD_EXECUTIVE_MANAGER") {
-      const subExecutives = await UserModel.find({ managerId: new Types4.ObjectId(managerUserId) }).select("_id").lean().exec();
+      const subExecutives = await UserModel.find({ managerId: new import_mongoose28.Types.ObjectId(managerUserId) }).select("_id").lean().exec();
       const subExecIds = new Set(subExecutives.map((e) => e._id.toString()));
       const isLeadManager = lead.assignedManagerId?.toString() === managerUserId || lead.assignedToUserId?.toString() === managerUserId || lead.assignedToUserId && subExecIds.has(lead.assignedToUserId.toString());
       if (!isLeadManager) {
@@ -4257,7 +4269,7 @@ var LeadService = class {
         status: "WON",
         stage: "WON",
         approvedAt: /* @__PURE__ */ new Date(),
-        approvedByUserId: new Types4.ObjectId(managerUserId),
+        approvedByUserId: new import_mongoose28.Types.ObjectId(managerUserId),
         managerReviewNotes: note ?? "Approved by manager",
         lastActivityAt: /* @__PURE__ */ new Date()
       }
@@ -4445,18 +4457,18 @@ var LeadService = class {
     if (leadId) {
       this.assertValidId(leadId);
       await this.findLeadWithAuth(userId, role, leadId);
-      query.leadId = new Types4.ObjectId(leadId);
+      query.leadId = new import_mongoose28.Types.ObjectId(leadId);
     } else if (role === "LEAD_EXECUTIVE_MANAGER") {
-      const subExecutives = await UserModel.find({ managerId: new Types4.ObjectId(userId) }).select("_id").lean().exec();
-      const teamUserIds = [new Types4.ObjectId(userId), ...subExecutives.map((e) => e._id)];
+      const subExecutives = await UserModel.find({ managerId: new import_mongoose28.Types.ObjectId(userId) }).select("_id").lean().exec();
+      const teamUserIds = [new import_mongoose28.Types.ObjectId(userId), ...subExecutives.map((e) => e._id)];
       query.userId = { $in: teamUserIds };
     } else if (role === "FIELD_EXECUTIVE" || role === "EXECUTIVE") {
-      query.userId = new Types4.ObjectId(userId);
+      query.userId = new import_mongoose28.Types.ObjectId(userId);
     } else if (role !== "ADMIN") {
-      query.userId = new Types4.ObjectId(userId);
+      query.userId = new import_mongoose28.Types.ObjectId(userId);
     }
-    if (filters?.executiveId && Types4.ObjectId.isValid(filters.executiveId)) {
-      query.userId = new Types4.ObjectId(filters.executiveId);
+    if (filters?.executiveId && import_mongoose28.Types.ObjectId.isValid(filters.executiveId)) {
+      query.userId = new import_mongoose28.Types.ObjectId(filters.executiveId);
     }
     if (filters?.type && filters.type !== "all") {
       query.activityType = filters.type;
@@ -4464,17 +4476,17 @@ var LeadService = class {
     const activities = await LeadActivityModel.find(query).sort({ occurredAt: -1, createdAt: -1 }).limit(filters?.limit ?? 100).lean().exec();
     if (activities.length === 0) return [];
     const userIds = [...new Set(activities.map((a) => a.userId.toString()))].filter(
-      (id) => Boolean(id) && Types4.ObjectId.isValid(id)
+      (id) => Boolean(id) && import_mongoose28.Types.ObjectId.isValid(id)
     );
     const leadIds = [...new Set(activities.map((a) => a.leadId.toString()))].filter(
-      (id) => Boolean(id) && Types4.ObjectId.isValid(id)
+      (id) => Boolean(id) && import_mongoose28.Types.ObjectId.isValid(id)
     );
     const [users, leads] = await Promise.all([
       userIds.length ? UserModel.find({
-        _id: mongoose5.trusted({ $in: userIds.map((id) => new Types4.ObjectId(id)) })
+        _id: import_mongoose28.default.trusted({ $in: userIds.map((id) => new import_mongoose28.Types.ObjectId(id)) })
       }).lean().exec() : [],
       leadIds.length ? SavedLeadModel.find({
-        _id: mongoose5.trusted({ $in: leadIds.map((id) => new Types4.ObjectId(id)) })
+        _id: import_mongoose28.default.trusted({ $in: leadIds.map((id) => new import_mongoose28.Types.ObjectId(id)) })
       }).lean().exec() : []
     ]);
     const userMap = new Map(users.map((u) => [u._id.toString(), u]));
@@ -4509,18 +4521,18 @@ var LeadService = class {
     if (leadId) {
       this.assertValidId(leadId);
       await this.findLeadWithAuth(userId, role, leadId);
-      query.leadId = new Types4.ObjectId(leadId);
+      query.leadId = new import_mongoose28.Types.ObjectId(leadId);
     } else if (role === "LEAD_EXECUTIVE_MANAGER") {
-      const subExecutives = await UserModel.find({ managerId: new Types4.ObjectId(userId) }).select("_id").lean().exec();
-      const teamUserIds = [new Types4.ObjectId(userId), ...subExecutives.map((e) => e._id)];
+      const subExecutives = await UserModel.find({ managerId: new import_mongoose28.Types.ObjectId(userId) }).select("_id").lean().exec();
+      const teamUserIds = [new import_mongoose28.Types.ObjectId(userId), ...subExecutives.map((e) => e._id)];
       query.executiveUserId = { $in: teamUserIds };
     } else if (role === "FIELD_EXECUTIVE" || role === "EXECUTIVE") {
-      query.executiveUserId = new Types4.ObjectId(userId);
+      query.executiveUserId = new import_mongoose28.Types.ObjectId(userId);
     } else if (role !== "ADMIN") {
-      query.executiveUserId = new Types4.ObjectId(userId);
+      query.executiveUserId = new import_mongoose28.Types.ObjectId(userId);
     }
-    if (filters?.executiveId && Types4.ObjectId.isValid(filters.executiveId)) {
-      query.executiveUserId = new Types4.ObjectId(filters.executiveId);
+    if (filters?.executiveId && import_mongoose28.Types.ObjectId.isValid(filters.executiveId)) {
+      query.executiveUserId = new import_mongoose28.Types.ObjectId(filters.executiveId);
     }
     if (filters?.outcome && filters.outcome !== "all") {
       query.outcome = filters.outcome;
@@ -4528,17 +4540,17 @@ var LeadService = class {
     const visits = await LeadVisitModel.find(query).sort({ visitDate: -1, createdAt: -1 }).lean().exec();
     if (visits.length === 0) return [];
     const userIds = [...new Set(visits.map((v) => v.executiveUserId.toString()))].filter(
-      (id) => Boolean(id) && Types4.ObjectId.isValid(id)
+      (id) => Boolean(id) && import_mongoose28.Types.ObjectId.isValid(id)
     );
     const leadIds = [...new Set(visits.map((v) => v.leadId.toString()))].filter(
-      (id) => Boolean(id) && Types4.ObjectId.isValid(id)
+      (id) => Boolean(id) && import_mongoose28.Types.ObjectId.isValid(id)
     );
     const [users, leads] = await Promise.all([
       userIds.length ? UserModel.find({
-        _id: mongoose5.trusted({ $in: userIds.map((id) => new Types4.ObjectId(id)) })
+        _id: import_mongoose28.default.trusted({ $in: userIds.map((id) => new import_mongoose28.Types.ObjectId(id)) })
       }).lean().exec() : [],
       leadIds.length ? SavedLeadModel.find({
-        _id: mongoose5.trusted({ $in: leadIds.map((id) => new Types4.ObjectId(id)) })
+        _id: import_mongoose28.default.trusted({ $in: leadIds.map((id) => new import_mongoose28.Types.ObjectId(id)) })
       }).lean().exec() : []
     ]);
     const userMap = new Map(users.map((u) => [u._id.toString(), u]));
@@ -4576,15 +4588,15 @@ var LeadService = class {
   async getAssignments(userId, role, leadId) {
     this.assertValidId(leadId);
     await this.findLeadWithAuth(userId, role, leadId);
-    const assignments = await LeadAssignmentModel.find({ leadId: new Types4.ObjectId(leadId) }).sort({ assignedAt: -1 }).lean().exec();
+    const assignments = await LeadAssignmentModel.find({ leadId: new import_mongoose28.Types.ObjectId(leadId) }).sort({ assignedAt: -1 }).lean().exec();
     if (assignments.length === 0) return [];
     const userIds = [
       ...new Set(
         assignments.flatMap((a) => [a.assignedToUserId.toString(), a.assignedByUserId.toString()])
       )
-    ].filter((id) => Boolean(id) && Types4.ObjectId.isValid(id));
+    ].filter((id) => Boolean(id) && import_mongoose28.Types.ObjectId.isValid(id));
     const users = userIds.length ? await UserModel.find({
-      _id: mongoose5.trusted({ $in: userIds.map((id) => new Types4.ObjectId(id)) })
+      _id: import_mongoose28.default.trusted({ $in: userIds.map((id) => new import_mongoose28.Types.ObjectId(id)) })
     }).lean().exec() : [];
     const userMap = new Map(users.map((u) => [u._id.toString(), u]));
     return assignments.map((a) => {
@@ -4612,40 +4624,40 @@ var LeadService = class {
     const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
     const query = {};
-    if (leadId && Types4.ObjectId.isValid(leadId)) {
-      query.leadId = new Types4.ObjectId(leadId);
+    if (leadId && import_mongoose28.Types.ObjectId.isValid(leadId)) {
+      query.leadId = new import_mongoose28.Types.ObjectId(leadId);
     }
     if (role === "LEAD_EXECUTIVE_MANAGER") {
-      const subExecutives = await UserModel.find({ managerId: new Types4.ObjectId(userId) }).select("_id").lean().exec();
-      const teamUserIds = [new Types4.ObjectId(userId), ...subExecutives.map((e) => e._id)];
+      const subExecutives = await UserModel.find({ managerId: new import_mongoose28.Types.ObjectId(userId) }).select("_id").lean().exec();
+      const teamUserIds = [new import_mongoose28.Types.ObjectId(userId), ...subExecutives.map((e) => e._id)];
       query.assignedToUserId = { $in: teamUserIds };
     } else if (role === "FIELD_EXECUTIVE" || role === "EXECUTIVE") {
-      query.assignedToUserId = new Types4.ObjectId(userId);
+      query.assignedToUserId = new import_mongoose28.Types.ObjectId(userId);
     } else if (role !== "ADMIN") {
-      query.assignedToUserId = new Types4.ObjectId(userId);
+      query.assignedToUserId = new import_mongoose28.Types.ObjectId(userId);
     }
-    if (executiveId && Types4.ObjectId.isValid(executiveId)) {
-      query.assignedToUserId = new Types4.ObjectId(executiveId);
+    if (executiveId && import_mongoose28.Types.ObjectId.isValid(executiveId)) {
+      query.assignedToUserId = new import_mongoose28.Types.ObjectId(executiveId);
     }
     if (filter === "today") {
-      query.dueAt = mongoose5.trusted({ $gte: startOfToday, $lte: endOfToday });
+      query.dueAt = import_mongoose28.default.trusted({ $gte: startOfToday, $lte: endOfToday });
       query.status = "PENDING";
     } else if (filter === "upcoming") {
-      query.dueAt = mongoose5.trusted({ $gt: endOfToday });
+      query.dueAt = import_mongoose28.default.trusted({ $gt: endOfToday });
       query.status = "PENDING";
     } else if (filter === "overdue") {
-      query.dueAt = mongoose5.trusted({ $lt: startOfToday });
+      query.dueAt = import_mongoose28.default.trusted({ $lt: startOfToday });
       query.status = "PENDING";
     } else if (filter === "completed") {
       query.status = "COMPLETED";
     }
     const followUps = await LeadFollowUpModel.find(query).sort({ dueAt: 1, createdAt: -1 }).lean().exec();
     if (followUps.length === 0) return [];
-    const leadIds = followUps.map((f) => f.leadId).filter((id) => Boolean(id) && Types4.ObjectId.isValid(id.toString()));
-    const userIds = followUps.map((f) => f.assignedToUserId).filter((id) => Boolean(id) && Types4.ObjectId.isValid(id.toString()));
+    const leadIds = followUps.map((f) => f.leadId).filter((id) => Boolean(id) && import_mongoose28.Types.ObjectId.isValid(id.toString()));
+    const userIds = followUps.map((f) => f.assignedToUserId).filter((id) => Boolean(id) && import_mongoose28.Types.ObjectId.isValid(id.toString()));
     const [leads, users] = await Promise.all([
-      leadIds.length ? SavedLeadModel.find({ _id: mongoose5.trusted({ $in: leadIds }) }).lean().exec() : [],
-      userIds.length ? UserModel.find({ _id: mongoose5.trusted({ $in: userIds }) }).lean().exec() : []
+      leadIds.length ? SavedLeadModel.find({ _id: import_mongoose28.default.trusted({ $in: leadIds }) }).lean().exec() : [],
+      userIds.length ? UserModel.find({ _id: import_mongoose28.default.trusted({ $in: userIds }) }).lean().exec() : []
     ]);
     const leadMap = new Map(leads.map((l) => [l._id.toString(), l]));
     const userMap = new Map(users.map((u) => [u._id.toString(), u]));
@@ -4674,7 +4686,7 @@ var LeadService = class {
   async createFollowUp(userId, role, input) {
     this.assertValidId(input.leadId);
     const lead = await this.findLeadWithAuth(userId, role, input.leadId);
-    const assignedToUserId = input.assignedToUserId && Types4.ObjectId.isValid(input.assignedToUserId) ? input.assignedToUserId : lead.assignedToUserId?.toString() ?? userId;
+    const assignedToUserId = input.assignedToUserId && import_mongoose28.Types.ObjectId.isValid(input.assignedToUserId) ? input.assignedToUserId : lead.assignedToUserId?.toString() ?? userId;
     const dueAt = new Date(input.dueAt);
     const followUp = await LeadFollowUpModel.create({
       leadId: input.leadId,
@@ -4720,7 +4732,7 @@ var LeadService = class {
   async updateFollowUp(userId, role, followUpId, input) {
     this.assertValidId(followUpId);
     const query = { _id: followUpId };
-    if (role === "EXECUTIVE") query.assignedToUserId = new Types4.ObjectId(userId);
+    if (role === "EXECUTIVE") query.assignedToUserId = new import_mongoose28.Types.ObjectId(userId);
     const updateSet = {};
     if (input.dueAt) updateSet.dueAt = new Date(input.dueAt);
     if (input.priority) updateSet.priority = input.priority;
@@ -4729,8 +4741,8 @@ var LeadService = class {
       updateSet.status = input.status;
       if (input.status === "COMPLETED") updateSet.completedAt = /* @__PURE__ */ new Date();
     }
-    if (input.assignedToUserId && Types4.ObjectId.isValid(input.assignedToUserId)) {
-      updateSet.assignedToUserId = new Types4.ObjectId(input.assignedToUserId);
+    if (input.assignedToUserId && import_mongoose28.Types.ObjectId.isValid(input.assignedToUserId)) {
+      updateSet.assignedToUserId = new import_mongoose28.Types.ObjectId(input.assignedToUserId);
     }
     const followUp = await LeadFollowUpModel.findOneAndUpdate(
       query,
@@ -4775,7 +4787,7 @@ var LeadService = class {
   async completeFollowUp(userId, role, followUpId) {
     this.assertValidId(followUpId);
     const query = { _id: followUpId };
-    if (role === "EXECUTIVE") query.assignedToUserId = new Types4.ObjectId(userId);
+    if (role === "EXECUTIVE") query.assignedToUserId = new import_mongoose28.Types.ObjectId(userId);
     const followUp = await LeadFollowUpModel.findOneAndUpdate(
       query,
       { $set: { status: "COMPLETED", completedAt: /* @__PURE__ */ new Date() } },
@@ -4793,7 +4805,7 @@ var LeadService = class {
   async cancelFollowUp(userId, role, followUpId) {
     this.assertValidId(followUpId);
     const query = { _id: followUpId };
-    if (role === "EXECUTIVE") query.assignedToUserId = new Types4.ObjectId(userId);
+    if (role === "EXECUTIVE") query.assignedToUserId = new import_mongoose28.Types.ObjectId(userId);
     const followUp = await LeadFollowUpModel.findOneAndUpdate(
       query,
       { $set: { status: "CANCELLED" } },
@@ -4811,15 +4823,15 @@ var LeadService = class {
   async listWorkAssignments(userId, role, filters) {
     const query = {};
     if (filters?.leadId) this.assertValidId(filters.leadId);
-    if (role === "LEAD_EXECUTIVE_MANAGER") query.managerId = new Types4.ObjectId(userId);
+    if (role === "LEAD_EXECUTIVE_MANAGER") query.managerId = new import_mongoose28.Types.ObjectId(userId);
     else if (role === "FIELD_EXECUTIVE" || role === "EXECUTIVE")
-      query.assignedToUserId = new Types4.ObjectId(userId);
+      query.assignedToUserId = new import_mongoose28.Types.ObjectId(userId);
     else if (role !== "ADMIN") throw new AppError(403, "FORBIDDEN", "Access denied.");
-    if (filters?.leadId) query.leadId = new Types4.ObjectId(filters.leadId);
+    if (filters?.leadId) query.leadId = new import_mongoose28.Types.ObjectId(filters.leadId);
     if (filters?.status) query.status = filters.status;
     if (filters?.assignedToUserId && role !== "FIELD_EXECUTIVE" && role !== "EXECUTIVE") {
       this.assertValidId(filters.assignedToUserId);
-      query.assignedToUserId = new Types4.ObjectId(filters.assignedToUserId);
+      query.assignedToUserId = new import_mongoose28.Types.ObjectId(filters.assignedToUserId);
     }
     const docs = await WorkAssignmentModel.find(query).sort({ dueAt: 1, createdAt: -1 }).limit(500).lean().exec();
     const ids = [
@@ -4844,21 +4856,21 @@ var LeadService = class {
     this.assertValidId(input.assignedToUserId);
     const lead = await this.findLeadWithAuth(userId, role, input.leadId);
     const target = await UserModel.findOne({
-      _id: new Types4.ObjectId(input.assignedToUserId),
+      _id: new import_mongoose28.Types.ObjectId(input.assignedToUserId),
       role: "FIELD_EXECUTIVE",
       status: "ACTIVE"
     }).lean().exec();
     if (!target) throw new AppError(404, "RESOURCE_NOT_FOUND", "Active Sub-Executive not found.");
-    const managerId = role === "LEAD_EXECUTIVE_MANAGER" ? new Types4.ObjectId(userId) : lead.assignedManagerId;
+    const managerId = role === "LEAD_EXECUTIVE_MANAGER" ? new import_mongoose28.Types.ObjectId(userId) : lead.assignedManagerId;
     if (!managerId)
       throw new AppError(409, "INVALID_STATE", "Lead must have a Manager before work is assigned.");
     if (target.managerId?.toString() !== managerId.toString())
       throw new AppError(403, "FORBIDDEN", "Sub-Executive is not in this Manager team.");
     const doc = await WorkAssignmentModel.create({
-      leadId: new Types4.ObjectId(input.leadId),
+      leadId: new import_mongoose28.Types.ObjectId(input.leadId),
       managerId,
       assignedToUserId: target._id,
-      assignedByUserId: new Types4.ObjectId(userId),
+      assignedByUserId: new import_mongoose28.Types.ObjectId(userId),
       type: input.type,
       priority: input.priority,
       scheduledAt: input.scheduledAt ? new Date(input.scheduledAt) : null,
@@ -4871,7 +4883,7 @@ var LeadService = class {
         assignedToUserId: target._id,
         assignedPerson: target.displayName,
         assignedManagerId: managerId,
-        assignedByUserId: new Types4.ObjectId(userId),
+        assignedByUserId: new import_mongoose28.Types.ObjectId(userId),
         assignedAt: /* @__PURE__ */ new Date(),
         lastActivityAt: /* @__PURE__ */ new Date()
       }
@@ -4888,7 +4900,7 @@ var LeadService = class {
     });
     const [leadDoc, users] = await Promise.all([
       SavedLeadModel.findById(input.leadId).select("businessSnapshot").lean().exec(),
-      UserModel.find({ _id: { $in: [managerId, target._id, new Types4.ObjectId(userId)] } }).select("displayName email").lean().exec()
+      UserModel.find({ _id: { $in: [managerId, target._id, new import_mongoose28.Types.ObjectId(userId)] } }).select("displayName email").lean().exec()
     ]);
     return this.serializeWorkAssignment(
       doc.toObject(),
@@ -4941,7 +4953,7 @@ var LeadService = class {
           assignedToUserId: set.assignedToUserId,
           assignedPerson: assignee?.displayName ?? "Sub-Executive",
           assignedManagerId: doc.managerId,
-          assignedByUserId: new Types4.ObjectId(userId),
+          assignedByUserId: new import_mongoose28.Types.ObjectId(userId),
           assignedAt: /* @__PURE__ */ new Date(),
           lastActivityAt: /* @__PURE__ */ new Date()
         }
@@ -4993,7 +5005,7 @@ var LeadService = class {
   }
   async getOverviewStats(userId, role) {
     const scopeQuery = {};
-    const validUserId = userId && Types4.ObjectId.isValid(userId) ? new Types4.ObjectId(userId) : null;
+    const validUserId = userId && import_mongoose28.Types.ObjectId.isValid(userId) ? new import_mongoose28.Types.ObjectId(userId) : null;
     let teamUserIds = [];
     if (role === "LEAD_EXECUTIVE_MANAGER") {
       let subExecutives = [];
@@ -5040,11 +5052,11 @@ var LeadService = class {
         SavedLeadModel.countDocuments({ ...scopeQuery, assignedToUserId: null }).exec(),
         SavedLeadModel.countDocuments({
           ...scopeQuery,
-          assignedToUserId: mongoose5.trusted({ $ne: null })
+          assignedToUserId: import_mongoose28.default.trusted({ $ne: null })
         }).exec(),
         SavedLeadModel.countDocuments({
           ...scopeQuery,
-          status: mongoose5.trusted({
+          status: import_mongoose28.default.trusted({
             $in: ["NEW", "CONTACTED", "INTERESTED", "FOLLOW_UP", "PROPOSAL", "OPEN", "ACTIVE"]
           })
         }).exec(),
@@ -5106,12 +5118,12 @@ var LeadService = class {
   }
   async getPerformance(userId, role) {
     let userQuery = {
-      role: mongoose5.trusted({ $in: ["EXECUTIVE", "FIELD_EXECUTIVE", "ADMIN"] }),
+      role: import_mongoose28.default.trusted({ $in: ["EXECUTIVE", "FIELD_EXECUTIVE", "ADMIN"] }),
       status: "ACTIVE"
     };
-    if (role === "LEAD_EXECUTIVE_MANAGER" && userId && Types4.ObjectId.isValid(userId)) {
+    if (role === "LEAD_EXECUTIVE_MANAGER" && userId && import_mongoose28.Types.ObjectId.isValid(userId)) {
       userQuery = {
-        managerId: new Types4.ObjectId(userId),
+        managerId: new import_mongoose28.Types.ObjectId(userId),
         role: "FIELD_EXECUTIVE",
         status: "ACTIVE"
       };
@@ -5137,13 +5149,13 @@ var LeadService = class {
           SavedLeadModel.countDocuments({ assignedToUserId: execId }).exec(),
           SavedLeadModel.countDocuments({
             assignedToUserId: execId,
-            status: mongoose5.trusted({
+            status: import_mongoose28.default.trusted({
               $in: ["NEW", "CONTACTED", "INTERESTED", "FOLLOW_UP", "PROPOSAL", "OPEN", "ACTIVE"]
             })
           }).exec(),
           SavedLeadModel.countDocuments({
             assignedToUserId: execId,
-            lastContactedAt: mongoose5.trusted({ $ne: null })
+            lastContactedAt: import_mongoose28.default.trusted({ $ne: null })
           }).exec(),
           LeadVisitModel.countDocuments({ executiveUserId: execId }).exec(),
           LeadFollowUpModel.countDocuments({
@@ -5157,7 +5169,7 @@ var LeadService = class {
           }).exec(),
           SavedLeadModel.countDocuments({
             assignedToUserId: execId,
-            stage: mongoose5.trusted({ $in: ["PROPOSAL", "NEGOTIATION"] })
+            stage: import_mongoose28.default.trusted({ $in: ["PROPOSAL", "NEGOTIATION"] })
           }).exec(),
           SavedLeadModel.countDocuments({ assignedToUserId: execId, stage: "WON" }).exec(),
           SavedLeadModel.countDocuments({ assignedToUserId: execId, stage: "LOST" }).exec(),
@@ -5187,11 +5199,11 @@ var LeadService = class {
   }
   async getExecutives(actorId, actorRole) {
     const userQuery = { status: "ACTIVE" };
-    if (actorRole === "LEAD_EXECUTIVE_MANAGER" && actorId && Types4.ObjectId.isValid(actorId)) {
+    if (actorRole === "LEAD_EXECUTIVE_MANAGER" && actorId && import_mongoose28.Types.ObjectId.isValid(actorId)) {
       userQuery.role = "FIELD_EXECUTIVE";
-      userQuery.managerId = new Types4.ObjectId(actorId);
+      userQuery.managerId = new import_mongoose28.Types.ObjectId(actorId);
     } else {
-      userQuery.role = mongoose5.trusted({
+      userQuery.role = import_mongoose28.default.trusted({
         $in: ["EXECUTIVE", "FIELD_EXECUTIVE", "LEAD_EXECUTIVE_MANAGER", "ADMIN"]
       });
     }
@@ -5199,8 +5211,8 @@ var LeadService = class {
     const counts = users.length ? await SavedLeadModel.aggregate([
       {
         $match: {
-          assignedToUserId: mongoose5.trusted({ $in: users.map((u) => u._id) }),
-          status: mongoose5.trusted({ $nin: ["WON", "LOST", "CLOSED", "ARCHIVED"] })
+          assignedToUserId: import_mongoose28.default.trusted({ $in: users.map((u) => u._id) }),
+          status: import_mongoose28.default.trusted({ $nin: ["WON", "LOST", "CLOSED", "ARCHIVED"] })
         }
       },
       { $group: { _id: "$assignedToUserId", count: { $sum: 1 } } }
@@ -5259,7 +5271,7 @@ var LeadService = class {
       if (!lead.assignedToUserId || lead.userId.toString() === userId || lead.assignedToUserId.toString() === userId || lead.assignedByUserId?.toString() === userId || lead.assignedManagerId?.toString() === userId) {
         return lead;
       }
-      const subExecutives = await UserModel.find({ managerId: new Types4.ObjectId(userId) }).select("_id").lean().exec();
+      const subExecutives = await UserModel.find({ managerId: new import_mongoose28.Types.ObjectId(userId) }).select("_id").lean().exec();
       const subExecIds = new Set(subExecutives.map((e) => e._id.toString()));
       if (lead.assignedToUserId && subExecIds.has(lead.assignedToUserId.toString())) return lead;
       if (subExecIds.has(lead.userId.toString())) return lead;
@@ -5288,13 +5300,13 @@ var LeadService = class {
     throw new AppError(403, "INSUFFICIENT_PERMISSIONS", "Access denied.");
   }
   assertValidId(id) {
-    if (!Types4.ObjectId.isValid(id))
+    if (!import_mongoose28.Types.ObjectId.isValid(id))
       throw new AppError(404, "RESOURCE_NOT_FOUND", "Invalid resource identifier.");
   }
   serialize(lead, notes, tags) {
     return {
       id: lead._id.toString(),
-      business: businessResultSchema2.parse(lead.businessSnapshot),
+      business: import_contracts4.businessResultSchema.parse(lead.businessSnapshot),
       status: lead.status ?? "NEW",
       stage: lead.stage ?? "NEW",
       priority: lead.priority ?? "MEDIUM",
@@ -5333,13 +5345,13 @@ var LeadService = class {
 };
 
 // src/modules/leads/lead.routes.ts
-var noteSchema = z4.object({ body: z4.string().trim().min(1).max(1e4) });
-var tagSchema = z4.object({ name: z4.string().trim().min(1).max(50) });
-var idSchema = z4.string().min(1).max(100);
+var noteSchema = import_zod5.z.object({ body: import_zod5.z.string().trim().min(1).max(1e4) });
+var tagSchema = import_zod5.z.object({ name: import_zod5.z.string().trim().min(1).max(50) });
+var idSchema = import_zod5.z.string().min(1).max(100);
 function createLeadRouter(authService, injectedService) {
   const service = injectedService ?? new LeadService();
   const workService = service;
-  const router = Router5();
+  const router = (0, import_express5.Router)();
   router.use(createRequireAuth(authService));
   router.get(
     "/overview",
@@ -5416,37 +5428,37 @@ function createLeadRouter(authService, injectedService) {
   router.post(
     "/work-assignments",
     requireCsrf,
-    validateBody(createWorkAssignmentRequestSchema),
+    validateBody(import_contracts5.createWorkAssignmentRequestSchema),
     async (request, response) => response.status(201).json({
       workAssignment: await workService.createWorkAssignment(
         request.authUser.id,
         request.authUser.role,
-        createWorkAssignmentRequestSchema.parse(request.validatedBody)
+        import_contracts5.createWorkAssignmentRequestSchema.parse(request.validatedBody)
       )
     })
   );
   router.patch(
     "/work-assignments/:id",
     requireCsrf,
-    validateBody(updateWorkAssignmentRequestSchema),
+    validateBody(import_contracts5.updateWorkAssignmentRequestSchema),
     async (request, response) => response.json({
       workAssignment: await workService.updateWorkAssignment(
         request.authUser.id,
         request.authUser.role,
         idSchema.parse(request.params.id),
-        updateWorkAssignmentRequestSchema.parse(request.validatedBody)
+        import_contracts5.updateWorkAssignmentRequestSchema.parse(request.validatedBody)
       )
     })
   );
   router.post(
     "/followups",
     requireCsrf,
-    validateBody(createLeadFollowUpRequestSchema),
+    validateBody(import_contracts5.createLeadFollowUpRequestSchema),
     async (request, response) => {
       const followUp = await service.createFollowUp(
         request.authUser.id,
         request.authUser.role,
-        createLeadFollowUpRequestSchema.parse(request.validatedBody)
+        import_contracts5.createLeadFollowUpRequestSchema.parse(request.validatedBody)
       );
       response.status(201).json({ followUp });
     }
@@ -5454,13 +5466,13 @@ function createLeadRouter(authService, injectedService) {
   router.patch(
     "/followups/:id",
     requireCsrf,
-    validateBody(updateLeadFollowUpRequestSchema),
+    validateBody(import_contracts5.updateLeadFollowUpRequestSchema),
     async (request, response) => {
       const followUp = await service.updateFollowUp(
         request.authUser.id,
         request.authUser.role,
         idSchema.parse(request.params.id),
-        updateLeadFollowUpRequestSchema.parse(request.validatedBody)
+        import_contracts5.updateLeadFollowUpRequestSchema.parse(request.validatedBody)
       );
       response.json({ followUp });
     }
@@ -5507,75 +5519,75 @@ function createLeadRouter(authService, injectedService) {
   router.post(
     "/check-duplicate",
     requireCsrf,
-    validateBody(checkLeadDuplicateRequestSchema),
+    validateBody(import_contracts5.checkLeadDuplicateRequestSchema),
     async (request, response) => response.json(
-      await service.checkDuplicates(checkLeadDuplicateRequestSchema.parse(request.validatedBody))
+      await service.checkDuplicates(import_contracts5.checkLeadDuplicateRequestSchema.parse(request.validatedBody))
     )
   );
   router.post(
     "/manual",
     requireCsrf,
-    validateBody(createManualLeadRequestSchema),
+    validateBody(import_contracts5.createManualLeadRequestSchema),
     async (request, response) => response.status(201).json({
       lead: await service.createManual(
         request.authUser.id,
         request.authUser.role,
-        createManualLeadRequestSchema.parse(request.validatedBody)
+        import_contracts5.createManualLeadRequestSchema.parse(request.validatedBody)
       )
     })
   );
   router.post(
     "/",
     requireCsrf,
-    validateBody(saveLeadRequestSchema),
+    validateBody(import_contracts5.saveLeadRequestSchema),
     async (request, response) => response.status(201).json({
       lead: await service.create(
         request.authUser.id,
-        saveLeadRequestSchema.parse(request.validatedBody)
+        import_contracts5.saveLeadRequestSchema.parse(request.validatedBody)
       )
     })
   );
   router.patch(
     "/:id",
     requireCsrf,
-    validateBody(updateLeadRequestSchema),
+    validateBody(import_contracts5.updateLeadRequestSchema),
     async (request, response) => response.json({
       lead: await service.update(
         request.authUser.id,
         request.authUser.role,
         idSchema.parse(request.params.id),
-        updateLeadRequestSchema.parse(request.validatedBody)
+        import_contracts5.updateLeadRequestSchema.parse(request.validatedBody)
       )
     })
   );
   router.post(
     "/:id/assign",
     requireCsrf,
-    validateBody(assignLeadRequestSchema),
+    validateBody(import_contracts5.assignLeadRequestSchema),
     async (request, response) => response.json({
       lead: await service.assign(
         request.authUser.id,
         idSchema.parse(request.params.id),
-        assignLeadRequestSchema.parse(request.validatedBody)
+        import_contracts5.assignLeadRequestSchema.parse(request.validatedBody)
       )
     })
   );
   router.post(
     "/:id/reassign",
     requireCsrf,
-    validateBody(assignLeadRequestSchema),
+    validateBody(import_contracts5.assignLeadRequestSchema),
     async (request, response) => response.json({
       lead: await service.assign(
         request.authUser.id,
         idSchema.parse(request.params.id),
-        assignLeadRequestSchema.parse(request.validatedBody)
+        import_contracts5.assignLeadRequestSchema.parse(request.validatedBody)
       )
     })
   );
   router.post(
     "/:id/approve",
     requireCsrf,
-    validateBody(approveLeadWorkRequestSchema.partial()),
+    validateBody(import_contracts5.approveLeadWorkRequestSchema.partial()),
     async (request, response) => response.json({
       lead: await service.approveWork(
         request.authUser.id,
@@ -5588,7 +5600,7 @@ function createLeadRouter(authService, injectedService) {
   router.post(
     "/:id/reject",
     requireCsrf,
-    validateBody(rejectLeadWorkRequestSchema),
+    validateBody(import_contracts5.rejectLeadWorkRequestSchema),
     async (request, response) => response.json({
       lead: await service.rejectWork(
         request.authUser.id,
@@ -5611,13 +5623,13 @@ function createLeadRouter(authService, injectedService) {
   router.post(
     "/:id/activities",
     requireCsrf,
-    validateBody(createLeadActivityRequestSchema),
+    validateBody(import_contracts5.createLeadActivityRequestSchema),
     async (request, response) => response.status(201).json({
       activity: await service.recordActivity(
         request.authUser.id,
         request.authUser.role,
         idSchema.parse(request.params.id),
-        createLeadActivityRequestSchema.parse(request.validatedBody)
+        import_contracts5.createLeadActivityRequestSchema.parse(request.validatedBody)
       )
     })
   );
@@ -5634,13 +5646,13 @@ function createLeadRouter(authService, injectedService) {
   router.post(
     "/:id/visits",
     requireCsrf,
-    validateBody(recordLeadVisitRequestSchema),
+    validateBody(import_contracts5.recordLeadVisitRequestSchema),
     async (request, response) => response.status(201).json({
       visit: await service.recordVisit(
         request.authUser.id,
         request.authUser.role,
         idSchema.parse(request.params.id),
-        recordLeadVisitRequestSchema.parse(request.validatedBody)
+        import_contracts5.recordLeadVisitRequestSchema.parse(request.validatedBody)
       )
     })
   );
@@ -5689,19 +5701,15 @@ function createLeadRouter(authService, injectedService) {
 }
 
 // src/modules/exports/export.routes.ts
-import {
-  exportRequestSchema
-} from "@leadsphere/contracts";
-import { Router as Router6 } from "express";
-import { rateLimit as rateLimit4 } from "express-rate-limit";
-import { z as z5 } from "zod";
+var import_contracts7 = require("@leadsphere/contracts");
+var import_express6 = require("express");
+var import_express_rate_limit4 = require("express-rate-limit");
+var import_zod6 = require("zod");
 
 // src/modules/exports/export.service.ts
-import {
-  businessResultSchema as businessResultSchema3
-} from "@leadsphere/contracts";
-import ExcelJS from "exceljs";
-import mongoose6, { Types as Types5 } from "mongoose";
+var import_contracts6 = require("@leadsphere/contracts");
+var import_exceljs = __toESM(require("exceljs"), 1);
+var import_mongoose29 = __toESM(require("mongoose"), 1);
 
 // src/modules/exports/export-policy.service.ts
 var osmExportColumns = [
@@ -5757,7 +5765,7 @@ function slug(value) {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "location";
 }
 async function buildLeadWorkbook(rows, locationName, searchDate) {
-  const workbook = new ExcelJS.Workbook();
+  const workbook = new import_exceljs.default.Workbook();
   workbook.creator = "LeadSphere";
   workbook.created = /* @__PURE__ */ new Date();
   workbook.subject = "Business leads export";
@@ -5847,7 +5855,7 @@ var ExportService = class {
     this.policy = policy;
   }
   async createXlsx(userId, input) {
-    if (!Types5.ObjectId.isValid(input.searchId))
+    if (!import_mongoose29.Types.ObjectId.isValid(input.searchId))
       throw new AppError(404, "RESOURCE_NOT_FOUND", "Search not found.");
     const search = await SearchModel.findOne({ _id: input.searchId, userId }).lean().exec();
     if (!search) throw new AppError(404, "RESOURCE_NOT_FOUND", "Search not found.");
@@ -5865,15 +5873,15 @@ var ExportService = class {
     if (input.filters?.type === resolvedType) delete query.filter["providerSnapshot.type"];
     if (input.filters?.scale === resolvedScale) delete query.filter["providerSnapshot.scale"];
     if (input.providerIds?.length)
-      query.filter.providerPlaceId = mongoose6.trusted({ $in: input.providerIds });
+      query.filter.providerPlaceId = import_mongoose29.default.trusted({ $in: input.providerIds });
     const documents = await SearchPlaceModel.find(query.filter).sort(query.sort).limit(100).lean().exec();
     const businesses = documents.map((document) => {
-      const business = businessResultSchema3.parse({
+      const business = import_contracts6.businessResultSchema.parse({
         ...document.providerSnapshot,
         distanceMeters: document.distanceMeters,
         leadScore: document.leadScore
       });
-      return businessResultSchema3.parse({
+      return import_contracts6.businessResultSchema.parse({
         ...business,
         category: resolvedCategory,
         type: business.type === "Business" ? resolvedType : business.type,
@@ -5888,7 +5896,7 @@ var ExportService = class {
       throw new AppError(400, "NO_EXPORT_RESULTS", "No businesses match this export.");
     const filename = `leads-${slug(resolvedCategory)}-${slug(resolvedType)}-${slug(resolvedScale)}-${slug(search.locationName.split(",")[0] ?? search.locationName)}-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.xlsx`;
     const expiresAt = new Date(Date.now() + env.EXPORT_FILE_TTL_HOURS * 60 * 60 * 1e3);
-    const exportId = new Types5.ObjectId();
+    const exportId = new import_mongoose29.Types.ObjectId();
     await ExportJobModel.create({
       _id: exportId,
       userId,
@@ -5981,7 +5989,7 @@ var ExportService = class {
     });
   }
   assertValidId(id) {
-    if (!Types5.ObjectId.isValid(id))
+    if (!import_mongoose29.Types.ObjectId.isValid(id))
       throw new AppError(404, "RESOURCE_NOT_FOUND", "Export not found.");
   }
   serialize(job) {
@@ -6003,7 +6011,7 @@ var ExportService = class {
 };
 
 // src/modules/exports/export.routes.ts
-var idSchema2 = z5.string().min(1).max(100);
+var idSchema2 = import_zod6.z.string().min(1).max(100);
 function sendDownload(response, result) {
   response.setHeader("content-type", result.mimeType);
   response.setHeader("content-disposition", `attachment; filename="${result.filename}"`);
@@ -6012,7 +6020,7 @@ function sendDownload(response, result) {
 }
 function createExportRouter(authService, injectedService) {
   const service = injectedService ?? new ExportService();
-  const router = Router6();
+  const router = (0, import_express6.Router)();
   router.use(createRequireAuth(authService));
   router.get(
     "/",
@@ -6030,7 +6038,7 @@ function createExportRouter(authService, injectedService) {
   );
   router.post(
     "/xlsx",
-    rateLimit4({
+    (0, import_express_rate_limit4.rateLimit)({
       windowMs: 6e4,
       limit: env.EXPORT_RATE_LIMIT_PER_MINUTE,
       keyGenerator: (request) => request.authUser.id,
@@ -6038,11 +6046,11 @@ function createExportRouter(authService, injectedService) {
       legacyHeaders: false
     }),
     requireCsrf,
-    validateBody(exportRequestSchema),
+    validateBody(import_contracts7.exportRequestSchema),
     async (request, response) => {
       const result = await service.createXlsx(
         request.authUser.id,
-        exportRequestSchema.parse(request.validatedBody)
+        import_contracts7.exportRequestSchema.parse(request.validatedBody)
       );
       response.setHeader("x-export-id", result.id);
       sendDownload(response, result);
@@ -6052,10 +6060,10 @@ function createExportRouter(authService, injectedService) {
 }
 
 // src/modules/dashboard/dashboard.routes.ts
-import { Router as Router7 } from "express";
+var import_express7 = require("express");
 
 // src/modules/dashboard/dashboard.service.ts
-import { Types as Types6 } from "mongoose";
+var import_mongoose30 = require("mongoose");
 var DashboardService = class {
   async summary(userId) {
     const monthStart = /* @__PURE__ */ new Date();
@@ -6069,7 +6077,7 @@ var DashboardService = class {
         createdAt: { $gte: monthStart }
       }).exec(),
       SearchModel.aggregate([
-        { $match: { userId: new Types6.ObjectId(userId) } },
+        { $match: { userId: new import_mongoose30.Types.ObjectId(userId) } },
         { $group: { _id: null, total: { $sum: "$uniquePlaces" } } }
       ]).exec(),
       SavedLeadModel.countDocuments({ userId }).exec(),
@@ -6101,7 +6109,7 @@ var DashboardService = class {
 
 // src/modules/dashboard/dashboard.routes.ts
 function createDashboardRouter(authService, service = new DashboardService()) {
-  const router = Router7();
+  const router = (0, import_express7.Router)();
   router.use(createRequireAuth(authService));
   router.get("/summary", async (request, response) => {
     response.json(await service.summary(request.authUser.id));
@@ -6110,16 +6118,14 @@ function createDashboardRouter(authService, service = new DashboardService()) {
 }
 
 // src/modules/places/place.routes.ts
-import { enrichmentRequestSchema } from "@leadsphere/contracts";
-import { Router as Router8 } from "express";
-import { rateLimit as rateLimit5 } from "express-rate-limit";
-import { z as z6 } from "zod";
+var import_contracts9 = require("@leadsphere/contracts");
+var import_express8 = require("express");
+var import_express_rate_limit5 = require("express-rate-limit");
+var import_zod7 = require("zod");
 
 // src/modules/places/place-enrichment.service.ts
-import {
-  businessResultSchema as businessResultSchema4
-} from "@leadsphere/contracts";
-import mongoose7, { Types as Types7 } from "mongoose";
+var import_contracts8 = require("@leadsphere/contracts");
+var import_mongoose31 = __toESM(require("mongoose"), 1);
 
 // src/modules/providers/google/google-places-business.provider.ts
 var GooglePlacesBusinessProvider = class {
@@ -6590,7 +6596,7 @@ var PlaceEnrichmentService = class {
     this.provider = provider;
   }
   async enrich(userId, searchId, providerIds) {
-    if (!Types7.ObjectId.isValid(searchId))
+    if (!import_mongoose31.Types.ObjectId.isValid(searchId))
       throw new AppError(404, "RESOURCE_NOT_FOUND", "Search not found.");
     const ownsSearch = await SearchModel.exists({ _id: searchId, userId });
     if (!ownsSearch) throw new AppError(404, "RESOURCE_NOT_FOUND", "Search not found.");
@@ -6605,7 +6611,7 @@ var PlaceEnrichmentService = class {
     const documents = await SearchPlaceModel.find({
       searchId,
       provider: this.provider.name,
-      providerPlaceId: mongoose7.trusted({ $in: uniqueProviderIds })
+      providerPlaceId: import_mongoose31.default.trusted({ $in: uniqueProviderIds })
     }).lean().exec();
     const byId = new Map(documents.map((document) => [document.providerPlaceId, document]));
     const candidates = uniqueProviderIds.flatMap((providerId) => {
@@ -6615,7 +6621,7 @@ var PlaceEnrichmentService = class {
     const alreadyEnrichedCount = await SearchPlaceModel.countDocuments({
       searchId,
       provider: this.provider.name,
-      detailsFetchedAt: mongoose7.trusted({ $exists: true, $ne: null })
+      detailsFetchedAt: import_mongoose31.default.trusted({ $exists: true, $ne: null })
     }).exec();
     const newCandidateCount = candidates.filter((candidate) => !candidate.detailsFetchedAt).length;
     if (alreadyEnrichedCount + newCandidateCount > env.MAX_ENRICHMENT_PER_SEARCH) {
@@ -6640,7 +6646,7 @@ var PlaceEnrichmentService = class {
           responseStatus: details ? 200 : 404
         });
         if (!details) return null;
-        const original = businessResultSchema4.parse(candidate.providerSnapshot);
+        const original = import_contracts8.businessResultSchema.parse(candidate.providerSnapshot);
         const enrichedWithoutScore = {
           ...original,
           name: details.name,
@@ -6655,7 +6661,7 @@ var PlaceEnrichmentService = class {
           providerId: original.providerId,
           distanceMeters: original.distanceMeters
         };
-        const enriched = businessResultSchema4.parse({
+        const enriched = import_contracts8.businessResultSchema.parse({
           ...enrichedWithoutScore,
           dataQuality: calculateDataQuality(enrichedWithoutScore),
           leadScore: calculateLeadScore(enrichedWithoutScore)
@@ -6690,7 +6696,7 @@ var PlaceEnrichmentService = class {
       }
     });
     const cachedBusinesses = cached.map(
-      (candidate) => businessResultSchema4.parse(candidate.providerSnapshot)
+      (candidate) => import_contracts8.businessResultSchema.parse(candidate.providerSnapshot)
     );
     const refreshedBusinesses = refreshedResults.filter(
       (business) => business !== null
@@ -6711,12 +6717,12 @@ var PlaceEnrichmentService = class {
 };
 
 // src/modules/places/place.routes.ts
-var detailsQuerySchema = z6.object({ searchId: z6.string().min(1).max(100) });
-var providerIdSchema = z6.string().min(1).max(200);
+var detailsQuerySchema = import_zod7.z.object({ searchId: import_zod7.z.string().min(1).max(100) });
+var providerIdSchema = import_zod7.z.string().min(1).max(200);
 function createPlaceRouter(authService, service = new PlaceEnrichmentService()) {
-  const router = Router8();
+  const router = (0, import_express8.Router)();
   router.use(createRequireAuth(authService));
-  const enrichmentLimit = rateLimit5({
+  const enrichmentLimit = (0, import_express_rate_limit5.rateLimit)({
     windowMs: 6e4,
     limit: 20,
     standardHeaders: "draft-8",
@@ -6736,9 +6742,9 @@ function createPlaceRouter(authService, service = new PlaceEnrichmentService()) 
     "/enrich",
     enrichmentLimit,
     requireCsrf,
-    validateBody(enrichmentRequestSchema),
+    validateBody(import_contracts9.enrichmentRequestSchema),
     async (request, response) => {
-      const input = enrichmentRequestSchema.parse(request.validatedBody);
+      const input = import_contracts9.enrichmentRequestSchema.parse(request.validatedBody);
       response.json(await service.enrich(request.authUser.id, input.searchId, input.providerIds));
     }
   );
@@ -6746,21 +6752,11 @@ function createPlaceRouter(authService, service = new PlaceEnrichmentService()) 
 }
 
 // src/modules/field-ops/field-ops.routes.ts
-import {
-  completeFieldVisitRequestSchema,
-  createAccessCodeRequestSchema,
-  createFieldExecutiveRequestSchema,
-  createFieldVisitRequestSchema,
-  createManagerRequestSchema,
-  createTeamRequestSchema,
-  resetUserPasswordRequestSchema,
-  setAccessCodeRequestSchema,
-  updateTeamRequestSchema
-} from "@leadsphere/contracts";
-import { Router as Router9 } from "express";
-import { z as z7 } from "zod";
+var import_contracts10 = require("@leadsphere/contracts");
+var import_express9 = require("express");
+var import_zod8 = require("zod");
 function createFieldOpsRouter(authService) {
-  const router = Router9();
+  const router = (0, import_express9.Router)();
   const requireAuth = createRequireAuth(authService);
   const service = new FieldOpsService();
   router.post(
@@ -6768,7 +6764,7 @@ function createFieldOpsRouter(authService) {
     requireCsrf,
     requireAuth,
     requireRole("ADMIN", "LEAD_EXECUTIVE_MANAGER"),
-    validateBody(resetUserPasswordRequestSchema),
+    validateBody(import_contracts10.resetUserPasswordRequestSchema),
     async (request, response) => {
       await service.resetUserPassword(
         String(request.params.id),
@@ -6784,10 +6780,10 @@ function createFieldOpsRouter(authService) {
     requireCsrf,
     requireAuth,
     requireRole("ADMIN"),
-    validateBody(createManagerRequestSchema),
+    validateBody(import_contracts10.createManagerRequestSchema),
     async (request, response) => {
       const result = await service.createManager(
-        createManagerRequestSchema.parse(request.body),
+        import_contracts10.createManagerRequestSchema.parse(request.body),
         request.authUser.id
       );
       response.status(201).json({ manager: result, rawCode: result.rawCode });
@@ -6806,10 +6802,10 @@ function createFieldOpsRouter(authService) {
     requireCsrf,
     requireAuth,
     requireRole("ADMIN", "LEAD_EXECUTIVE_MANAGER"),
-    validateBody(createTeamRequestSchema),
+    validateBody(import_contracts10.createTeamRequestSchema),
     async (request, response) => {
       const team = await service.createTeam(
-        createTeamRequestSchema.parse(request.body),
+        import_contracts10.createTeamRequestSchema.parse(request.body),
         request.authUser.id,
         request.authUser.role
       );
@@ -6830,11 +6826,11 @@ function createFieldOpsRouter(authService) {
     requireCsrf,
     requireAuth,
     requireRole("ADMIN", "LEAD_EXECUTIVE_MANAGER"),
-    validateBody(updateTeamRequestSchema),
+    validateBody(import_contracts10.updateTeamRequestSchema),
     async (request, response) => {
       const team = await service.updateTeam(
         String(request.params.id),
-        updateTeamRequestSchema.parse(request.body),
+        import_contracts10.updateTeamRequestSchema.parse(request.body),
         request.authUser.id,
         request.authUser.role
       );
@@ -6846,11 +6842,11 @@ function createFieldOpsRouter(authService) {
     requireCsrf,
     requireAuth,
     requireRole("ADMIN", "LEAD_EXECUTIVE_MANAGER"),
-    validateBody(createFieldExecutiveRequestSchema),
+    validateBody(import_contracts10.createFieldExecutiveRequestSchema),
     async (request, response) => {
       const result = await service.addExecutiveToTeam(
         String(request.params.id),
-        createFieldExecutiveRequestSchema.parse(request.body),
+        import_contracts10.createFieldExecutiveRequestSchema.parse(request.body),
         request.authUser.id,
         request.authUser.role
       );
@@ -6886,10 +6882,10 @@ function createFieldOpsRouter(authService) {
     requireCsrf,
     requireAuth,
     requireRole("ADMIN"),
-    validateBody(createAccessCodeRequestSchema),
+    validateBody(import_contracts10.createAccessCodeRequestSchema),
     async (request, response) => {
       const result = await service.createAccessCode(
-        createAccessCodeRequestSchema.parse(request.body),
+        import_contracts10.createAccessCodeRequestSchema.parse(request.body),
         request.authUser.id
       );
       response.status(201).json({ accessCode: result });
@@ -6917,7 +6913,7 @@ function createFieldOpsRouter(authService) {
     requireCsrf,
     requireAuth,
     requireRole("ADMIN"),
-    validateBody(setAccessCodeRequestSchema),
+    validateBody(import_contracts10.setAccessCodeRequestSchema),
     async (request, response) => {
       const result = await service.setFixedAccessCode(
         String(request.params.id),
@@ -6931,7 +6927,7 @@ function createFieldOpsRouter(authService) {
     requireCsrf,
     requireAuth,
     requireRole("ADMIN"),
-    validateBody(z7.object({ status: z7.enum(["ACTIVE", "REVOKED"]) })),
+    validateBody(import_zod8.z.object({ status: import_zod8.z.enum(["ACTIVE", "REVOKED"]) })),
     async (request, response) => {
       const result = await service.updateAccessCodeStatus(
         String(request.params.id),
@@ -7007,10 +7003,10 @@ function createFieldOpsRouter(authService) {
     requireCsrf,
     requireAuth,
     requireRole("USER", "ADMIN", "EXECUTIVE", "LEAD_EXECUTIVE_MANAGER", "FIELD_EXECUTIVE"),
-    validateBody(createFieldVisitRequestSchema),
+    validateBody(import_contracts10.createFieldVisitRequestSchema),
     async (request, response) => {
       const visit = await service.createFieldVisit(
-        createFieldVisitRequestSchema.parse(request.body),
+        import_contracts10.createFieldVisitRequestSchema.parse(request.body),
         request.authUser.id,
         request.authUser.role
       );
@@ -7055,11 +7051,11 @@ function createFieldOpsRouter(authService) {
     requireCsrf,
     requireAuth,
     requireRole("FIELD_EXECUTIVE"),
-    validateBody(completeFieldVisitRequestSchema),
+    validateBody(import_contracts10.completeFieldVisitRequestSchema),
     async (request, response) => {
       const visit = await service.completeFieldVisit(
         String(request.params.id),
-        completeFieldVisitRequestSchema.parse(request.body),
+        import_contracts10.completeFieldVisitRequestSchema.parse(request.body),
         request.authUser.id
       );
       response.json({ visit });
@@ -7098,27 +7094,27 @@ function createFieldOpsRouter(authService) {
 
 // src/app.ts
 function createApp(dependencies = {}) {
-  const app2 = express();
+  const app2 = (0, import_express10.default)();
   const healthService = dependencies.healthService ?? new HealthService();
   const authModule = createAuthModule(dependencies.authService, dependencies.googleOAuth);
   app2.disable("x-powered-by");
   app2.set("etag", false);
   app2.set("trust proxy", 1);
   app2.use(
-    pinoHttp({
+    (0, import_pino_http.pinoHttp)({
       logger,
       genReqId(request, response) {
         const suppliedId = request.headers["x-request-id"];
-        const requestId = typeof suppliedId === "string" && suppliedId.length <= 128 ? suppliedId : randomUUID3();
+        const requestId = typeof suppliedId === "string" && suppliedId.length <= 128 ? suppliedId : (0, import_node_crypto6.randomUUID)();
         response.setHeader("x-request-id", requestId);
         return requestId;
       },
       customProps: (request) => ({ requestId: request.id })
     })
   );
-  app2.use(helmet());
+  app2.use((0, import_helmet.default)());
   app2.use(
-    cors({
+    (0, import_cors.default)({
       origin(origin, callback) {
         if (origin === void 0 || env.corsAllowedOrigins.includes(origin) || env.NODE_ENV === "development" && /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|172\.\d+\.\d+\.\d+)(:\d+)?$/.test(
           origin
@@ -7131,10 +7127,10 @@ function createApp(dependencies = {}) {
       credentials: true
     })
   );
-  app2.use(compression());
-  app2.use(cookieParser());
-  app2.use(express.json({ limit: "100kb" }));
-  app2.use(express.urlencoded({ extended: false, limit: "50kb" }));
+  app2.use((0, import_compression.default)());
+  app2.use((0, import_cookie_parser.default)());
+  app2.use(import_express10.default.json({ limit: "100kb" }));
+  app2.use(import_express10.default.urlencoded({ extended: false, limit: "50kb" }));
   app2.get("/", (_req, res) => {
     res.json({
       name: "LeadSphere API",
@@ -7190,7 +7186,7 @@ function createApp(dependencies = {}) {
 }
 var app = createApp();
 var app_default = app;
-export {
-  createApp,
-  app_default as default
-};
+// Annotate the CommonJS export names for ESM import in node:
+0 && (module.exports = {
+  createApp
+});
