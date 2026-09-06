@@ -3,7 +3,15 @@
   "rewrites": [
     {
       "source": "/(.*)",
-      "destination": "/src/app.ts"
+      "destination": "/api/index"
     }
-  ]
+  ],
+  "functions": {
+    "api/index.ts": {
+      "includeFiles": "package.json"
+    },
+    "src/app.ts": {
+      "includeFiles": "package.json"
+    }
+  }
 }
