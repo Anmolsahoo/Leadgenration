@@ -2834,11 +2834,6 @@ var searchQueue = new Queue(SEARCH_QUEUE_NAME, {
 });
 var enrichmentQueue = new Queue(ENRICHMENT_QUEUE_NAME, { connection });
 var exportQueue = new Queue(EXPORT_QUEUE_NAME, { connection });
-var queueEvents = [
-  new QueueEvents(SEARCH_QUEUE_NAME, { connection }),
-  new QueueEvents(ENRICHMENT_QUEUE_NAME, { connection }),
-  new QueueEvents(EXPORT_QUEUE_NAME, { connection })
-];
 
 // src/modules/searches/search-result-query.ts
 import mongoose3 from "mongoose";
