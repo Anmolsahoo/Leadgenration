@@ -779,9 +779,6 @@ var AppError = class extends Error {
     this.details = details;
     this.name = "AppError";
   }
-  statusCode;
-  code;
-  details;
 };
 
 // src/shared/middleware/validate.ts
@@ -2160,11 +2157,6 @@ var AuthService = class {
     this.tokens = tokens;
     this.configuration = configuration;
   }
-  users;
-  sessions;
-  passwords;
-  tokens;
-  configuration;
   async register(input, metadata) {
     const passwordHash = await this.passwords.hash(input.password);
     let user;
@@ -2556,7 +2548,6 @@ var HealthService = class {
   constructor(checks = defaultChecks) {
     this.checks = checks;
   }
-  checks;
   getHealth() {
     const databaseConnected = this.checks.isDatabaseConnected();
     const redisConnected = this.checks.isRedisConnected();
@@ -2637,8 +2628,6 @@ var LocationService = class {
     this.cache = cache;
     this.fetcher = fetcher;
   }
-  cache;
-  fetcher;
   async search(query) {
     const normalizedQuery = normalizeQuery(query);
     const key = `location:${env.BUSINESS_DATA_PROVIDER}:${normalizedQuery}`;
@@ -5857,7 +5846,6 @@ var ExportService = class {
   constructor(policy = new ExportPolicyService()) {
     this.policy = policy;
   }
-  policy;
   async createXlsx(userId, input) {
     if (!Types5.ObjectId.isValid(input.searchId))
       throw new AppError(404, "RESOURCE_NOT_FOUND", "Search not found.");
@@ -6445,9 +6433,6 @@ var OpenStreetMapBusinessProvider = class {
     this.fetcher = fetcher;
     this.configuration = configuration;
   }
-  cache;
-  fetcher;
-  configuration;
   name = "OPENSTREETMAP";
   async searchNearby(parameters) {
     const key = cacheKey(parameters);
@@ -6604,7 +6589,6 @@ var PlaceEnrichmentService = class {
   constructor(provider = createBusinessDataProvider()) {
     this.provider = provider;
   }
-  provider;
   async enrich(userId, searchId, providerIds) {
     if (!Types7.ObjectId.isValid(searchId))
       throw new AppError(404, "RESOURCE_NOT_FOUND", "Search not found.");
