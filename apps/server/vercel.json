@@ -8,10 +8,24 @@
   ],
   "functions": {
     "api/index.ts": {
-      "includeFiles": "{package.json,node_modules/**}"
+      "includeFiles": [
+        "package.json",
+        "node_modules/**",
+        "node_modules/@leadsphere/**",
+        "node_modules/@leadsphere/contracts/**",
+        "node_modules/@leadsphere/config/**",
+        "node_modules/@*/**"
+      ]
     },
     "src/app.ts": {
-      "includeFiles": "{package.json,node_modules/**}"
+      "includeFiles": [
+        "package.json",
+        "node_modules/**",
+        "node_modules/@leadsphere/**",
+        "node_modules/@leadsphere/contracts/**",
+        "node_modules/@leadsphere/config/**",
+        "node_modules/@*/**"
+      ]
     }
   }
 }
