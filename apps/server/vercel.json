@@ -8,10 +8,10 @@
   ],
   "functions": {
     "api/index.ts": {
-      "includeFiles": "package.json"
+      "includeFiles": "{package.json,node_modules/**}"
     },
     "src/app.ts": {
-      "includeFiles": "package.json"
+      "includeFiles": "{package.json,node_modules/**}"
     }
   }
 }
