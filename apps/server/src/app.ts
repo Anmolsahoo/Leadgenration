@@ -6,6 +6,7 @@ import express, { type Express } from 'express';
 import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 import { env } from './config/env.js';
+import { ensureMongoConnected } from './infrastructure/database/mongodb.js';
 import { logger } from './infrastructure/logging/logger.js';
 import { createAuthModule } from './modules/auth/auth.module.js';
 import type { AuthService } from './modules/auth/auth.service.js';
@@ -103,6 +104,15 @@ export function createApp(dependencies: AppDependencies = {}): Express {
     next();
   });
 
+  app.use(['/api/v1', '/health'], async (_req, _res, next) => {
+    try {
+      await ensureMongoConnected();
+      next();
+    } catch (error) {
+      next(error);
+    }
+  });
+
   app.use('/health', createHealthRouter(healthService));
   app.use('/api/v1/auth', authModule.router);
   app.use(
@@ -133,3 +143,8 @@ export function createApp(dependencies: AppDependencies = {}): Express {
 
   return app;
 }
+
+const app = createApp();
+
+export default app;
+
