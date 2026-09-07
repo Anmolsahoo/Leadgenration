@@ -104,14 +104,16 @@ export function createApp(dependencies: AppDependencies = {}): Express {
     next();
   });
 
-  app.use(['/api/v1', '/health'], async (_req, _res, next) => {
-    try {
-      await ensureMongoConnected();
-      next();
-    } catch (error) {
-      next(error);
-    }
-  });
+  if (env.NODE_ENV !== 'test' && process.env.NODE_ENV !== 'test') {
+    app.use('/api/v1', async (_req, _res, next) => {
+      try {
+        await ensureMongoConnected();
+        next();
+      } catch (error) {
+        next(error);
+      }
+    });
+  }
 
   app.use('/health', createHealthRouter(healthService));
   app.use('/api/v1/auth', authModule.router);
