@@ -353,13 +353,13 @@ export class FieldOpsService {
 
     let updated: ManagerUserDoc | null;
     try {
-      updated = (await UserModel.findOneAndUpdate(
+      updated = await UserModel.findOneAndUpdate(
         { _id: managerId, role: { $in: ['MANAGER', 'LEAD_EXECUTIVE_MANAGER'] } },
         { $set: updates },
         { new: true },
       )
         .lean()
-        .exec()) as unknown as ManagerUserDoc | null;
+        .exec();
     } catch (error: unknown) {
       const errStr = String(error);
       if (errStr.includes('employeeId')) {
@@ -922,7 +922,8 @@ export class FieldOpsService {
       );
     }
 
-    if (actorRole === 'LEAD_EXECUTIVE_MANAGER') {
+    const normRole = normalizeUserRole(actorRole);
+    if (normRole === 'MANAGER') {
       if (!executive.managerId || executive.managerId.toString() !== actorId) {
         throw new AppError(
           403,
@@ -977,17 +978,13 @@ export class FieldOpsService {
       teamId?: string;
     },
   ): Promise<FieldVisit[]> {
+    const normRole = normalizeUserRole(actorRole);
     const query: Record<string, unknown> = {};
-    if (actorRole === 'FIELD_EXECUTIVE' || actorRole === 'EXECUTIVE') {
+    if (normRole === 'MEMBER') {
       query.executiveId = new Types.ObjectId(actorId);
-    } else if (actorRole === 'USER') {
-      query.$or = [
-        { createdBy: new Types.ObjectId(actorId) },
-        { executiveId: new Types.ObjectId(actorId) },
-      ];
-    } else if (actorRole === 'LEAD_EXECUTIVE_MANAGER') {
+    } else if (normRole === 'MANAGER') {
       query.managerId = new Types.ObjectId(actorId);
-    } else if (actorRole === 'ADMIN') {
+    } else if (normRole === 'ADMIN') {
       if (filters?.managerId && isValidObjectId(filters.managerId))
         query.managerId = new Types.ObjectId(filters.managerId);
       if (filters?.teamId && isValidObjectId(filters.teamId))
@@ -1042,7 +1039,8 @@ export class FieldOpsService {
       .exec()) as unknown as VisitDoc | null;
     if (!doc) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Field visit not found.');
 
-    if (actorRole === 'FIELD_EXECUTIVE' && doc.executiveId.toString() !== actorId) {
+    const normRole = normalizeUserRole(actorRole);
+    if (normRole === 'MEMBER' && doc.executiveId.toString() !== actorId) {
       throw new AppError(
         403,
         'INSUFFICIENT_PERMISSIONS',
@@ -1050,7 +1048,7 @@ export class FieldOpsService {
       );
     }
     if (
-      actorRole === 'LEAD_EXECUTIVE_MANAGER' &&
+      normRole === 'MANAGER' &&
       (!doc.managerId || doc.managerId.toString() !== actorId)
     ) {
       throw new AppError(
@@ -1154,8 +1152,9 @@ export class FieldOpsService {
       .exec()) as unknown as VisitDoc | null;
     if (!doc) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Field visit not found.');
 
+    const normRole = normalizeUserRole(actorRole);
     if (
-      actorRole === 'LEAD_EXECUTIVE_MANAGER' &&
+      normRole === 'MANAGER' &&
       (!doc.managerId || doc.managerId.toString() !== actorId)
     ) {
       throw new AppError(
@@ -1221,8 +1220,9 @@ export class FieldOpsService {
       .lean()
       .exec()) as unknown as VisitDoc | null;
     if (!doc) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Field visit not found.');
+    const normRole = normalizeUserRole(actorRole);
     if (
-      actorRole === 'LEAD_EXECUTIVE_MANAGER' &&
+      normRole === 'MANAGER' &&
       (!doc.managerId || doc.managerId.toString() !== actorId)
     ) {
       throw new AppError(
@@ -1381,15 +1381,15 @@ export class FieldOpsService {
     actorRole: string,
     filters?: { executiveId?: string; teamId?: string },
   ): Record<string, unknown> {
+    const normRole = normalizeUserRole(actorRole);
     const query: Record<string, unknown> = {};
-    if (actorRole === 'FIELD_EXECUTIVE' || actorRole === 'EXECUTIVE')
+    if (normRole === 'MEMBER')
       query.executiveId = new Types.ObjectId(actorId);
-    else if (actorRole === 'LEAD_EXECUTIVE_MANAGER') query.managerId = new Types.ObjectId(actorId);
+    else if (normRole === 'MANAGER') query.managerId = new Types.ObjectId(actorId);
     if (
       filters?.executiveId &&
       isValidObjectId(filters.executiveId) &&
-      actorRole !== 'FIELD_EXECUTIVE' &&
-      actorRole !== 'EXECUTIVE'
+      normRole !== 'MEMBER'
     )
       query.executiveId = new Types.ObjectId(filters.executiveId);
     if (filters?.teamId && isValidObjectId(filters.teamId))
@@ -1412,15 +1412,11 @@ export class FieldOpsService {
   }
 
   public async getFieldVisitStats(actorId: string, actorRole: string): Promise<FieldVisitStats> {
+    const normRole = normalizeUserRole(actorRole);
     const query: Record<string, unknown> = {};
-    if (actorRole === 'FIELD_EXECUTIVE' || actorRole === 'EXECUTIVE')
+    if (normRole === 'MEMBER')
       query.executiveId = new Types.ObjectId(actorId);
-    else if (actorRole === 'USER')
-      query.$or = [
-        { createdBy: new Types.ObjectId(actorId) },
-        { executiveId: new Types.ObjectId(actorId) },
-      ];
-    else if (actorRole === 'LEAD_EXECUTIVE_MANAGER') query.managerId = new Types.ObjectId(actorId);
+    else if (normRole === 'MANAGER') query.managerId = new Types.ObjectId(actorId);
 
     const now = new Date();
     const y = now.getFullYear();

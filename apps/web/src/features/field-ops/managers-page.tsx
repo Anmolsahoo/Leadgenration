@@ -415,7 +415,7 @@ export function ManagersPage() {
     mutationFn: (id: string) => disableManager(id),
     onSuccess: (data) => {
       toast.success('Manager Suspended', `${data.displayName} has been disabled.`);
-      queryClient.invalidateQueries({ queryKey: ['managers'] });
+      void queryClient.invalidateQueries({ queryKey: ['managers'] });
     },
     onError: (err) => {
       toast.error('Action Failed', err instanceof Error ? err.message : 'Could not disable manager.');
@@ -556,7 +556,9 @@ export function ManagersPage() {
         <EditManagerModal
           manager={editingManager}
           onClose={() => setEditingManager(null)}
-          onUpdated={() => queryClient.invalidateQueries({ queryKey: ['managers'] })}
+          onUpdated={() => {
+            void queryClient.invalidateQueries({ queryKey: ['managers'] });
+          }}
         />
       )}
 

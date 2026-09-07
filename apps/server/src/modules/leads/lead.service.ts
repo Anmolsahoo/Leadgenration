@@ -101,13 +101,15 @@ export class LeadService {
     let assignedPerson: string | null = null;
     let assignedManagerId: Types.ObjectId | null = null;
 
-    if (role === 'FIELD_EXECUTIVE' || role === 'EXECUTIVE') {
+    const normRole = normalizeUserRole(role);
+
+    if (normRole === 'MEMBER') {
       assignedToUserId = new Types.ObjectId(userId);
       assignedPerson = creator.displayName;
       if (creator.managerId) {
         assignedManagerId = new Types.ObjectId(creator.managerId.toString());
       }
-    } else if (role === 'LEAD_EXECUTIVE_MANAGER') {
+    } else if (normRole === 'MANAGER') {
       assignedManagerId = new Types.ObjectId(userId);
       if (input.assignedToUserId && Types.ObjectId.isValid(input.assignedToUserId)) {
         const subExec = await UserModel.findOne({
@@ -128,13 +130,14 @@ export class LeadService {
         assignedToUserId = new Types.ObjectId(userId);
         assignedPerson = creator.displayName;
       }
-    } else if (role === 'ADMIN') {
+    } else if (normRole === 'ADMIN') {
       if (input.assignedToUserId && Types.ObjectId.isValid(input.assignedToUserId)) {
         const target = await UserModel.findById(input.assignedToUserId).lean().exec();
         if (target) {
           assignedToUserId = new Types.ObjectId(target._id.toString());
           assignedPerson = target.displayName;
-          if (target.role === 'LEAD_EXECUTIVE_MANAGER') {
+          const targetRole = normalizeUserRole(target.role);
+          if (targetRole === 'MANAGER') {
             assignedManagerId = new Types.ObjectId(target._id.toString());
           } else if (target.managerId) {
             assignedManagerId = new Types.ObjectId(target.managerId.toString());
@@ -188,8 +191,9 @@ export class LeadService {
     if (!Types.ObjectId.isValid(input.searchId))
       throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Search not found.');
     const user = await UserModel.findById(userId).lean().exec();
+    const userRole = normalizeUserRole(user?.role || 'MEMBER');
     const ownsSearch =
-      user?.role === 'ADMIN' || user?.role === 'LEAD_EXECUTIVE_MANAGER'
+      userRole === 'ADMIN' || userRole === 'MANAGER'
         ? await SearchModel.exists({ _id: input.searchId })
         : await SearchModel.exists({ _id: input.searchId, userId: new Types.ObjectId(userId) });
     if (!ownsSearch) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Search not found.');
@@ -209,7 +213,7 @@ export class LeadService {
       throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Business result not found in this search.');
     }
 
-    const isManager = user?.role === 'LEAD_EXECUTIVE_MANAGER';
+    const isManager = userRole === 'MANAGER';
 
     const document = await SavedLeadModel.findOneAndUpdate(
       {
@@ -508,9 +512,10 @@ export class LeadService {
           ? new Types.ObjectId(input.assignedManagerId)
           : null;
 
+    const normRole = normalizeUserRole(role);
     const isCompletionUpdate =
       input.stage === 'WON' || input.status === 'WON' || input.status === 'CLOSED';
-    if (isCompletionUpdate && (role === 'FIELD_EXECUTIVE' || role === 'EXECUTIVE')) {
+    if (isCompletionUpdate && normRole === 'MEMBER') {
       if (lead.assignedManagerId) {
         values.approvalStatus = 'PENDING_APPROVAL';
       }
@@ -528,7 +533,7 @@ export class LeadService {
 
     if (
       isCompletionUpdate &&
-      (role === 'FIELD_EXECUTIVE' || role === 'EXECUTIVE') &&
+      normRole === 'MEMBER' &&
       lead.assignedManagerId
     ) {
       await LeadActivityModel.create({
@@ -765,20 +770,23 @@ export class LeadService {
 
     const manager = await UserModel.findById(managerUserId).lean().exec();
 
-    if (role !== 'ADMIN' && role !== 'LEAD_EXECUTIVE_MANAGER') {
+    const normRole = normalizeUserRole(role);
+    if (normRole !== 'ADMIN' && normRole !== 'MANAGER') {
       throw new AppError(403, 'FORBIDDEN', 'Only managers or admins can approve lead work.');
     }
 
-    if (role === 'LEAD_EXECUTIVE_MANAGER') {
-      const subExecutives = await UserModel.find({ managerId: new Types.ObjectId(managerUserId) })
-        .select('_id')
-        .lean()
-        .exec();
-      const subExecIds = new Set(subExecutives.map((e) => e._id.toString()));
+    if (normRole === 'MANAGER') {
+      const [teamUserIds, teamIds] = await Promise.all([
+        this.getManagerTeamUserIds(managerUserId),
+        this.getManagerTeamIds(managerUserId),
+      ]);
+      const subExecIds = new Set(teamUserIds.map((id) => id.toString()));
+      const teamIdSet = new Set(teamIds.map((id) => id.toString()));
       const isLeadManager =
         lead.assignedManagerId?.toString() === managerUserId ||
         lead.assignedToUserId?.toString() === managerUserId ||
-        (lead.assignedToUserId && subExecIds.has(lead.assignedToUserId.toString()));
+        (lead.assignedToUserId && subExecIds.has(lead.assignedToUserId.toString())) ||
+        (lead.teamId && teamIdSet.has(lead.teamId.toString()));
       if (!isLeadManager) {
         throw new AppError(403, 'FORBIDDEN', 'You can only approve work for your team.');
       }
@@ -820,12 +828,30 @@ export class LeadService {
 
     const manager = await UserModel.findById(managerUserId).lean().exec();
 
-    if (role !== 'ADMIN' && role !== 'LEAD_EXECUTIVE_MANAGER') {
+    const normRole = normalizeUserRole(role);
+    if (normRole !== 'ADMIN' && normRole !== 'MANAGER') {
       throw new AppError(
         403,
         'FORBIDDEN',
         'Only managers or admins can reject/request revision on work.',
       );
+    }
+
+    if (normRole === 'MANAGER') {
+      const [teamUserIds, teamIds] = await Promise.all([
+        this.getManagerTeamUserIds(managerUserId),
+        this.getManagerTeamIds(managerUserId),
+      ]);
+      const subExecIds = new Set(teamUserIds.map((id) => id.toString()));
+      const teamIdSet = new Set(teamIds.map((id) => id.toString()));
+      const isLeadManager =
+        lead.assignedManagerId?.toString() === managerUserId ||
+        lead.assignedToUserId?.toString() === managerUserId ||
+        (lead.assignedToUserId && subExecIds.has(lead.assignedToUserId.toString())) ||
+        (lead.teamId && teamIdSet.has(lead.teamId.toString()));
+      if (!isLeadManager) {
+        throw new AppError(403, 'FORBIDDEN', 'You can only review work for your team.');
+      }
     }
 
     await SavedLeadModel.findByIdAndUpdate(leadId, {
@@ -1023,22 +1049,19 @@ export class LeadService {
     leadId?: string,
     filters?: { executiveId?: string; type?: string; limit?: number },
   ): Promise<LeadActivity[]> {
+    const normRole = normalizeUserRole(role);
     const query: Record<string, unknown> = {};
 
     if (leadId) {
       this.assertValidId(leadId);
       await this.findLeadWithAuth(userId, role, leadId);
       query.leadId = new Types.ObjectId(leadId);
-    } else if (role === 'LEAD_EXECUTIVE_MANAGER') {
-      const subExecutives = await UserModel.find({ managerId: new Types.ObjectId(userId) })
-        .select('_id')
-        .lean()
-        .exec();
-      const teamUserIds = [new Types.ObjectId(userId), ...subExecutives.map((e) => e._id)];
+    } else if (normRole === 'MANAGER') {
+      const teamUserIds = await this.getManagerTeamUserIds(userId);
       query.userId = { $in: teamUserIds };
-    } else if (role === 'FIELD_EXECUTIVE' || role === 'EXECUTIVE') {
+    } else if (normRole === 'MEMBER') {
       query.userId = new Types.ObjectId(userId);
-    } else if (role !== 'ADMIN') {
+    } else if (normRole !== 'ADMIN') {
       query.userId = new Types.ObjectId(userId);
     }
 
@@ -1115,22 +1138,19 @@ export class LeadService {
     leadId?: string,
     filters?: { executiveId?: string; outcome?: string },
   ): Promise<LeadVisit[]> {
+    const normRole = normalizeUserRole(role);
     const query: Record<string, unknown> = {};
 
     if (leadId) {
       this.assertValidId(leadId);
       await this.findLeadWithAuth(userId, role, leadId);
       query.leadId = new Types.ObjectId(leadId);
-    } else if (role === 'LEAD_EXECUTIVE_MANAGER') {
-      const subExecutives = await UserModel.find({ managerId: new Types.ObjectId(userId) })
-        .select('_id')
-        .lean()
-        .exec();
-      const teamUserIds = [new Types.ObjectId(userId), ...subExecutives.map((e) => e._id)];
+    } else if (normRole === 'MANAGER') {
+      const teamUserIds = await this.getManagerTeamUserIds(userId);
       query.executiveUserId = { $in: teamUserIds };
-    } else if (role === 'FIELD_EXECUTIVE' || role === 'EXECUTIVE') {
+    } else if (normRole === 'MEMBER') {
       query.executiveUserId = new Types.ObjectId(userId);
-    } else if (role !== 'ADMIN') {
+    } else if (normRole !== 'ADMIN') {
       query.executiveUserId = new Types.ObjectId(userId);
     }
 
@@ -1265,22 +1285,19 @@ export class LeadService {
     const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
 
+    const normRole = normalizeUserRole(role);
     const query: Record<string, unknown> = {};
 
     if (leadId && Types.ObjectId.isValid(leadId)) {
       query.leadId = new Types.ObjectId(leadId);
     }
 
-    if (role === 'LEAD_EXECUTIVE_MANAGER') {
-      const subExecutives = await UserModel.find({ managerId: new Types.ObjectId(userId) })
-        .select('_id')
-        .lean()
-        .exec();
-      const teamUserIds = [new Types.ObjectId(userId), ...subExecutives.map((e) => e._id)];
+    if (normRole === 'MANAGER') {
+      const teamUserIds = await this.getManagerTeamUserIds(userId);
       query.assignedToUserId = { $in: teamUserIds };
-    } else if (role === 'FIELD_EXECUTIVE' || role === 'EXECUTIVE') {
+    } else if (normRole === 'MEMBER') {
       query.assignedToUserId = new Types.ObjectId(userId);
-    } else if (role !== 'ADMIN') {
+    } else if (normRole !== 'ADMIN') {
       query.assignedToUserId = new Types.ObjectId(userId);
     }
 
@@ -1423,9 +1440,9 @@ export class LeadService {
     input: UpdateLeadFollowUpRequest,
   ): Promise<LeadFollowUp> {
     this.assertValidId(followUpId);
-
+    const normRole = normalizeUserRole(role);
     const query: Record<string, unknown> = { _id: followUpId };
-    if (role === 'EXECUTIVE') query.assignedToUserId = new Types.ObjectId(userId);
+    if (normRole === 'MEMBER') query.assignedToUserId = new Types.ObjectId(userId);
 
     const updateSet: Record<string, unknown> = {};
     if (input.dueAt) updateSet.dueAt = new Date(input.dueAt);
@@ -1488,8 +1505,9 @@ export class LeadService {
 
   public async completeFollowUp(userId: string, role: string, followUpId: string): Promise<void> {
     this.assertValidId(followUpId);
+    const normRole = normalizeUserRole(role);
     const query: Record<string, unknown> = { _id: followUpId };
-    if (role === 'EXECUTIVE') query.assignedToUserId = new Types.ObjectId(userId);
+    if (normRole === 'MEMBER') query.assignedToUserId = new Types.ObjectId(userId);
 
     const followUp = await LeadFollowUpModel.findOneAndUpdate(
       query,
@@ -1510,8 +1528,9 @@ export class LeadService {
 
   public async cancelFollowUp(userId: string, role: string, followUpId: string): Promise<void> {
     this.assertValidId(followUpId);
+    const normRole = normalizeUserRole(role);
     const query: Record<string, unknown> = { _id: followUpId };
-    if (role === 'EXECUTIVE') query.assignedToUserId = new Types.ObjectId(userId);
+    if (normRole === 'MEMBER') query.assignedToUserId = new Types.ObjectId(userId);
 
     const followUp = await LeadFollowUpModel.findOneAndUpdate(
       query,
@@ -1535,15 +1554,16 @@ export class LeadService {
     role: string,
     filters?: { leadId?: string; status?: string; assignedToUserId?: string },
   ): Promise<WorkAssignment[]> {
+    const normRole = normalizeUserRole(role);
     const query: Record<string, unknown> = {};
     if (filters?.leadId) this.assertValidId(filters.leadId);
-    if (role === 'LEAD_EXECUTIVE_MANAGER') query.managerId = new Types.ObjectId(userId);
-    else if (role === 'FIELD_EXECUTIVE' || role === 'EXECUTIVE')
+    if (normRole === 'MANAGER') query.managerId = new Types.ObjectId(userId);
+    else if (normRole === 'MEMBER')
       query.assignedToUserId = new Types.ObjectId(userId);
-    else if (role !== 'ADMIN') throw new AppError(403, 'FORBIDDEN', 'Access denied.');
+    else if (normRole !== 'ADMIN') throw new AppError(403, 'FORBIDDEN', 'Access denied.');
     if (filters?.leadId) query.leadId = new Types.ObjectId(filters.leadId);
     if (filters?.status) query.status = filters.status;
-    if (filters?.assignedToUserId && role !== 'FIELD_EXECUTIVE' && role !== 'EXECUTIVE') {
+    if (filters?.assignedToUserId && normRole !== 'MEMBER') {
       this.assertValidId(filters.assignedToUserId);
       query.assignedToUserId = new Types.ObjectId(filters.assignedToUserId);
     }
@@ -1583,21 +1603,22 @@ export class LeadService {
     role: string,
     input: CreateWorkAssignmentRequest,
   ): Promise<WorkAssignment> {
-    if (role !== 'LEAD_EXECUTIVE_MANAGER' && role !== 'ADMIN')
+    const normRole = normalizeUserRole(role);
+    if (normRole !== 'MANAGER' && normRole !== 'ADMIN')
       throw new AppError(403, 'FORBIDDEN', 'Only a Manager can assign team work.');
     this.assertValidId(input.leadId);
     this.assertValidId(input.assignedToUserId);
     const lead = await this.findLeadWithAuth(userId, role, input.leadId);
     const target = await UserModel.findOne({
       _id: new Types.ObjectId(input.assignedToUserId),
-      role: 'FIELD_EXECUTIVE',
+      role: { $in: ['FIELD_EXECUTIVE', 'EXECUTIVE', 'MEMBER', 'USER'] },
       status: 'ACTIVE',
     })
       .lean()
       .exec();
     if (!target) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Active Sub-Executive not found.');
     const managerId =
-      role === 'LEAD_EXECUTIVE_MANAGER' ? new Types.ObjectId(userId) : lead.assignedManagerId;
+      normRole === 'MANAGER' ? new Types.ObjectId(userId) : lead.assignedManagerId;
     if (!managerId)
       throw new AppError(409, 'INVALID_STATE', 'Lead must have a Manager before work is assigned.');
     if (target.managerId?.toString() !== managerId.toString())
@@ -1657,11 +1678,12 @@ export class LeadService {
     this.assertValidId(id);
     const doc = await WorkAssignmentModel.findById(id).lean().exec();
     if (!doc) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Work assignment not found.');
-    const isManager = role === 'LEAD_EXECUTIVE_MANAGER' && doc.managerId.toString() === userId;
+    const normRole = normalizeUserRole(role);
+    const isManager = (normRole === 'MANAGER' && doc.managerId.toString() === userId) || normRole === 'ADMIN';
     const isAssignee =
-      (role === 'FIELD_EXECUTIVE' || role === 'EXECUTIVE') &&
+      normRole === 'MEMBER' &&
       doc.assignedToUserId.toString() === userId;
-    if (role !== 'ADMIN' && !isManager && !isAssignee)
+    if (normRole !== 'ADMIN' && !isManager && !isAssignee)
       throw new AppError(403, 'FORBIDDEN', 'You cannot update this work assignment.');
     const set: Record<string, unknown> = {};
     if (input.status) {
@@ -1679,7 +1701,7 @@ export class LeadService {
       this.assertValidId(input.assignedToUserId);
       const target = await UserModel.findOne({
         _id: input.assignedToUserId,
-        role: 'FIELD_EXECUTIVE',
+        role: { $in: ['FIELD_EXECUTIVE', 'EXECUTIVE', 'MEMBER', 'USER'] },
         status: 'ACTIVE',
         managerId: doc.managerId,
       })
@@ -1777,31 +1799,38 @@ export class LeadService {
     const scopeQuery: Record<string, unknown> = {};
     const validUserId = userId && Types.ObjectId.isValid(userId) ? new Types.ObjectId(userId) : null;
     let teamUserIds: Types.ObjectId[] = [];
+    const normRole = normalizeUserRole(role);
 
-    if (role === 'LEAD_EXECUTIVE_MANAGER') {
-      let subExecutives: Array<{ _id: Types.ObjectId }> = [];
-      if (validUserId) {
-        subExecutives = await UserModel.find({ managerId: validUserId })
-          .select('_id')
-          .lean()
-          .exec();
-      }
-      teamUserIds = validUserId ? [validUserId, ...subExecutives.map((e) => e._id)] : subExecutives.map((e) => e._id);
-      if (teamUserIds.length > 0) {
-        scopeQuery.$or = [
-          { userId: { $in: teamUserIds } },
-          { assignedToUserId: { $in: teamUserIds } },
-          { assignedToUserId: null },
-        ];
-      }
-    } else if (role === 'FIELD_EXECUTIVE' || role === 'EXECUTIVE') {
+    if (normRole === 'MANAGER') {
+      const [subExecutives, managerTeams] = await Promise.all([
+        validUserId
+          ? UserModel.find({ managerId: validUserId }).select('_id').lean().exec()
+          : [],
+        validUserId
+          ? FieldOpsTeamModel.find({ managerId: validUserId }).select('_id').lean().exec()
+          : [],
+      ]);
+      const subExecIds = subExecutives.map((e) => e._id);
+      teamUserIds = validUserId ? [validUserId, ...subExecIds] : subExecIds;
+      const teamIds = managerTeams.map((t) => t._id);
+
+      scopeQuery.$or = [
+        { userId: { $in: teamUserIds } },
+        { assignedToUserId: { $in: teamUserIds } },
+        { assignedManagerId: validUserId },
+        { teamId: { $in: teamIds } },
+        { 'supportingExecutives.userId': { $in: teamUserIds } },
+        { assignedToUserId: null },
+      ];
+    } else if (normRole === 'MEMBER') {
       if (validUserId) {
         scopeQuery.$or = [
           { assignedToUserId: validUserId },
+          { 'supportingExecutives.userId': validUserId },
           { userId: validUserId },
         ];
       }
-    } else if (role !== 'ADMIN') {
+    } else if (normRole !== 'ADMIN') {
       if (validUserId) {
         scopeQuery.userId = validUserId;
       }
@@ -1833,24 +1862,34 @@ export class LeadService {
         SavedLeadModel.countDocuments({
           ...scopeQuery,
           status: mongoose.trusted({
-            $in: ['NEW', 'CONTACTED', 'INTERESTED', 'FOLLOW_UP', 'PROPOSAL', 'OPEN', 'ACTIVE'],
+            $in: [
+              'NEW',
+              'CONTACTED',
+              'INTERESTED',
+              'FOLLOW_UP',
+              'QUALIFIED',
+              'CONVERTED',
+              'PROPOSAL',
+              'OPEN',
+              'ACTIVE',
+            ],
           }),
         }).exec(),
         SavedLeadModel.countDocuments({ ...scopeQuery, status: 'WON' }).exec(),
         SavedLeadModel.countDocuments({ ...scopeQuery, status: 'LOST' }).exec(),
         LeadFollowUpModel.countDocuments({
-          ...(role === 'FIELD_EXECUTIVE' || role === 'EXECUTIVE'
+          ...(normRole === 'MEMBER'
             ? (validUserId ? { assignedToUserId: validUserId } : {})
-            : role === 'LEAD_EXECUTIVE_MANAGER'
+            : normRole === 'MANAGER'
               ? (teamUserIds.length > 0 ? { assignedToUserId: { $in: teamUserIds } } : {})
               : {}),
           status: 'PENDING',
           dueAt: { $gte: startOfToday, $lte: endOfToday },
         }).exec(),
         LeadFollowUpModel.countDocuments({
-          ...(role === 'FIELD_EXECUTIVE' || role === 'EXECUTIVE'
+          ...(normRole === 'MEMBER'
             ? (validUserId ? { assignedToUserId: validUserId } : {})
-            : role === 'LEAD_EXECUTIVE_MANAGER'
+            : normRole === 'MANAGER'
               ? (teamUserIds.length > 0 ? { assignedToUserId: { $in: teamUserIds } } : {})
               : {}),
           status: 'PENDING',
@@ -1888,7 +1927,8 @@ export class LeadService {
         leadsByStage,
         leadsByPriority,
       };
-    } catch {
+    } catch (err) {
+      console.error('[LeadService.getOverviewStats] Error calculating stats:', err);
       return {
         totalLeads: 0,
         unassignedLeads: 0,
@@ -1905,15 +1945,18 @@ export class LeadService {
   }
 
   public async getPerformance(userId?: string, role?: string): Promise<LeadPerformanceStats[]> {
+    const normRole = role ? normalizeUserRole(role) : undefined;
     let userQuery: Record<string, unknown> = {
-      role: mongoose.trusted({ $in: ['EXECUTIVE', 'FIELD_EXECUTIVE', 'ADMIN'] }),
+      role: mongoose.trusted({
+        $in: ['MEMBER', 'FIELD_EXECUTIVE', 'EXECUTIVE', 'MANAGER', 'LEAD_EXECUTIVE_MANAGER', 'ADMIN'],
+      }),
       status: 'ACTIVE',
     };
 
-    if (role === 'LEAD_EXECUTIVE_MANAGER' && userId && Types.ObjectId.isValid(userId)) {
+    if (normRole === 'MANAGER' && userId && Types.ObjectId.isValid(userId)) {
       userQuery = {
         managerId: new Types.ObjectId(userId),
-        role: 'FIELD_EXECUTIVE',
+        role: mongoose.trusted({ $in: ['MEMBER', 'FIELD_EXECUTIVE', 'EXECUTIVE'] }),
         status: 'ACTIVE',
       };
     }
@@ -1942,7 +1985,17 @@ export class LeadService {
           SavedLeadModel.countDocuments({
             assignedToUserId: execId,
             status: mongoose.trusted({
-              $in: ['NEW', 'CONTACTED', 'INTERESTED', 'FOLLOW_UP', 'PROPOSAL', 'OPEN', 'ACTIVE'],
+              $in: [
+                'NEW',
+                'CONTACTED',
+                'INTERESTED',
+                'FOLLOW_UP',
+                'QUALIFIED',
+                'CONVERTED',
+                'PROPOSAL',
+                'OPEN',
+                'ACTIVE',
+              ],
             }),
           }).exec(),
           SavedLeadModel.countDocuments({
@@ -2002,12 +2055,21 @@ export class LeadService {
     Array<{ id: string; displayName: string; email: string; role: string; activeLeads: number }>
   > {
     const userQuery: Record<string, unknown> = { status: 'ACTIVE' };
-    if (actorRole === 'LEAD_EXECUTIVE_MANAGER' && actorId && Types.ObjectId.isValid(actorId)) {
-      userQuery.role = 'FIELD_EXECUTIVE';
+    const normRole = actorRole ? normalizeUserRole(actorRole) : undefined;
+
+    if (normRole === 'MANAGER' && actorId && Types.ObjectId.isValid(actorId)) {
+      userQuery.role = mongoose.trusted({ $in: ['MEMBER', 'FIELD_EXECUTIVE', 'EXECUTIVE'] });
       userQuery.managerId = new Types.ObjectId(actorId);
     } else {
       userQuery.role = mongoose.trusted({
-        $in: ['EXECUTIVE', 'FIELD_EXECUTIVE', 'LEAD_EXECUTIVE_MANAGER', 'ADMIN'],
+        $in: [
+          'MEMBER',
+          'FIELD_EXECUTIVE',
+          'EXECUTIVE',
+          'MANAGER',
+          'LEAD_EXECUTIVE_MANAGER',
+          'ADMIN',
+        ],
       });
     }
 
@@ -2063,7 +2125,9 @@ export class LeadService {
   public async delete(userId: string, id: string): Promise<void> {
     const lead = await SavedLeadModel.findOne({ _id: id }).lean().exec();
     if (!lead) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Saved lead not found.');
-    if (lead.userId.toString() !== userId)
+    const user = await UserModel.findById(userId).lean().exec();
+    const normRole = normalizeUserRole(user?.role || 'MEMBER');
+    if (normRole !== 'ADMIN' && lead.userId.toString() !== userId)
       throw new AppError(403, 'INSUFFICIENT_PERMISSIONS', 'Cannot delete this lead.');
 
     await Promise.all([
@@ -2135,14 +2199,8 @@ export class LeadService {
 
   private async assertLead(userId: string, id: string): Promise<void> {
     this.assertValidId(id);
-    const lead = await SavedLeadModel.findOne({ _id: id }).lean().exec();
-    if (!lead) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Saved lead not found.');
     const user = await UserModel.findById(userId).lean().exec();
-    if (user?.role === 'ADMIN') return;
-    if (lead.userId.toString() === userId) return;
-    if (lead.assignedToUserId && lead.assignedToUserId.toString() === userId) return;
-    if (lead.assignedManagerId && lead.assignedManagerId.toString() === userId) return;
-    throw new AppError(403, 'INSUFFICIENT_PERMISSIONS', 'Access denied.');
+    await this.findLeadWithAuth(userId, user?.role || 'MEMBER', id);
   }
 
   private assertValidId(id: string): void {
@@ -2247,5 +2305,30 @@ export class LeadService {
               ? ((lead as { updatedAt?: Date }).updatedAt as Date).toISOString()
               : new Date().toISOString(),
     };
+  }
+
+  private async getManagerTeamIds(managerUserId: string): Promise<Types.ObjectId[]> {
+    const teams = await FieldOpsTeamModel.find({ managerId: new Types.ObjectId(managerUserId) })
+      .select('_id')
+      .lean()
+      .exec();
+    return teams.map((t) => t._id);
+  }
+
+  private async getManagerTeamUserIds(managerUserId: string): Promise<Types.ObjectId[]> {
+    const managerId = new Types.ObjectId(managerUserId);
+    const teamIds = await this.getManagerTeamIds(managerUserId);
+    const users = await UserModel.find({
+      $or: [
+        { managerId },
+        { teamId: { $in: teamIds } },
+      ],
+    })
+      .select('_id')
+      .lean()
+      .exec();
+    const idSet = new Set<string>([managerUserId]);
+    users.forEach((u) => idSet.add(u._id.toString()));
+    return Array.from(idSet).map((id) => new Types.ObjectId(id));
   }
 }

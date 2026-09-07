@@ -26,12 +26,13 @@ import {
   Users,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import type {
-  LeadFollowUp,
-  LeadPriority,
-  LeadStage,
-  LeadStatus,
-  SavedLead,
+import {
+  normalizeUserRole,
+  type LeadFollowUp,
+  type LeadPriority,
+  type LeadStage,
+  type LeadStatus,
+  type SavedLead,
 } from '@leadsphere/contracts';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -222,9 +223,10 @@ export function SavedLeadsPage() {
   const authQuery = useCurrentUser();
   const user = authQuery.data?.user;
   const role = user?.role ?? 'USER';
-  const isAdmin = role === 'ADMIN';
-  const isManager = role === 'LEAD_EXECUTIVE_MANAGER';
-  const isExecutive = role === 'EXECUTIVE' || role === 'FIELD_EXECUTIVE';
+  const normRole = normalizeUserRole(role);
+  const isAdmin = normRole === 'ADMIN';
+  const isManager = normRole === 'MANAGER';
+  const isExecutive = normRole === 'MEMBER';
   const canAssign = isAdmin || isManager;
 
   const [activeTab, setActiveTab] = useState<

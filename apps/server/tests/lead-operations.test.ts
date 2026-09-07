@@ -6,6 +6,8 @@ import {
   leadStageSchema,
   leadStatusSchema,
   leadVisitOutcomeSchema,
+  assignLeadRequestSchema,
+  addSupportingExecutiveRequestSchema,
 } from '@leadsphere/contracts';
 
 describe('Lead Operations contracts and schema validation', () => {
@@ -25,8 +27,6 @@ describe('Lead Operations contracts and schema validation', () => {
   });
 
   it('validates Phase 2 team and supporting executive schemas', () => {
-    const { assignLeadRequestSchema, addSupportingExecutiveRequestSchema } = require('@leadsphere/contracts');
-
     const assignPayload = assignLeadRequestSchema.parse({
       executiveUserId: 'user-123',
       teamId: 'team-456',
