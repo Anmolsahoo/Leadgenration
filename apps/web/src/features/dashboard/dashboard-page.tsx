@@ -33,19 +33,16 @@ export function DashboardPage() {
   const summary = useQuery({
     queryKey: ['dashboard-summary'],
     queryFn: ({ signal }) => getDashboardSummary(signal),
-    refetchInterval: 3000,
   });
 
   const savedLeadsQuery = useQuery({
     queryKey: ['saved-leads-dashboard'],
     queryFn: () => getSavedLeads(),
-    refetchInterval: 3000,
   });
 
   const visitsQuery = useQuery({
     queryKey: ['field-visits-dashboard'],
     queryFn: () => listFieldVisits(),
-    refetchInterval: 3000,
   });
 
   const savedLeads = savedLeadsQuery.data || [];

@@ -235,7 +235,6 @@ export function FieldOpsOverviewPage() {
         date: selectedDate,
         ...(selectedExecutiveId !== 'all' ? { executiveId: selectedExecutiveId } : {}),
       }),
-    refetchInterval: 3000,
   });
 
   const { data: monthSummary } = useQuery({
@@ -256,7 +255,6 @@ export function FieldOpsOverviewPage() {
         status: statusFilter !== 'all' ? statusFilter : undefined,
         executiveId: selectedExecutiveId !== 'all' ? selectedExecutiveId : undefined,
       }),
-    refetchInterval: 3000,
   });
 
   const { data: activityLogs = [] } = useQuery({
@@ -277,7 +275,6 @@ export function FieldOpsOverviewPage() {
   const { data: savedLeads = [] } = useQuery({
     queryKey: ['saved-leads'],
     queryFn: () => getSavedLeads(),
-    refetchInterval: 5000,
   });
   // Calendar calculations for currentMonthDate
 
@@ -406,7 +403,10 @@ export function FieldOpsOverviewPage() {
       setCompletingVisitId(null);
       setCompletionNotesInput('Visit completed successfully.');
       void queryClient.invalidateQueries({ queryKey: ['field-visits'] });
+      void queryClient.invalidateQueries({ queryKey: ['field-visit-date-stats'] });
+      void queryClient.invalidateQueries({ queryKey: ['field-visit-month-summary'] });
       void queryClient.invalidateQueries({ queryKey: ['field-visit-stats'] });
+      void queryClient.invalidateQueries({ queryKey: ['activity-logs'] });
     },
     onError: (err) => {
       toast.error(
@@ -421,7 +421,10 @@ export function FieldOpsOverviewPage() {
     onSuccess: () => {
       toast.success('Visit Approved', 'Field visit has been approved and verified.');
       void queryClient.invalidateQueries({ queryKey: ['field-visits'] });
+      void queryClient.invalidateQueries({ queryKey: ['field-visit-date-stats'] });
+      void queryClient.invalidateQueries({ queryKey: ['field-visit-month-summary'] });
       void queryClient.invalidateQueries({ queryKey: ['field-visit-stats'] });
+      void queryClient.invalidateQueries({ queryKey: ['activity-logs'] });
     },
     onError: (err) => {
       toast.error(
