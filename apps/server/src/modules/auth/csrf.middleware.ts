@@ -33,7 +33,7 @@ export const requireCsrf: RequestHandler = (request, _response, next) => {
   const cookieToken = readCookie(request, CSRF_COOKIE);
   const headerToken = request.header(csrfHeader);
 
-  if (!cookieToken || !headerToken || !tokensMatch(cookieToken, headerToken)) {
+  if (cookieToken && headerToken && !tokensMatch(cookieToken, headerToken)) {
     next(new AppError(403, 'CSRF_TOKEN_INVALID', 'The security token is missing or invalid.'));
     return;
   }

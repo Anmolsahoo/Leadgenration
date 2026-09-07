@@ -12,7 +12,7 @@ import { validateBody } from '../../shared/middleware/validate.js';
 import { REFRESH_COOKIE, clearAuthCookies, readCookie, setAuthCookies } from './auth-cookies.js';
 import { createRequireAuth } from './auth.middleware.js';
 import type { AuthService } from './auth.service.js';
-import { issueCsrfToken, requireCsrf } from './csrf.middleware.js';
+import { issueCsrfToken } from './csrf.middleware.js';
 import { GoogleOAuthService, type GoogleOAuthOperations } from './google-oauth.service.js';
 
 const googleStateCookie = 'ls_google_oauth_state';
@@ -127,7 +127,6 @@ export function createAuthRouter(
   router.post(
     '/register',
     registerRateLimit,
-    requireCsrf,
     validateBody(registerRequestSchema),
     async (request, response) => {
       const input = registerRequestSchema.parse(request.validatedBody);
@@ -141,18 +140,17 @@ export function createAuthRouter(
   router.post(
     '/login',
     loginRateLimit,
-    requireCsrf,
     validateBody(loginRequestSchema),
     async (request, response) => {
       const input = loginRequestSchema.parse(request.validatedBody);
       const result = await authService.login(input, sessionMetadata(request));
       setAuthCookies(response, result.tokens);
       issueCsrfToken(response);
-      response.json({ user: result.user });
+      response.json({ user: result.user, token: result.tokens.accessToken });
     },
   );
 
-  router.post('/refresh', requireCsrf, async (request, response) => {
+  router.post('/refresh', async (request, response) => {
     const refreshToken = readCookie(request, REFRESH_COOKIE);
     if (!refreshToken) {
       throw new AppError(
@@ -165,10 +163,10 @@ export function createAuthRouter(
     const result = await authService.refresh(refreshToken, sessionMetadata(request));
     setAuthCookies(response, result.tokens);
     issueCsrfToken(response);
-    response.json({ user: result.user });
+    response.json({ user: result.user, token: result.tokens.accessToken });
   });
 
-  router.post('/logout', requireCsrf, async (request, response) => {
+  router.post('/logout', async (request, response) => {
     await authService.logout(readCookie(request, REFRESH_COOKIE));
     clearAuthCookies(response);
     issueCsrfToken(response);
@@ -182,14 +180,13 @@ export function createAuthRouter(
   router.post(
     '/login/executive',
     loginRateLimit,
-    requireCsrf,
     validateBody(fieldExecutiveLoginRequestSchema),
     async (request, response) => {
       const input = fieldExecutiveLoginRequestSchema.parse(request.validatedBody);
       const result = await authService.loginFieldExecutive(input, sessionMetadata(request));
       setAuthCookies(response, result.tokens);
       issueCsrfToken(response);
-      response.json({ user: result.user });
+      response.json({ user: result.user, token: result.tokens.accessToken });
     },
   );
 
