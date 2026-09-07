@@ -2,6 +2,7 @@
   "name": "leadsphere",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "packageManager": "pnpm@10.13.1",
   "engines": {
     "node": ">=22.0.0",
@@ -13,6 +14,7 @@
     "dev:web": "pnpm --filter @leadsphere/web dev",
     "dev:server": "pnpm --filter @leadsphere/server dev",
     "dev:worker": "pnpm --filter @leadsphere/server dev:worker",
+    "start:server": "pnpm --filter @leadsphere/server start",
     "typecheck": "turbo run typecheck",
     "lint": "turbo run build && eslint .",
     "format": "prettier --write .",

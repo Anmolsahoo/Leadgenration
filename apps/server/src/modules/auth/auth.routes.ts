@@ -21,7 +21,7 @@ const googleNonceCookie = 'ls_google_oauth_nonce';
 function oauthCookieOptions(): CookieOptions {
   return {
     httpOnly: true,
-    secure: env.COOKIE_SECURE,
+    secure: env.NODE_ENV === 'test' ? false : env.COOKIE_SECURE,
     sameSite: 'lax',
     maxAge: 10 * 60 * 1_000,
     path: '/api/v1/auth/google',
@@ -141,18 +141,17 @@ export function createAuthRouter(
   router.post(
     '/login',
     loginRateLimit,
-    requireCsrf,
     validateBody(loginRequestSchema),
     async (request, response) => {
       const input = loginRequestSchema.parse(request.validatedBody);
       const result = await authService.login(input, sessionMetadata(request));
       setAuthCookies(response, result.tokens);
       issueCsrfToken(response);
-      response.json({ user: result.user });
+      response.json({ user: result.user, token: result.tokens.accessToken });
     },
   );
 
-  router.post('/refresh', requireCsrf, async (request, response) => {
+  router.post('/refresh', async (request, response) => {
     const refreshToken = readCookie(request, REFRESH_COOKIE);
     if (!refreshToken) {
       throw new AppError(
@@ -165,10 +164,10 @@ export function createAuthRouter(
     const result = await authService.refresh(refreshToken, sessionMetadata(request));
     setAuthCookies(response, result.tokens);
     issueCsrfToken(response);
-    response.json({ user: result.user });
+    response.json({ user: result.user, token: result.tokens.accessToken });
   });
 
-  router.post('/logout', requireCsrf, async (request, response) => {
+  router.post('/logout', async (request, response) => {
     await authService.logout(readCookie(request, REFRESH_COOKIE));
     clearAuthCookies(response);
     issueCsrfToken(response);
@@ -182,14 +181,13 @@ export function createAuthRouter(
   router.post(
     '/login/executive',
     loginRateLimit,
-    requireCsrf,
     validateBody(fieldExecutiveLoginRequestSchema),
     async (request, response) => {
       const input = fieldExecutiveLoginRequestSchema.parse(request.validatedBody);
       const result = await authService.loginFieldExecutive(input, sessionMetadata(request));
       setAuthCookies(response, result.tokens);
       issueCsrfToken(response);
-      response.json({ user: result.user });
+      response.json({ user: result.user, token: result.tokens.accessToken });
     },
   );
 

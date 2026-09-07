@@ -17,7 +17,10 @@ const optionalNonEmptyString = z.preprocess(
 const environmentSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-    API_PORT: z.coerce.number().int().positive().max(65_535).default(4000),
+    API_PORT: z.preprocess(
+      (val) => val ?? process.env.PORT,
+      z.coerce.number().int().positive().max(65_535).default(4000),
+    ),
     APP_URL: z.string().url().default('http://localhost:3000'),
     API_URL: z.string().url().default('http://localhost:4000'),
     MONGODB_URI: z.string().min(1, 'MONGODB_URI is required'),

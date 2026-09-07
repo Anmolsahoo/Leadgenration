@@ -8,7 +8,7 @@ export const CSRF_COOKIE = 'ls_csrf';
 
 function sharedCookieOptions(): CookieOptions {
   return {
-    secure: env.COOKIE_SECURE,
+    secure: env.NODE_ENV === 'test' ? false : env.COOKIE_SECURE,
     sameSite: env.COOKIE_SAME_SITE,
     ...(env.COOKIE_DOMAIN === undefined ? {} : { domain: env.COOKIE_DOMAIN }),
   };

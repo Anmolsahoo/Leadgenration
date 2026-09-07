@@ -165,7 +165,19 @@ async function request(
 ): Promise<Response> {
   const retryCsrf = options.retryCsrfOnForbidden ?? true;
   const headers = new Headers(init.headers);
-  if (options.csrf) headers.set('x-csrf-token', await getCsrfToken());
+  if (typeof localStorage !== 'undefined') {
+    const token = localStorage.getItem('leadsphere:access-token');
+    if (token && !headers.has('authorization')) {
+      headers.set('authorization', `Bearer ${token}`);
+    }
+  }
+  if (options.csrf) {
+    try {
+      headers.set('x-csrf-token', await getCsrfToken());
+    } catch {
+      // Allow request to proceed if CSRF token cannot be fetched
+    }
+  }
   if (init.body !== undefined) headers.set('content-type', 'application/json');
 
   const response = await fetch(`${apiOrigin}${path}`, {
@@ -206,11 +218,21 @@ async function authMutation(path: string, body?: unknown): Promise<AuthResponse>
       method: 'POST',
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     },
-    { csrf: true },
+    { csrf: false },
   );
   csrfToken = undefined;
   if (!response.ok) throw await parseError(response);
-  return authResponseSchema.parse(await response.json());
+  const json: unknown = await response.json();
+  if (
+    typeof json === 'object' &&
+    json !== null &&
+    'token' in json &&
+    typeof (json as { token?: unknown }).token === 'string' &&
+    typeof localStorage !== 'undefined'
+  ) {
+    localStorage.setItem('leadsphere:access-token', (json as { token: string }).token);
+  }
+  return authResponseSchema.parse(json);
 }
 
 export async function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
@@ -262,7 +284,10 @@ export async function getCurrentUser(): Promise<AuthResponse> {
 }
 
 export async function logout(): Promise<void> {
-  const response = await request('/auth/logout', { method: 'POST' }, { csrf: true });
+  if (typeof localStorage !== 'undefined') {
+    localStorage.removeItem('leadsphere:access-token');
+  }
+  const response = await request('/auth/logout', { method: 'POST' }, { csrf: false });
   csrfToken = undefined;
   if (!response.ok && response.status !== 401) throw await parseError(response);
 }

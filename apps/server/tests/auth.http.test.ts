@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { apiErrorSchema, authResponseSchema, csrfResponseSchema } from '@leadsphere/contracts';
 import { describe, expect, it } from 'vitest';
+import { env } from '../src/config/env.js';
 import { createApp } from '../src/app.js';
 import { AuthService } from '../src/modules/auth/auth.service.js';
 import { TokenService } from '../src/modules/auth/token.service.js';
@@ -63,7 +64,7 @@ describe('authentication HTTP flow', () => {
         `/api/v1/auth/google/callback?code=one-time-code&state=${encodeURIComponent(state ?? '')}`,
       )
       .expect(302);
-    expect(callback.headers.location).toBe('http://localhost:3000/dashboard');
+    expect(callback.headers.location).toBe(`${env.APP_URL}/dashboard`);
     const cookies = callback.headers['set-cookie'] as unknown as string[];
     expect(cookies.some((cookie) => cookie.startsWith('ls_access='))).toBe(true);
     expect(cookies.some((cookie) => cookie.startsWith('ls_refresh='))).toBe(true);
@@ -76,7 +77,7 @@ describe('authentication HTTP flow', () => {
     await agent
       .get('/api/v1/auth/google/callback?code=one-time-code&state=forged')
       .expect(302)
-      .expect('location', 'http://localhost:3000/login?oauthError=invalid_state');
+      .expect('location', `${env.APP_URL}/login?oauthError=invalid_state`);
   });
 
   it('requires a matching CSRF cookie and header', async () => {

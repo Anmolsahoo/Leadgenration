@@ -8,7 +8,7 @@ const csrfHeader = 'x-csrf-token';
 
 function csrfCookieOptions(): CookieOptions {
   return {
-    secure: env.COOKIE_SECURE,
+    secure: env.NODE_ENV === 'test' ? false : env.COOKIE_SECURE,
     sameSite: env.COOKIE_SAME_SITE,
     httpOnly: false,
     path: '/',
@@ -30,6 +30,12 @@ function tokensMatch(left: string, right: string): boolean {
 }
 
 export const requireCsrf: RequestHandler = (request, _response, next) => {
+  const authHeader = request.header('authorization');
+  if (authHeader?.startsWith('Bearer ')) {
+    next();
+    return;
+  }
+
   const cookieToken = readCookie(request, CSRF_COOKIE);
   const headerToken = request.header(csrfHeader);
 

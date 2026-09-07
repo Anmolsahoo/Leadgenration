@@ -8,7 +8,11 @@ import { normalizeUserRole } from '@leadsphere/contracts';
 export function createRequireAuth(authService: AuthService): RequestHandler {
   return async (request, _response, next) => {
     try {
-      const accessToken = readCookie(request, ACCESS_COOKIE);
+      const authHeader = request.header('authorization');
+      const bearerToken = authHeader?.startsWith('Bearer ')
+        ? authHeader.slice(7).trim()
+        : undefined;
+      const accessToken = bearerToken || readCookie(request, ACCESS_COOKIE);
       if (!accessToken) {
         throw new AppError(401, 'AUTHENTICATION_REQUIRED', 'Please log in to continue.');
       }

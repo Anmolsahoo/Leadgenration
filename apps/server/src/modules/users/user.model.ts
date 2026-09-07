@@ -23,8 +23,8 @@ const userSchema = new Schema(
     // Field-ops hierarchy fields (optional, backward-compatible)
     managerId: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     teamId: { type: Schema.Types.ObjectId, ref: 'FieldOpsTeam', default: null },
-    employeeId: { type: String, trim: true, maxlength: 50, default: null },
-    phone: { type: String, trim: true, maxlength: 20, default: null },
+    employeeId: { type: String, trim: true, maxlength: 50 },
+    phone: { type: String, trim: true, maxlength: 20 },
   },
   { timestamps: true, versionKey: false },
 );
