@@ -145,7 +145,6 @@ export function createApp(dependencies: AppDependencies = {}): Express {
 
   return app;
 }
-
 const app = createApp();
 
 export default app;
