@@ -3,6 +3,7 @@
   "globalEnv": [
     "NODE_ENV",
     "API_PORT",
+    "PORT",
     "APP_URL",
     "API_URL",
     "MONGODB_URI",
