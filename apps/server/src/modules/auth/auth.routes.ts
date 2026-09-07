@@ -12,7 +12,7 @@ import { validateBody } from '../../shared/middleware/validate.js';
 import { REFRESH_COOKIE, clearAuthCookies, readCookie, setAuthCookies } from './auth-cookies.js';
 import { createRequireAuth } from './auth.middleware.js';
 import type { AuthService } from './auth.service.js';
-import { issueCsrfToken } from './csrf.middleware.js';
+import { issueCsrfToken, requireCsrf } from './csrf.middleware.js';
 import { GoogleOAuthService, type GoogleOAuthOperations } from './google-oauth.service.js';
 
 const googleStateCookie = 'ls_google_oauth_state';
@@ -21,7 +21,7 @@ const googleNonceCookie = 'ls_google_oauth_nonce';
 function oauthCookieOptions(): CookieOptions {
   return {
     httpOnly: true,
-    secure: env.COOKIE_SECURE,
+    secure: env.NODE_ENV === 'test' ? false : env.COOKIE_SECURE,
     sameSite: 'lax',
     maxAge: 10 * 60 * 1_000,
     path: '/api/v1/auth/google',
@@ -127,6 +127,7 @@ export function createAuthRouter(
   router.post(
     '/register',
     registerRateLimit,
+    requireCsrf,
     validateBody(registerRequestSchema),
     async (request, response) => {
       const input = registerRequestSchema.parse(request.validatedBody);
