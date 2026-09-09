@@ -1,13 +1,22 @@
 import {
+  addActionPlanRequestSchema,
+  checkInRequestSchema,
+  checkOutRequestSchema,
+  checkoutVisitRequestSchema,
+  completeActionPlanRequestSchema,
   completeFieldVisitRequestSchema,
   createAccessCodeRequestSchema,
   createFieldExecutiveRequestSchema,
   createFieldVisitRequestSchema,
   createManagerRequestSchema,
   createTeamRequestSchema,
+  rescheduleActionPlanRequestSchema,
   resetUserPasswordRequestSchema,
   setAccessCodeRequestSchema,
+  startVisitRequestSchema,
+  updateActiveVisitRequestSchema,
   updateTeamRequestSchema,
+  uploadAttachmentRequestSchema,
 } from '@leadsphere/contracts';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -315,27 +324,229 @@ export function createFieldOpsRouter(authService: AuthService): Router {
     },
   );
 
+  router.post(
+    '/field-visits/start',
+    requireCsrf,
+    requireAuth,
+    requireRole('USER', 'ADMIN', 'EXECUTIVE', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE'),
+    validateBody(startVisitRequestSchema),
+    async (request, response) => {
+      const visit = await service.startVisit(
+        startVisitRequestSchema.parse(request.body),
+        request.authUser!.id,
+        request.authUser!.role,
+      );
+      response.status(201).json({ visit });
+    },
+  );
+
+  router.patch(
+    '/field-visits/:id/active',
+    requireCsrf,
+    requireAuth,
+    requireRole('USER', 'ADMIN', 'EXECUTIVE', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE'),
+    validateBody(updateActiveVisitRequestSchema),
+    async (request, response) => {
+      const visit = await service.updateActiveVisit(
+        String(request.params.id),
+        updateActiveVisitRequestSchema.parse(request.body),
+        request.authUser!.id,
+        request.authUser!.role,
+      );
+      response.json({ visit });
+    },
+  );
+
+  router.post(
+    '/field-visits/:id/checkout',
+    requireCsrf,
+    requireAuth,
+    requireRole('USER', 'ADMIN', 'EXECUTIVE', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE'),
+    validateBody(checkoutVisitRequestSchema),
+    async (request, response) => {
+      const visit = await service.checkoutVisit(
+        String(request.params.id),
+        checkoutVisitRequestSchema.parse(request.body),
+        request.authUser!.id,
+        request.authUser!.role,
+      );
+      response.json({ visit });
+    },
+  );
+
+  router.post(
+    '/field-visits/:id/connect-lead',
+    requireCsrf,
+    requireAuth,
+    requireRole('USER', 'ADMIN', 'EXECUTIVE', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE'),
+    validateBody(z.object({ leadId: z.string().min(1) })),
+    async (request, response) => {
+      const { leadId } = request.body as { leadId: string };
+      const visit = await service.connectVisitToLead(
+        String(request.params.id),
+        leadId,
+        request.authUser!.id,
+        request.authUser!.role,
+      );
+      response.json({ visit });
+    },
+  );
+
+  router.post(
+    '/field-visits/:id/convert-to-lead',
+    requireCsrf,
+    requireAuth,
+    requireRole('USER', 'ADMIN', 'EXECUTIVE', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE'),
+    async (request, response) => {
+      const result = await service.convertVisitToSavedLead(
+        String(request.params.id),
+        request.authUser!.id,
+        request.authUser!.role,
+      );
+      response.json(result);
+    },
+  );
+
+  router.get(
+    '/field-visits/:id/attachments',
+    requireAuth,
+    requireRole('USER', 'ADMIN', 'EXECUTIVE', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE'),
+    async (request, response) => {
+      const attachments = await service.listVisitAttachments(
+        String(request.params.id),
+        request.authUser!.id,
+        request.authUser!.role,
+      );
+      response.json({ attachments });
+    },
+  );
+
+  router.post(
+    '/field-visits/:id/attachments',
+    requireCsrf,
+    requireAuth,
+    requireRole('USER', 'ADMIN', 'EXECUTIVE', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE'),
+    validateBody(uploadAttachmentRequestSchema),
+    async (request, response) => {
+      const attachment = await service.addVisitAttachment(
+        String(request.params.id),
+        uploadAttachmentRequestSchema.parse(request.body),
+        request.authUser!.id,
+        request.authUser!.role,
+      );
+      response.status(201).json({ attachment });
+    },
+  );
+
+  router.get(
+    '/field-visits/:id/attachments/:attachmentId',
+    requireAuth,
+    requireRole('USER', 'ADMIN', 'EXECUTIVE', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE'),
+    async (request, response) => {
+      const attachment = await service.getVisitAttachment(
+        String(request.params.id),
+        String(request.params.attachmentId),
+        request.authUser!.id,
+        request.authUser!.role,
+      );
+      response.json({ attachment });
+    },
+  );
+
+  router.delete(
+    '/field-visits/:id/attachments/:attachmentId',
+    requireCsrf,
+    requireAuth,
+    requireRole('USER', 'ADMIN', 'EXECUTIVE', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE'),
+    async (request, response) => {
+      await service.deleteVisitAttachment(
+        String(request.params.id),
+        String(request.params.attachmentId),
+        request.authUser!.id,
+        request.authUser!.role,
+      );
+      response.json({ success: true, message: 'Attachment deleted.' });
+    },
+  );
+
+  // ─── Action Plans & Follow-ups ─────────────────────────────────────────────
+
+  router.post(
+    '/field-visits/:id/actions',
+    requireCsrf,
+    requireAuth,
+    requireRole('USER', 'ADMIN', 'EXECUTIVE', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE'),
+    validateBody(addActionPlanRequestSchema),
+    async (request, response) => {
+      const visit = await service.addActionPlan(
+        String(request.params.id),
+        addActionPlanRequestSchema.parse(request.body),
+        request.authUser!.id,
+        request.authUser!.role,
+      );
+      response.status(201).json({ visit });
+    },
+  );
+
+  router.patch(
+    '/field-visits/:id/actions/:actionId/complete',
+    requireCsrf,
+    requireAuth,
+    requireRole('USER', 'ADMIN', 'EXECUTIVE', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE'),
+    validateBody(completeActionPlanRequestSchema),
+    async (request, response) => {
+      const visit = await service.completeActionPlan(
+        String(request.params.id),
+        String(request.params.actionId),
+        completeActionPlanRequestSchema.parse(request.body),
+        request.authUser!.id,
+        request.authUser!.role,
+      );
+      response.json({ visit });
+    },
+  );
+
+  router.patch(
+    '/field-visits/:id/actions/:actionId/reschedule',
+    requireCsrf,
+    requireAuth,
+    requireRole('USER', 'ADMIN', 'EXECUTIVE', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE'),
+    validateBody(rescheduleActionPlanRequestSchema),
+    async (request, response) => {
+      const visit = await service.rescheduleActionPlan(
+        String(request.params.id),
+        String(request.params.actionId),
+        rescheduleActionPlanRequestSchema.parse(request.body),
+        request.authUser!.id,
+        request.authUser!.role,
+      );
+      response.json({ visit });
+    },
+  );
+
   router.get(
     '/field-visits',
     requireAuth,
     requireRole('USER', 'ADMIN', 'EXECUTIVE', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE'),
     async (request, response) => {
-      const { status, date, executiveId, managerId, teamId } = request.query as Record<
-        string,
-        string | undefined
-      >;
+      const { status, date, executiveId, managerId, teamId, leadId, search } =
+        request.query as Record<string, string | undefined>;
       const filters: {
         status?: string;
         date?: string;
         executiveId?: string;
         managerId?: string;
         teamId?: string;
+        leadId?: string;
+        search?: string;
       } = {};
       if (status) filters.status = status;
       if (date) filters.date = date;
       if (executiveId) filters.executiveId = executiveId;
       if (managerId) filters.managerId = managerId;
       if (teamId) filters.teamId = teamId;
+      if (leadId) filters.leadId = leadId;
+      if (search) filters.search = search;
       const visits = await service.listFieldVisits(
         request.authUser!.id,
         request.authUser!.role,
@@ -348,7 +559,7 @@ export function createFieldOpsRouter(authService: AuthService): Router {
   router.get(
     '/field-visits/:id',
     requireAuth,
-    requireRole('ADMIN', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE', 'EXECUTIVE'),
+    requireRole('USER', 'ADMIN', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE', 'EXECUTIVE'),
     async (request, response) => {
       const visit = await service.getFieldVisit(
         String(request.params.id),
@@ -402,6 +613,53 @@ export function createFieldOpsRouter(authService: AuthService): Router {
         request.authUser!.role,
       );
       response.json({ visit });
+    },
+  );
+
+  // ─── Attendance (Global Check-In / Check-Out) ───────────────────────────
+
+  router.get(
+    '/attendance/current',
+    requireAuth,
+    async (request, response) => {
+      const attendance = await service.getCurrentAttendance(request.authUser!.id);
+      response.json({ attendance });
+    },
+  );
+
+  router.post(
+    '/attendance/check-in',
+    requireCsrf,
+    requireAuth,
+    validateBody(checkInRequestSchema),
+    async (request, response) => {
+      const body = checkInRequestSchema.parse(request.body);
+      const attendance = await service.checkInAttendance(request.authUser!.id, body.notes);
+      response.status(201).json({ attendance });
+    },
+  );
+
+  router.post(
+    '/attendance/check-out',
+    requireCsrf,
+    requireAuth,
+    validateBody(checkOutRequestSchema),
+    async (request, response) => {
+      const body = checkOutRequestSchema.parse(request.body);
+      const attendance = await service.checkOutAttendance(request.authUser!.id, body.notes);
+      response.json({ attendance });
+    },
+  );
+
+  router.get(
+    '/attendance/history',
+    requireAuth,
+    async (request, response) => {
+      const history = await service.getAttendanceHistory(
+        request.authUser!.id,
+        request.authUser!.role,
+      );
+      response.json({ history });
     },
   );
 

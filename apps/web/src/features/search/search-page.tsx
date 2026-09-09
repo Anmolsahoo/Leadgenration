@@ -7,6 +7,7 @@ import { lazy, Suspense, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
 import { z } from 'zod';
+import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
@@ -17,6 +18,14 @@ import { LocationSearch } from './location-search';
 const LeadMap = lazy(() => import('./lead-map').then((module) => ({ default: module.LeadMap })));
 
 const RADIUS_OPTIONS = [1000, 2000, 3000, 5000, 10_000] as const;
+
+function useOptionalQueryClient(): QueryClient | null {
+  try {
+    return useQueryClient();
+  } catch {
+    return null;
+  }
+}
 
 const searchFormSchema = z.object({
   category: z.string().trim().min(1),
@@ -35,6 +44,7 @@ interface FormValues {
 }
 
 export function SearchPage() {
+  const queryClient = useOptionalQueryClient();
   const [location, setLocation] = useState<SelectedLocation>();
   const [submitError, setSubmitError] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
@@ -78,6 +88,13 @@ export function SearchPage() {
     setSubmitError(undefined);
     try {
       const search = await createSearch(parsed.data);
+      if (queryClient) {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] }),
+          queryClient.invalidateQueries({ queryKey: ['search-history'] }),
+          queryClient.invalidateQueries({ queryKey: ['searches'] }),
+        ]);
+      }
       await navigate(`/search/${search.id}`);
     } catch (error) {
       setSubmitError(

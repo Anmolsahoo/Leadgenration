@@ -43,6 +43,13 @@ const statusConfig: Record<
   FieldVisit['status'],
   { label: string; icon: React.ElementType; color: string; bg: string; dot: string }
 > = {
+  ACTIVE: {
+    label: 'Active Visit',
+    icon: CheckCircle2,
+    color: 'text-emerald-400',
+    bg: 'bg-emerald-500/20 border border-emerald-500/30',
+    dot: 'bg-emerald-400',
+  },
   SCHEDULED: {
     label: 'Scheduled',
     icon: Calendar,

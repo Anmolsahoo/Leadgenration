@@ -88,18 +88,64 @@ export class SearchService {
     } else {
       delete filter['providerSnapshot.scale'];
     }
+    const leadScope =
+      user?.role === 'ADMIN'
+        ? {}
+        : user?.role === 'LEAD_EXECUTIVE_MANAGER'
+          ? {
+              $or: [
+                { userId: new Types.ObjectId(userId) },
+                { assignedToUserId: new Types.ObjectId(userId) },
+                { assignedManagerId: new Types.ObjectId(userId) },
+              ],
+            }
+          : {
+              $or: [
+                { userId: new Types.ObjectId(userId) },
+                { assignedToUserId: new Types.ObjectId(userId) },
+              ],
+            };
+
     if (query.crmStatus && query.crmStatus !== 'all') {
-      const matchingLeads = await SavedLeadModel.find({
-        ...(user?.role === 'ADMIN' ? {} : { userId }),
-        sourceSearchId: id,
-        status: query.crmStatus,
-      })
-        .select('provider providerPlaceId')
-        .lean()
-        .exec();
-      filter.providerPlaceId = mongoose.trusted({
-        $in: matchingLeads.map((lead) => lead.providerPlaceId),
-      });
+      if (query.crmStatus === 'NEW') {
+        const nonNewLeads = await SavedLeadModel.find({
+          ...leadScope,
+          status: { $ne: 'NEW' },
+        })
+          .select('providerPlaceId businessSnapshot.id businessSnapshot.providerId')
+          .lean()
+          .exec();
+        const excludedPlaceIds = nonNewLeads
+          .flatMap((lead) => [
+            lead.providerPlaceId,
+            lead.businessSnapshot?.id,
+            lead.businessSnapshot?.providerId,
+          ])
+          .filter((item): item is string => typeof item === 'string' && item.length > 0);
+        if (excludedPlaceIds.length > 0) {
+          filter.providerPlaceId = mongoose.trusted({
+            $nin: excludedPlaceIds,
+          });
+        }
+      } else {
+        const matchingLeads = await SavedLeadModel.find({
+          ...leadScope,
+          status: query.crmStatus,
+        })
+          .select('provider providerPlaceId businessSnapshot.id businessSnapshot.providerId')
+          .lean()
+          .exec();
+        const matchingPlaceIds = matchingLeads
+          .flatMap((lead) => [
+            lead.providerPlaceId,
+            lead.businessSnapshot?.id,
+            lead.businessSnapshot?.providerId,
+          ])
+          .filter((item): item is string => typeof item === 'string' && item.length > 0);
+        filter.providerPlaceId = mongoose.trusted({
+          $in: matchingPlaceIds,
+        });
+      }
     }
     const fullAddressCondition = {
       'providerSnapshot.address.city': mongoose.trusted({ $nin: [null, ''] }),
@@ -107,7 +153,7 @@ export class SearchService {
       'providerSnapshot.address.pincode': mongoose.trusted({ $nin: [null, ''] }),
     };
 
-    const [documents, total, withPhone, withWebsite, withEmail, withFullAddress, savedLeads] =
+    const [documents, total, withPhone, withWebsite, withEmail, withFullAddress, searchPlaces] =
       await Promise.all([
         SearchPlaceModel.find(filter)
           .sort(sort)
@@ -128,19 +174,48 @@ export class SearchService {
         SearchPlaceModel.countDocuments({
           $and: [filter, fullAddressCondition],
         }).exec(),
-        SavedLeadModel.countDocuments({
-          ...(user?.role === 'ADMIN' ? {} : { userId }),
-          sourceSearchId: id,
-        }).exec(),
+        SearchPlaceModel.find({ searchId: id })
+          .select('provider providerPlaceId')
+          .lean()
+          .exec(),
       ]);
 
-    const identities = documents.map((document) => ({
-      provider: document.provider,
-      providerPlaceId: document.providerPlaceId,
+    const searchPlaceIdentities = searchPlaces.map((p) => ({
+      provider: p.provider,
+      providerPlaceId: p.providerPlaceId,
     }));
+
+    const savedLeadsCount = await SavedLeadModel.countDocuments({
+      ...leadScope,
+      ...(searchPlaceIdentities.length > 0
+        ? {
+            $or: [
+              { sourceSearchId: new Types.ObjectId(id) },
+              ...searchPlaceIdentities,
+            ],
+          }
+        : { sourceSearchId: new Types.ObjectId(id) }),
+    }).exec();
+
+    const identities = documents.flatMap((document) => {
+      const ids: Array<{ provider: string; providerPlaceId: string }> = [
+        { provider: document.provider, providerPlaceId: document.providerPlaceId },
+      ];
+      const snapshot = document.providerSnapshot as Record<string, unknown> | undefined;
+      if (
+        snapshot?.provider &&
+        snapshot?.id &&
+        typeof snapshot.provider === 'string' &&
+        typeof snapshot.id === 'string'
+      ) {
+        ids.push({ provider: snapshot.provider, providerPlaceId: snapshot.id });
+      }
+      return ids;
+    });
+
     const leads = identities.length
       ? await SavedLeadModel.find({
-          ...(user?.role === 'ADMIN' ? {} : { userId }),
+          ...leadScope,
           $or: identities,
         })
           .lean()
@@ -162,16 +237,40 @@ export class SearchService {
             .exec(),
         ])
       : [[], []];
-    const leadsByIdentity = new Map(
-      leads.map((lead) => [`${lead.provider}:${lead.providerPlaceId}`, lead]),
-    );
+    const leadsByIdentity = new Map<string, (typeof leads)[0]>();
+    for (const lead of leads) {
+      if (lead.provider && lead.providerPlaceId) {
+        leadsByIdentity.set(`${lead.provider.toUpperCase()}:${lead.providerPlaceId}`, lead);
+        leadsByIdentity.set(`${lead.provider.toLowerCase()}:${lead.providerPlaceId}`, lead);
+      }
+      if (lead.providerPlaceId) {
+        leadsByIdentity.set(lead.providerPlaceId, lead);
+      }
+      if (lead.businessSnapshot?.id) {
+        leadsByIdentity.set(lead.businessSnapshot.id, lead);
+      }
+      if (lead.businessSnapshot?.providerId) {
+        leadsByIdentity.set(lead.businessSnapshot.providerId, lead);
+      }
+    }
     const places = documents.map((document) => {
       const parsed = businessResultSchema.parse({
         ...(document.providerSnapshot as Record<string, unknown>),
         distanceMeters: document.distanceMeters,
         leadScore: document.leadScore,
       });
-      const lead = leadsByIdentity.get(`${document.provider}:${document.providerPlaceId}`);
+      const snapshot = document.providerSnapshot as Record<string, unknown> | undefined;
+      const snapshotId = typeof snapshot?.id === 'string' ? snapshot.id : undefined;
+      const snapshotProviderId =
+        typeof snapshot?.providerId === 'string' ? snapshot.providerId : undefined;
+
+      const lead =
+        leadsByIdentity.get(`${document.provider.toUpperCase()}:${document.providerPlaceId}`) ||
+        leadsByIdentity.get(`${document.provider.toLowerCase()}:${document.providerPlaceId}`) ||
+        leadsByIdentity.get(document.providerPlaceId) ||
+        (snapshotId ? leadsByIdentity.get(snapshotId) : undefined) ||
+        (snapshotProviderId ? leadsByIdentity.get(snapshotProviderId) : undefined);
+
       return businessResultSchema.parse({
         ...parsed,
         category: resolvedCategory ?? parsed.category,
@@ -186,6 +285,8 @@ export class SearchService {
               ? resolvedScale
               : 'Unknown',
         dataQuality: calculateDataQuality(parsed),
+        isSaved: Boolean(lead),
+        savedLeadId: lead ? lead._id.toString() : null,
         crmStatus: lead?.status ?? 'NEW',
         notes: lead
           ? notes
@@ -225,7 +326,7 @@ export class SearchService {
         withoutWebsite: Math.max(0, total - withWebsite),
         withEmail,
         withFullAddress,
-        savedLeads,
+        savedLeads: savedLeadsCount,
       },
       places,
       pagination: {

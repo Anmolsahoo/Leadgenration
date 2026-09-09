@@ -12,6 +12,7 @@ import { HistoryPage } from '../features/history/history-page';
 import { ExportsPage } from '../features/exports/exports-page';
 import { FieldOpsOverviewPage } from '../features/field-ops/field-ops-overview-page';
 import { FieldVisitsPage } from '../features/field-ops/field-visits-page';
+import { VisitDetailsPage } from '../features/field-ops/visit-details-page';
 import { TeamsPage } from '../features/field-ops/teams-page';
 import { ManagersPage } from '../features/field-ops/managers-page';
 import { AccessCodesPage } from '../features/field-ops/access-codes-page';
@@ -95,6 +96,14 @@ export const router = createBrowserRouter([
     element: (
       <ProtectedRoute>
         <FieldVisitsPage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: '/field-ops/visits/:visitId',
+    element: (
+      <ProtectedRoute>
+        <VisitDetailsPage />
       </ProtectedRoute>
     ),
   },

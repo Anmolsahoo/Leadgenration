@@ -30,6 +30,20 @@ export const errorHandler: ErrorRequestHandler = (error: unknown, request, respo
     return;
   }
 
+  if (error && typeof error === 'object' && 'name' in error) {
+    const errorObj = error as { name?: string; message?: string };
+    if (errorObj.name === 'ValidationError' || errorObj.name === 'CastError') {
+      response.status(400).json({
+        error: {
+          code: errorObj.name === 'CastError' ? 'INVALID_IDENTIFIER' : 'VALIDATION_ERROR',
+          message: errorObj.message || 'Database validation error occurred.',
+          requestId,
+        },
+      });
+      return;
+    }
+  }
+
   request.log.error({ err: error }, 'Unhandled request error');
   response.status(500).json({
     error: {

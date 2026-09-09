@@ -165,6 +165,7 @@ export function ManualLeadModal({
       void queryClient.invalidateQueries({ queryKey: ['lead-overview'] });
       void queryClient.invalidateQueries({ queryKey: ['lead-performance'] });
       void queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
+      void queryClient.invalidateQueries({ queryKey: ['saved-leads-dashboard'] });
       onSuccess?.();
       onClose();
     },

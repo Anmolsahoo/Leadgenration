@@ -17,9 +17,9 @@ const optionalNonEmptyString = z.preprocess(
 const environmentSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-    API_PORT: z.coerce.number().int().positive().max(65_535).default(4000),
+    API_PORT: z.coerce.number().int().positive().max(65_535).default(4100),
     APP_URL: z.string().url().default('http://localhost:3000'),
-    API_URL: z.string().url().default('http://localhost:4000'),
+    API_URL: z.string().url().default('http://localhost:4100'),
     MONGODB_URI: z.string().min(1, 'MONGODB_URI is required'),
     REDIS_URL: z.string().min(1, 'REDIS_URL is required'),
     JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must contain at least 32 characters'),

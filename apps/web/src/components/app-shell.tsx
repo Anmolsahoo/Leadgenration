@@ -1,5 +1,6 @@
 import {
   Briefcase,
+  CalendarCheck,
   FileSpreadsheet,
   History,
   LayoutDashboard,
@@ -29,6 +30,7 @@ const navigation = [
 
 const fieldOpsNavigation = [
   { label: 'Field Ops', to: '/field-ops', icon: Briefcase, end: true },
+  { label: 'Visits', to: '/field-ops/visits', icon: CalendarCheck, end: false },
   { label: 'Teams', to: '/field-ops/teams', icon: Users, end: false },
 ] as const;
 
@@ -266,18 +268,20 @@ export function AppShell({ children }: PropsWithChildren) {
         <div className="flex-shrink-0 pt-3 border-t border-white/10 mt-2">{profile}</div>
       </aside>
 
-      <header className="fixed inset-x-0 top-0 z-40 flex h-16 items-center justify-between border-b border-white/10 bg-slate-950/75 px-4 backdrop-blur-2xl lg:hidden shadow-lg">
+
+      {/* Mobile Header */}
+      <header className="fixed inset-x-0 top-0 z-40 flex h-16 items-center justify-between border-b border-white/10 bg-slate-950/80 px-3 sm:px-4 backdrop-blur-2xl lg:hidden shadow-lg">
         <NavLink aria-label="LeadSphere dashboard" to="/dashboard">
           <BrandLogo />
         </NavLink>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
           <Button
             size="sm"
             onClick={() => setShowGlobalManualLead(true)}
-            className="h-8 text-xs bg-emerald-600 hover:bg-emerald-500 text-white gap-1"
+            className="h-8 text-xs bg-emerald-600 hover:bg-emerald-500 text-white gap-1 px-2.5"
           >
             <Plus className="h-3.5 w-3.5" />
-            Add Lead
+            <span className="hidden xs:inline">Add Lead</span>
           </Button>
           <Button
             aria-expanded={mobileOpen}
@@ -285,8 +289,9 @@ export function AppShell({ children }: PropsWithChildren) {
             onClick={() => setMobileOpen((open) => !open)}
             size="icon"
             variant="outline"
+            className="h-8 w-8"
           >
-            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </Button>
         </div>
       </header>

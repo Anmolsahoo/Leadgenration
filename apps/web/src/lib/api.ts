@@ -69,10 +69,22 @@ import {
   type CreateAccessCodeRequest,
   type CreateFieldVisitRequest,
   type CompleteFieldVisitRequest,
+  type StartVisitRequest,
+  type UpdateActiveVisitRequest,
+  type CheckoutVisitRequest,
+  type AddActionPlanRequest,
+  type CompleteActionPlanRequest,
+  type RescheduleActionPlanRequest,
+  type UploadAttachmentRequest,
+  type VisitAttachment,
   type CreateWorkAssignmentRequest,
   type UpdateWorkAssignmentRequest,
   type WorkAssignment,
   workAssignmentSchema,
+  type AttendanceRecord,
+  attendanceRecordSchema,
+  type CheckInRequest,
+  type CheckOutRequest,
 } from '@leadsphere/contracts';
 
 const apiOrigin = import.meta.env.VITE_API_URL ?? 'http://localhost:4100/api/v1';
@@ -1074,23 +1086,161 @@ export async function createFieldVisit(input: CreateFieldVisitRequest): Promise<
   return data.visit;
 }
 
-export async function listFieldVisits(filters?: {
-  status?: string | undefined;
-  date?: string | undefined;
-  executiveId?: string | undefined;
-  managerId?: string | undefined;
-  teamId?: string | undefined;
-}): Promise<FieldVisit[]> {
+export async function startVisit(input: StartVisitRequest): Promise<FieldVisit> {
+  const response = await request(
+    '/field-ops/field-visits/start',
+    { method: 'POST', body: JSON.stringify(input) },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  const data = (await response.json()) as { visit: FieldVisit };
+  return data.visit;
+}
+
+export async function updateActiveVisit(
+  id: string,
+  input: UpdateActiveVisitRequest,
+): Promise<FieldVisit> {
+  const response = await request(
+    `/field-ops/field-visits/${encodeURIComponent(id)}/active`,
+    { method: 'PATCH', body: JSON.stringify(input) },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  const data = (await response.json()) as { visit: FieldVisit };
+  return data.visit;
+}
+
+export async function checkoutVisit(id: string, input: CheckoutVisitRequest): Promise<FieldVisit> {
+  const response = await request(
+    `/field-ops/field-visits/${encodeURIComponent(id)}/checkout`,
+    { method: 'POST', body: JSON.stringify(input) },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  const data = (await response.json()) as { visit: FieldVisit };
+  return data.visit;
+}
+
+export async function addVisitActionPlan(
+  visitId: string,
+  input: AddActionPlanRequest,
+): Promise<FieldVisit> {
+  const response = await request(
+    `/field-ops/field-visits/${encodeURIComponent(visitId)}/actions`,
+    { method: 'POST', body: JSON.stringify(input) },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  const data = (await response.json()) as { visit: FieldVisit };
+  return data.visit;
+}
+
+export async function completeVisitActionPlan(
+  visitId: string,
+  actionId: string,
+  input: CompleteActionPlanRequest,
+): Promise<FieldVisit> {
+  const response = await request(
+    `/field-ops/field-visits/${encodeURIComponent(visitId)}/actions/${encodeURIComponent(actionId)}/complete`,
+    { method: 'PATCH', body: JSON.stringify(input) },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  const data = (await response.json()) as { visit: FieldVisit };
+  return data.visit;
+}
+
+export async function rescheduleVisitActionPlan(
+  visitId: string,
+  actionId: string,
+  input: RescheduleActionPlanRequest,
+): Promise<FieldVisit> {
+  const response = await request(
+    `/field-ops/field-visits/${encodeURIComponent(visitId)}/actions/${encodeURIComponent(actionId)}/reschedule`,
+    { method: 'PATCH', body: JSON.stringify(input) },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  const data = (await response.json()) as { visit: FieldVisit };
+  return data.visit;
+}
+
+export async function listVisitAttachments(visitId: string): Promise<VisitAttachment[]> {
+  const response = await request(
+    `/field-ops/field-visits/${encodeURIComponent(visitId)}/attachments`,
+    {},
+    { refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  const data = (await response.json()) as { attachments: VisitAttachment[] };
+  return data.attachments;
+}
+
+export async function addVisitAttachment(
+  visitId: string,
+  input: UploadAttachmentRequest,
+): Promise<VisitAttachment> {
+  const response = await request(
+    `/field-ops/field-visits/${encodeURIComponent(visitId)}/attachments`,
+    { method: 'POST', body: JSON.stringify(input) },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  const data = (await response.json()) as { attachment: VisitAttachment };
+  return data.attachment;
+}
+
+export async function getVisitAttachment(
+  visitId: string,
+  attachmentId: string,
+): Promise<VisitAttachment> {
+  const response = await request(
+    `/field-ops/field-visits/${encodeURIComponent(visitId)}/attachments/${encodeURIComponent(attachmentId)}`,
+    {},
+    { refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  const data = (await response.json()) as { attachment: VisitAttachment };
+  return data.attachment;
+}
+
+export async function deleteVisitAttachment(
+  visitId: string,
+  attachmentId: string,
+): Promise<void> {
+  const response = await request(
+    `/field-ops/field-visits/${encodeURIComponent(visitId)}/attachments/${encodeURIComponent(attachmentId)}`,
+    { method: 'DELETE' },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+}
+
+export async function listFieldVisits(
+  filters?: {
+    status?: string | undefined;
+    date?: string | undefined;
+    executiveId?: string | undefined;
+    managerId?: string | undefined;
+    teamId?: string | undefined;
+    leadId?: string | undefined;
+    search?: string | undefined;
+  },
+  signal?: AbortSignal,
+): Promise<FieldVisit[]> {
   const params = new URLSearchParams();
   if (filters?.status) params.set('status', filters.status);
   if (filters?.date) params.set('date', filters.date);
   if (filters?.executiveId) params.set('executiveId', filters.executiveId);
   if (filters?.managerId) params.set('managerId', filters.managerId);
   if (filters?.teamId) params.set('teamId', filters.teamId);
+  if (filters?.leadId) params.set('leadId', filters.leadId);
+  if (filters?.search) params.set('search', filters.search);
   const qs = params.toString() ? `?${params.toString()}` : '';
   const response = await request(
     `/field-ops/field-visits${qs}`,
-    {},
+    { ...(signal ? { signal } : {}) },
     { refreshOnUnauthorized: true },
   );
   if (!response.ok) throw await parseError(response);
@@ -1206,3 +1356,79 @@ export async function listActivityLogs(params: {
   const data = (await response.json()) as { logs: unknown[] };
   return data.logs.map((log) => activityLogSchema.parse(log));
 }
+
+export async function connectVisitToLead(visitId: string, leadId: string): Promise<FieldVisit> {
+  const response = await request(
+    `/field-ops/field-visits/${encodeURIComponent(visitId)}/connect-lead`,
+    { method: 'POST', body: JSON.stringify({ leadId }) },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  const payload = (await response.json()) as { visit: FieldVisit };
+  return payload.visit;
+}
+
+export async function convertVisitToSavedLead(
+  visitId: string,
+): Promise<{ visit: FieldVisit; leadId: string }> {
+  const response = await request(
+    `/field-ops/field-visits/${encodeURIComponent(visitId)}/convert-to-lead`,
+    { method: 'POST' },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  const payload = (await response.json()) as { visit: FieldVisit; leadId: string };
+  return {
+    visit: payload.visit,
+    leadId: payload.leadId,
+  };
+}
+
+export async function getCurrentAttendance(): Promise<AttendanceRecord | null> {
+  const response = await request('/field-ops/attendance/current', {}, { refreshOnUnauthorized: true });
+  if (!response.ok) throw await parseError(response);
+  const data = (await response.json()) as { attendance: unknown };
+  if (!data.attendance) return null;
+  return attendanceRecordSchema.parse(data.attendance);
+}
+
+export async function checkInAttendance(
+  input?: CheckInRequest,
+): Promise<AttendanceRecord> {
+  const response = await request(
+    '/field-ops/attendance/check-in',
+    {
+      method: 'POST',
+      body: JSON.stringify(input ?? {}),
+    },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  const data = (await response.json()) as { attendance: unknown };
+  return attendanceRecordSchema.parse(data.attendance);
+}
+
+export async function checkOutAttendance(
+  input?: CheckOutRequest,
+): Promise<AttendanceRecord> {
+  const response = await request(
+    '/field-ops/attendance/check-out',
+    {
+      method: 'POST',
+      body: JSON.stringify(input ?? {}),
+    },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  const data = (await response.json()) as { attendance: unknown };
+  return attendanceRecordSchema.parse(data.attendance);
+}
+
+export async function getAttendanceHistory(): Promise<AttendanceRecord[]> {
+  const response = await request('/field-ops/attendance/history', {}, { refreshOnUnauthorized: true });
+  if (!response.ok) throw await parseError(response);
+  const data = (await response.json()) as { history: unknown[] };
+  return (data.history ?? []).map((item) => attendanceRecordSchema.parse(item));
+}
+
+

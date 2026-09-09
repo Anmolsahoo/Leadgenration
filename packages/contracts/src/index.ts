@@ -48,15 +48,30 @@ export const selectedLocationSchema = z.object({
 
 export type SelectedLocation = z.infer<typeof selectedLocationSchema>;
 
-export const businessScaleSchema = z.enum([
-  'Micro',
-  'Small',
-  'Medium',
-  'Large',
-  'Enterprise',
-  'Any Scale',
-  'Unknown',
-]);
+export const businessScaleSchema = z.preprocess(
+  (val) => {
+    if (typeof val === 'string') {
+      const lower = val.trim().toLowerCase();
+      if (lower === 'micro') return 'Micro';
+      if (lower === 'small') return 'Small';
+      if (lower === 'medium') return 'Medium';
+      if (lower === 'large') return 'Large';
+      if (lower === 'enterprise') return 'Enterprise';
+      if (lower === 'any scale' || lower === 'any_scale' || lower === 'all') return 'Any Scale';
+      return 'Unknown';
+    }
+    return val;
+  },
+  z.enum([
+    'Micro',
+    'Small',
+    'Medium',
+    'Large',
+    'Enterprise',
+    'Any Scale',
+    'Unknown',
+  ]),
+);
 export type BusinessScale = z.infer<typeof businessScaleSchema>;
 
 export const searchDraftSchema = z.object({
@@ -86,7 +101,10 @@ export const locationSearchResponseSchema = z.object({
 });
 export type LocationSearchResponse = z.infer<typeof locationSearchResponseSchema>;
 
-export const businessProviderSchema = z.enum(['OPENSTREETMAP', 'GOOGLE', 'MANUAL']);
+export const businessProviderSchema = z.preprocess(
+  (val) => (typeof val === 'string' ? val.trim().toUpperCase() : val),
+  z.enum(['OPENSTREETMAP', 'GOOGLE', 'MANUAL']).catch('OPENSTREETMAP'),
+);
 export type BusinessProvider = z.infer<typeof businessProviderSchema>;
 
 export const businessAddressSchema = z.preprocess(
@@ -140,48 +158,109 @@ export const businessResultSchema = z.object({
   id: z.string(),
   provider: businessProviderSchema,
   providerId: z.string(),
-  osmType: z.enum(['node', 'way', 'relation']).optional(),
-  osmId: z.number().int().positive().optional(),
+  osmType: z.preprocess(
+    (val) =>
+      val === null || val === undefined || val === ''
+        ? undefined
+        : typeof val === 'string'
+          ? val.toLowerCase()
+          : val,
+    z.enum(['node', 'way', 'relation']).optional(),
+  ),
+  osmId: z.preprocess(
+    (val) =>
+      val === null || val === undefined || val === ''
+        ? undefined
+        : typeof val === 'number'
+          ? Math.round(val)
+          : Number(val) || undefined,
+    z.number().int().positive().optional(),
+  ),
   name: z.string(),
-  category: z.string(),
+  category: z.string().default('Other'),
   type: z.string().default('Business'),
   scale: businessScaleSchema.default('Unknown'),
-  reviewCount: z.number().int().nonnegative().default(0).optional(),
-  rating: z.number().nonnegative().default(0).optional(),
-  employeeCount: z.number().int().nonnegative().default(0).optional(),
-  branchCount: z.number().int().nonnegative().default(1).optional(),
+  reviewCount: z.preprocess(
+    (val) => (typeof val === 'number' ? Math.round(Math.max(0, val)) : Number(val) || 0),
+    z.number().int().nonnegative().default(0).optional(),
+  ),
+  rating: z.preprocess(
+    (val) => (typeof val === 'number' ? Math.max(0, val) : Number(val) || 0),
+    z.number().nonnegative().default(0).optional(),
+  ),
+  employeeCount: z.preprocess(
+    (val) => (typeof val === 'number' ? Math.round(Math.max(0, val)) : Number(val) || 0),
+    z.number().int().nonnegative().default(0).optional(),
+  ),
+  branchCount: z.preprocess(
+    (val) => (typeof val === 'number' ? Math.round(Math.max(1, val)) : Number(val) || 1),
+    z.number().int().nonnegative().default(1).optional(),
+  ),
   phone: z.string().nullable().default(null),
   mobile: z.string().nullable().default(null),
   website: z.string().nullable().default(null),
   email: z.string().nullable().default(null),
   openingHours: z.string().nullable().default(null),
   address: businessAddressSchema.default({}),
-  latitude: z.number(),
-  longitude: z.number(),
-  distanceMeters: z.number().nonnegative(),
-  leadScore: z.number().int().min(0).max(100),
-  dataQuality: z.number().int().min(0).max(100).default(0),
-  crmStatus: z
-    .enum([
-      'NEW',
-      'CONTACTED',
-      'INTERESTED',
-      'FOLLOW_UP',
-      'PROPOSAL',
-      'WON',
-      'LOST',
-      'OPEN',
-      'ACTIVE',
-      'CLOSED',
-      'ARCHIVED',
-    ])
-    .default('NEW'),
+  latitude: z.preprocess((val) => Number(val) || 0, z.number()),
+  longitude: z.preprocess((val) => Number(val) || 0, z.number()),
+  distanceMeters: z.preprocess(
+    (val) => (typeof val === 'number' ? Math.max(0, val) : Number(val) || 0),
+    z.number().nonnegative().default(0),
+  ),
+  leadScore: z.preprocess(
+    (val) => {
+      const num = typeof val === 'number' ? val : Number(val);
+      if (isNaN(num)) return 0;
+      return Math.min(100, Math.max(0, Math.round(num)));
+    },
+    z.number().int().min(0).max(100).default(0),
+  ),
+  dataQuality: z.preprocess(
+    (val) => {
+      const num = typeof val === 'number' ? val : Number(val);
+      if (isNaN(num)) return 0;
+      return Math.min(100, Math.max(0, Math.round(num)));
+    },
+    z.number().int().min(0).max(100).default(0),
+  ),
+  crmStatus: z.preprocess(
+    (val) => (typeof val === 'string' ? val.toUpperCase() : val),
+    z
+      .enum([
+        'NEW',
+        'CONTACTED',
+        'INTERESTED',
+        'FOLLOW_UP',
+        'PROPOSAL',
+        'WON',
+        'LOST',
+        'OPEN',
+        'ACTIVE',
+        'CLOSED',
+        'ARCHIVED',
+      ])
+      .catch('NEW')
+      .default('NEW'),
+  ),
   notes: z.string().default(''),
-  tags: z.array(z.string()).default([]),
+  tags: z.preprocess((val) => (Array.isArray(val) ? val : []), z.array(z.string()).default([])),
+  isSaved: z.boolean().default(false).optional(),
+  savedLeadId: z.string().nullable().default(null).optional(),
   source: z.string().default('search'),
   searchLocation: z.string().default(''),
-  searchRadiusMeters: z.number().int().nonnegative().default(0),
-  searchDate: z.string().datetime().default('1970-01-01T00:00:00.000Z'),
+  searchRadiusMeters: z.preprocess(
+    (val) => (typeof val === 'number' ? Math.round(Math.max(0, val)) : Number(val) || 0),
+    z.number().int().nonnegative().default(0),
+  ),
+  searchDate: z.preprocess((val) => {
+    if (val instanceof Date) return val.toISOString();
+    if (typeof val === 'string' && val.trim()) {
+      const d = new Date(val);
+      if (!isNaN(d.getTime())) return d.toISOString();
+    }
+    return new Date().toISOString();
+  }, z.string().default(() => new Date().toISOString())),
 });
 export type BusinessResult = z.infer<typeof businessResultSchema>;
 
@@ -234,6 +313,7 @@ export const dashboardSummarySchema = z.object({
   businessesDiscovered: z.number().int().nonnegative(),
   savedLeads: z.number().int().nonnegative(),
   hotLeads: z.number().int().nonnegative(),
+  scheduledMeetings: z.number().int().nonnegative().optional().default(0),
   scaleBreakdown: z
     .object({
       micro: z.number().int().nonnegative().default(0),
@@ -272,35 +352,48 @@ export const enrichmentResponseSchema = z.object({
 });
 export type EnrichmentResponse = z.infer<typeof enrichmentResponseSchema>;
 
-export const leadStageSchema = z.enum([
-  'NEW',
-  'CONTACTED',
-  'QUALIFIED',
-  'MEETING_SCHEDULED',
-  'PROPOSAL',
-  'NEGOTIATION',
-  'WON',
-  'LOST',
-  'ON_HOLD',
-]);
+export const leadStageSchema = z.preprocess(
+  (val) => (typeof val === 'string' ? val.trim().toUpperCase() : val),
+  z
+    .enum([
+      'NEW',
+      'CONTACTED',
+      'QUALIFIED',
+      'MEETING_SCHEDULED',
+      'PROPOSAL',
+      'NEGOTIATION',
+      'WON',
+      'LOST',
+      'ON_HOLD',
+    ])
+    .catch('NEW'),
+);
 export type LeadStage = z.infer<typeof leadStageSchema>;
 
-export const leadStatusSchema = z.enum([
-  'NEW',
-  'CONTACTED',
-  'INTERESTED',
-  'FOLLOW_UP',
-  'PROPOSAL',
-  'WON',
-  'LOST',
-  'OPEN',
-  'ACTIVE',
-  'CLOSED',
-  'ARCHIVED',
-]);
+export const leadStatusSchema = z.preprocess(
+  (val) => (typeof val === 'string' ? val.trim().toUpperCase() : val),
+  z
+    .enum([
+      'NEW',
+      'CONTACTED',
+      'INTERESTED',
+      'FOLLOW_UP',
+      'PROPOSAL',
+      'WON',
+      'LOST',
+      'OPEN',
+      'ACTIVE',
+      'CLOSED',
+      'ARCHIVED',
+    ])
+    .catch('NEW'),
+);
 export type LeadStatus = z.infer<typeof leadStatusSchema>;
 
-export const leadPrioritySchema = z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL', 'URGENT']);
+export const leadPrioritySchema = z.preprocess(
+  (val) => (typeof val === 'string' ? val.trim().toUpperCase() : val),
+  z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL', 'URGENT']).catch('MEDIUM'),
+);
 export type LeadPriority = z.infer<typeof leadPrioritySchema>;
 
 export const leadAssignmentStatusSchema = z.enum([
@@ -591,10 +684,16 @@ export const leadOverviewStatsSchema = z.object({
 });
 export type LeadOverviewStats = z.infer<typeof leadOverviewStatsSchema>;
 
-export const leadSourceSchema = z.enum(['manual', 'google_maps', 'field_visit', 'import', 'other']);
+export const leadSourceSchema = z.preprocess(
+  (val) => (typeof val === 'string' ? val.trim().toLowerCase() : val),
+  z.enum(['manual', 'google_maps', 'field_visit', 'import', 'other', 'search']).catch('manual'),
+);
 export type LeadSource = z.infer<typeof leadSourceSchema>;
 
-export const leadLocationSourceSchema = z.enum(['manual_pin', 'google_places', 'geocoded']);
+export const leadLocationSourceSchema = z.preprocess(
+  (val) => (typeof val === 'string' ? val.trim().toLowerCase() : val),
+  z.enum(['manual_pin', 'google_places', 'geocoded']).catch('manual_pin'),
+);
 export type LeadLocationSource = z.infer<typeof leadLocationSourceSchema>;
 
 export const createManualLeadRequestSchema = z.object({
@@ -689,9 +788,9 @@ export type UpdateLeadRequest = z.infer<typeof updateLeadRequestSchema>;
 export const savedLeadSchema = z.object({
   id: z.string(),
   business: businessResultSchema,
-  status: leadStatusSchema,
+  status: leadStatusSchema.default('NEW'),
   stage: leadStageSchema.default('NEW'),
-  priority: leadPrioritySchema,
+  priority: leadPrioritySchema.default('MEDIUM'),
   source: leadSourceSchema.default('manual'),
   locationSource: leadLocationSourceSchema.default('manual_pin'),
   assignedPerson: z.string().nullable().default(null),
@@ -715,8 +814,14 @@ export const savedLeadSchema = z.object({
   lastActivityAt: z.string().nullable().default(null),
   lastContactedAt: z.string().nullable().default(null),
   estimatedValue: z.number().nullable().default(null),
-  notes: z.array(z.object({ id: z.string(), body: z.string(), createdAt: z.string() })),
-  tags: z.array(z.object({ id: z.string(), name: z.string() })),
+  notes: z.preprocess(
+    (val) => (Array.isArray(val) ? val : []),
+    z.array(z.object({ id: z.string(), body: z.string(), createdAt: z.string() })).default([]),
+  ),
+  tags: z.preprocess(
+    (val) => (Array.isArray(val) ? val : []),
+    z.array(z.object({ id: z.string(), name: z.string() })).default([]),
+  ),
   createdAt: z.string().optional(),
 });
 export type SavedLead = z.infer<typeof savedLeadSchema>;
@@ -951,18 +1056,101 @@ export type AccessCodeCreated = z.infer<typeof accessCodeCreatedSchema>;
 // ─── Field Visit ─────────────────────────────────────────────────────────────
 
 export const fieldVisitStatusSchema = z.enum([
+  'ACTIVE',
+  'COMPLETED',
+  'CANCELLED',
   'SCHEDULED',
   'PENDING',
   'PENDING_APPROVAL',
-  'COMPLETED',
-  'CANCELLED',
 ]);
 export type FieldVisitStatus = z.infer<typeof fieldVisitStatusSchema>;
 
+export const loadRequirementItemSchema = z.object({
+  id: z.string(),
+  loadType: z.string().trim().min(1, 'Load type is required'),
+  quantity: z.coerce.number().nonnegative().default(1),
+  unit: z.string().trim().default('Units'),
+  capacity: z.string().trim().default(''),
+  specification: z.string().trim().default(''),
+  details: z.string().trim().default(''),
+  notes: z.string().trim().default(''),
+});
+export type LoadRequirementItem = z.infer<typeof loadRequirementItemSchema>;
+
+export const visitAttachmentCategorySchema = z.enum(['PHOTO', 'DOCUMENT']);
+export type VisitAttachmentCategory = z.infer<typeof visitAttachmentCategorySchema>;
+
+export const visitAttachmentSchema = z.object({
+  id: z.string(),
+  visitId: z.string(),
+  name: z.string(),
+  category: visitAttachmentCategorySchema,
+  mimeType: z.string(),
+  size: z.number().int().nonnegative(),
+  dataUrl: z.string().optional(),
+  uploadedBy: z.string(),
+  uploadedByName: z.string().optional(),
+  createdAt: z.string().datetime(),
+});
+export type VisitAttachment = z.infer<typeof visitAttachmentSchema>;
+
+export const followUpActionTypes = [
+  'PRICE_QUOTATION',
+  'FOLLOW_UP_CALL',
+  'MEETING_REVISIT',
+  'DEMO_PRESENTATION',
+  'AUDIT_INSPECTION',
+  'STRATEGY_MEETING',
+  'EMAIL',
+  'OTHER',
+] as const;
+export const followUpActionTypeSchema = z.enum(followUpActionTypes);
+export type FollowUpActionType = z.infer<typeof followUpActionTypeSchema>;
+
+export const followUpStatuses = [
+  'PENDING',
+  'COMPLETED',
+  'RESCHEDULED',
+  'CANCELLED',
+  'OVERDUE',
+] as const;
+export const followUpStatusSchema = z.enum(followUpStatuses);
+export type FollowUpStatus = z.infer<typeof followUpStatusSchema>;
+
+export const followUpPriorities = ['LOW', 'MEDIUM', 'HIGH', 'URGENT'] as const;
+export const followUpPrioritySchema = z.enum(followUpPriorities);
+export type FollowUpPriority = z.infer<typeof followUpPrioritySchema>;
+
+export const actionPlanItemSchema = z.object({
+  id: z.string(),
+  actionType: followUpActionTypeSchema,
+  title: z.string().default(''),
+  dueAt: z.string(),
+  priority: followUpPrioritySchema.default('MEDIUM'),
+  status: followUpStatusSchema.default('PENDING'),
+  notes: z.string().optional(),
+  assignedToUserId: z.string().optional(),
+  assignedToUserName: z.string().optional(),
+  completedAt: z.string().nullable().optional(),
+  completionNotes: z.string().optional(),
+  rescheduledFrom: z.string().nullable().optional(),
+  rescheduleReason: z.string().optional(),
+  createdAt: z.string().datetime(),
+});
+export type ActionPlanItem = z.infer<typeof actionPlanItemSchema>;
+
 export const fieldVisitSchema = z.object({
   id: z.string(),
+  visitId: z.string().optional(),
   leadId: z.string().nullable().default(null),
   leadName: z.string().optional(),
+  leadStage: z.string().optional(),
+  leadStatus: z.string().optional(),
+  leadPriority: z.string().optional(),
+  clientName: z.string().optional(),
+  clientCompany: z.string().optional(),
+  clientPhone: z.string().optional(),
+  clientAddress: z.string().optional(),
   executiveId: z.string(),
   executiveName: z.string().optional(),
   executiveEmail: z.string().optional(),
@@ -972,9 +1160,20 @@ export const fieldVisitSchema = z.object({
   managerName: z.string().optional(),
   scheduledDate: z.string(),
   scheduledTime: z.string().nullable().default(null),
+  checkInTime: z.string().datetime().nullable().default(null),
+  checkOutTime: z.string().datetime().nullable().default(null),
+  durationMinutes: z.number().int().nonnegative().nullable().default(null),
   status: fieldVisitStatusSchema,
   purpose: z.string().default(''),
   notes: z.string().default(''),
+  clientRequirements: z.string().default(''),
+  loadRequirements: z.array(loadRequirementItemSchema).default([]),
+  discussionNotes: z.string().default(''),
+  clientFeedback: z.string().default(''),
+  outcome: z.string().default(''),
+  nextAction: z.string().default(''),
+  followUpDate: z.string().nullable().default(null),
+  summary: z.string().default(''),
   visitAddress: z.string().nullable().default(null),
   latitude: z.number().nullable().default(null),
   longitude: z.number().nullable().default(null),
@@ -983,13 +1182,88 @@ export const fieldVisitSchema = z.object({
   approvedAt: z.string().datetime().nullable().default(null),
   approvedBy: z.string().nullable().default(null),
   approvedByName: z.string().optional(),
+  attachmentCount: z.number().int().nonnegative().default(0),
+  attachments: z.array(visitAttachmentSchema).optional().default([]),
+  actionPlans: z.array(actionPlanItemSchema).optional().default([]),
+  nextActionType: followUpActionTypeSchema.optional(),
+  nextActionDueAt: z.string().nullable().optional(),
+  nextActionPriority: followUpPrioritySchema.optional(),
+  nextActionStatus: followUpStatusSchema.optional(),
   createdBy: z.string(),
   createdAt: z.string().datetime(),
 });
 export type FieldVisit = z.infer<typeof fieldVisitSchema>;
 
+export const startVisitRequestSchema = z.object({
+  leadId: z.string().optional(),
+  clientName: z.string().trim().optional(),
+  clientCompany: z.string().trim().optional(),
+  clientPhone: z.string().trim().optional(),
+  clientAddress: z.string().trim().optional(),
+  executiveId: z.string().optional(),
+  purpose: z.string().trim().min(1, 'Purpose is required').max(500).default('Client Meeting'),
+  notes: z.string().trim().max(5000).optional(),
+});
+export type StartVisitRequest = z.infer<typeof startVisitRequestSchema>;
+
+export const updateActiveVisitRequestSchema = z.object({
+  purpose: z.string().trim().max(500).optional(),
+  clientRequirements: z.string().trim().max(5000).optional(),
+  loadRequirements: z.array(loadRequirementItemSchema).optional(),
+  discussionNotes: z.string().trim().max(5000).optional(),
+  clientFeedback: z.string().trim().max(5000).optional(),
+  visitAddress: z.string().trim().max(500).optional(),
+});
+export type UpdateActiveVisitRequest = z.infer<typeof updateActiveVisitRequestSchema>;
+
+export const checkoutVisitRequestSchema = z.object({
+  summary: z.string().trim().min(1, 'Final summary is required').max(5000),
+  clientFeedback: z.string().trim().max(5000).optional(),
+  outcome: z.string().trim().min(1, 'Outcome is required').max(120),
+  nextAction: z.string().trim().max(500).optional(),
+  followUpDate: z.string().trim().optional(),
+  notes: z.string().trim().max(5000).optional(),
+  actionType: followUpActionTypeSchema.optional(),
+  actionTitle: z.string().trim().max(500).optional(),
+  actionPriority: followUpPrioritySchema.optional(),
+  actionNotes: z.string().trim().max(5000).optional(),
+});
+export type CheckoutVisitRequest = z.infer<typeof checkoutVisitRequestSchema>;
+
+export const addActionPlanRequestSchema = z.object({
+  actionType: followUpActionTypeSchema,
+  title: z.string().trim().max(500).default(''),
+  dueAt: z.string().min(1, 'Due date is required'),
+  priority: followUpPrioritySchema.default('MEDIUM'),
+  notes: z.string().trim().max(5000).optional(),
+});
+export type AddActionPlanRequest = z.infer<typeof addActionPlanRequestSchema>;
+
+export const completeActionPlanRequestSchema = z.object({
+  completionNotes: z.string().trim().max(5000).default(''),
+});
+export type CompleteActionPlanRequest = z.infer<typeof completeActionPlanRequestSchema>;
+
+export const rescheduleActionPlanRequestSchema = z.object({
+  newDueAt: z.string().min(1, 'New due date is required'),
+  reason: z.string().trim().max(1000).default(''),
+});
+export type RescheduleActionPlanRequest = z.infer<typeof rescheduleActionPlanRequestSchema>;
+
+export const uploadAttachmentRequestSchema = z.object({
+  name: z.string().trim().min(1, 'File name is required'),
+  category: visitAttachmentCategorySchema,
+  mimeType: z.string().trim().min(1, 'MIME type is required'),
+  size: z.number().int().nonnegative(),
+  dataUrl: z.string().min(10, 'Data URL is required'),
+});
+export type UploadAttachmentRequest = z.infer<typeof uploadAttachmentRequestSchema>;
+
 export const createFieldVisitRequestSchema = z.object({
   leadId: z.string().optional(),
+  clientName: z.string().trim().optional(),
+  clientCompany: z.string().trim().optional(),
+  clientPhone: z.string().trim().optional(),
   executiveId: z.string().min(1),
   scheduledDate: z.string().min(1),
   scheduledTime: z.string().optional(),
@@ -1077,3 +1351,30 @@ export const resetUserPasswordRequestSchema = z.object({
   newPassword: passwordSchema,
 });
 export type ResetUserPasswordRequest = z.infer<typeof resetUserPasswordRequestSchema>;
+
+export const attendanceRecordSchema = z.object({
+  id: z.string(),
+  userId: z.string(),
+  userName: z.string(),
+  userRole: z.string(),
+  date: z.string(),
+  checkInTime: z.string().datetime(),
+  checkInNotes: z.string().optional().default(''),
+  checkOutTime: z.string().datetime().nullable().default(null),
+  checkOutNotes: z.string().optional().default(''),
+  durationMinutes: z.number().nullable().default(null),
+  status: z.enum(['CHECKED_IN', 'CHECKED_OUT']),
+  createdAt: z.string().datetime().optional(),
+});
+export type AttendanceRecord = z.infer<typeof attendanceRecordSchema>;
+
+export const checkInRequestSchema = z.object({
+  notes: z.string().trim().max(1000).optional(),
+});
+export type CheckInRequest = z.infer<typeof checkInRequestSchema>;
+
+export const checkOutRequestSchema = z.object({
+  notes: z.string().trim().max(1000).optional(),
+});
+export type CheckOutRequest = z.infer<typeof checkOutRequestSchema>;
+

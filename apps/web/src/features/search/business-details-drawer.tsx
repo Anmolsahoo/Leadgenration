@@ -1,5 +1,5 @@
 import type { BusinessResult } from '@leadsphere/contracts';
-import { ArrowLeft, ExternalLink, MapPin, RefreshCw, Save, X } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, ExternalLink, MapPin, RefreshCw, Save, X } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -21,6 +21,7 @@ const statuses = ['NEW', 'CONTACTED', 'INTERESTED', 'FOLLOW_UP', 'PROPOSAL', 'WO
 export function BusinessDetailsDrawer({
   business,
   enriching,
+  isSaved,
   onClose,
   onEnrich,
   onSave,
@@ -29,6 +30,7 @@ export function BusinessDetailsDrawer({
 }: {
   business: BusinessResult;
   enriching: boolean;
+  isSaved?: boolean;
   onClose: () => void;
   onEnrich: () => void;
   onSave: () => void;
@@ -243,9 +245,18 @@ export function BusinessDetailsDrawer({
                   View on Google Maps
                 </a>
               </Button>
-              <Button onClick={onSave}>
-                <Save className="h-4 w-4" />
-                Save Lead
+              <Button onClick={onSave} variant={isSaved ? 'outline' : 'primary'}>
+                {isSaved ? (
+                  <>
+                    <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                    <span className="text-emerald-400">Saved in CRM</span>
+                  </>
+                ) : (
+                  <>
+                    <Save className="h-4 w-4" />
+                    Save Lead
+                  </>
+                )}
               </Button>
               <Button disabled={enriching} onClick={onEnrich} variant="outline">
                 <RefreshCw className={`h-4 w-4 ${enriching ? 'animate-spin' : ''}`} />

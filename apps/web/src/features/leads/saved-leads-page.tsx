@@ -289,11 +289,15 @@ export function SavedLeadsPage() {
         },
         signal,
       ),
+    enabled: Boolean(user),
+    refetchInterval: 3000,
   });
 
   const overviewQuery = useQuery({
     queryKey: ['lead-overview'],
     queryFn: ({ signal }) => getLeadOverviewStats(signal),
+    enabled: Boolean(user),
+    refetchInterval: 3000,
   });
 
   const executivesQuery = useQuery({
@@ -314,6 +318,7 @@ export function SavedLeadsPage() {
         signal,
       ),
     enabled: activeTab === 'activities',
+    refetchInterval: 3000,
   });
 
   const visitsQuery = useQuery({
@@ -328,6 +333,7 @@ export function SavedLeadsPage() {
         signal,
       ),
     enabled: activeTab === 'visits',
+    refetchInterval: 3000,
   });
 
   const followUpsQuery = useQuery({
@@ -347,6 +353,7 @@ export function SavedLeadsPage() {
         signal,
       ),
     enabled: activeTab === 'followups',
+    refetchInterval: 3000,
   });
 
   const stats = overviewQuery.data;
@@ -539,69 +546,82 @@ export function SavedLeadsPage() {
         )}
 
         {/* KPI Summary Cards */}
-        {stats && (
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            <div className="rounded-2xl border border-white/10 bg-slate-900/70 p-3.5 sm:p-4">
-              <p className="text-[11px] sm:text-xs text-slate-400 flex items-center justify-between">
-                <span>Total Leads</span>
-                <Layers className="h-3.5 w-3.5 text-sky-400 shrink-0" />
-              </p>
-              <p className="mt-1.5 sm:mt-2 text-xl sm:text-2xl font-bold text-white">{stats.totalLeads}</p>
-            </div>
-            {canAssign && (
-              <div
-                onClick={() => setActiveTab('queue')}
-                className="cursor-pointer rounded-2xl border border-white/10 bg-slate-900/70 p-3.5 sm:p-4 transition-all hover:border-amber-500/50"
-              >
-                <p className="text-[11px] sm:text-xs text-slate-400 flex items-center justify-between">
-                  <span>Unassigned</span>
-                  <UserPlus className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-                </p>
-                <p className="mt-1.5 sm:mt-2 text-xl sm:text-2xl font-bold text-amber-300">{stats.unassignedLeads}</p>
-              </div>
-            )}
-            <div className="rounded-2xl border border-white/10 bg-slate-900/70 p-3.5 sm:p-4">
-              <p className="text-[11px] sm:text-xs text-slate-400 flex items-center justify-between">
-                <span>Active Pipeline</span>
-                <TrendingUp className="h-3.5 w-3.5 text-sky-400 shrink-0" />
-              </p>
-              <p className="mt-1.5 sm:mt-2 text-xl sm:text-2xl font-bold text-sky-300">{stats.activeLeads}</p>
-            </div>
-            <div
-              onClick={() => {
-                setActiveTab('followups');
-                setFollowUpFilter('today');
-              }}
-              className="cursor-pointer rounded-2xl border border-white/10 bg-slate-900/70 p-3.5 sm:p-4 transition-all hover:border-sky-500/50"
-            >
-              <p className="text-[11px] sm:text-xs text-slate-400 flex items-center justify-between">
-                <span>Due Today</span>
-                <Clock className="h-3.5 w-3.5 text-sky-400 shrink-0" />
-              </p>
-              <p className="mt-1.5 sm:mt-2 text-xl sm:text-2xl font-bold text-white">{stats.followUpsDueToday}</p>
-            </div>
-            <div
-              onClick={() => {
-                setActiveTab('followups');
-                setFollowUpFilter('overdue');
-              }}
-              className="cursor-pointer rounded-2xl border border-white/10 bg-slate-900/70 p-3.5 sm:p-4 transition-all hover:border-rose-500/50"
-            >
-              <p className="text-[11px] sm:text-xs text-slate-400 flex items-center justify-between">
-                <span>Overdue</span>
-                <AlertCircle className="h-3.5 w-3.5 text-rose-400 shrink-0" />
-              </p>
-              <p className="mt-1.5 sm:mt-2 text-xl sm:text-2xl font-bold text-rose-400">{stats.overdueFollowUps}</p>
-            </div>
-            <div className="rounded-2xl border border-white/10 bg-slate-900/70 p-3.5 sm:p-4">
-              <p className="text-[11px] sm:text-xs text-slate-400 flex items-center justify-between">
-                <span>Won Deals</span>
-                <Award className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-              </p>
-              <p className="mt-1.5 sm:mt-2 text-xl sm:text-2xl font-bold text-emerald-400">{stats.wonLeads}</p>
-            </div>
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="rounded-2xl border border-white/10 bg-slate-900/70 p-3.5 sm:p-4">
+            <p className="text-[11px] sm:text-xs text-slate-400 flex items-center justify-between">
+              <span>Total Leads</span>
+              <Layers className="h-3.5 w-3.5 text-sky-400 shrink-0" />
+            </p>
+            <p className="mt-1.5 sm:mt-2 text-xl sm:text-2xl font-bold text-white">
+              {Math.max(stats?.totalLeads ?? 0, (leadsQuery.data ?? []).length)}
+            </p>
           </div>
-        )}
+          {canAssign && (
+            <div
+              onClick={() => setActiveTab('queue')}
+              className="cursor-pointer rounded-2xl border border-white/10 bg-slate-900/70 p-3.5 sm:p-4 transition-all hover:border-amber-500/50"
+            >
+              <p className="text-[11px] sm:text-xs text-slate-400 flex items-center justify-between">
+                <span>Unassigned</span>
+                <UserPlus className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+              </p>
+              <p className="mt-1.5 sm:mt-2 text-xl sm:text-2xl font-bold text-amber-300">
+                {stats?.unassignedLeads ?? (leadsQuery.data ?? []).filter((l) => !l.assignedToUserId).length}
+              </p>
+            </div>
+          )}
+          <div className="rounded-2xl border border-white/10 bg-slate-900/70 p-3.5 sm:p-4">
+            <p className="text-[11px] sm:text-xs text-slate-400 flex items-center justify-between">
+              <span>Active Pipeline</span>
+              <TrendingUp className="h-3.5 w-3.5 text-sky-400 shrink-0" />
+            </p>
+            <p className="mt-1.5 sm:mt-2 text-xl sm:text-2xl font-bold text-sky-300">
+              {stats?.activeLeads ?? (leadsQuery.data ?? []).filter((l) => l.status !== 'LOST').length}
+            </p>
+          </div>
+          <div
+            onClick={() => {
+              setActiveTab('followups');
+              setFollowUpFilter('today');
+            }}
+            className="cursor-pointer rounded-2xl border border-white/10 bg-slate-900/70 p-3.5 sm:p-4 transition-all hover:border-sky-500/50"
+          >
+            <p className="text-[11px] sm:text-xs text-slate-400 flex items-center justify-between">
+              <span>Due Today</span>
+              <Clock className="h-3.5 w-3.5 text-sky-400 shrink-0" />
+            </p>
+            <p className="mt-1.5 sm:mt-2 text-xl sm:text-2xl font-bold text-white">
+              {stats?.followUpsDueToday ?? 0}
+            </p>
+          </div>
+          <div
+            onClick={() => {
+              setActiveTab('followups');
+              setFollowUpFilter('overdue');
+            }}
+            className="cursor-pointer rounded-2xl border border-white/10 bg-slate-900/70 p-3.5 sm:p-4 transition-all hover:border-rose-500/50"
+          >
+            <p className="text-[11px] sm:text-xs text-slate-400 flex items-center justify-between">
+              <span>Overdue</span>
+              <AlertCircle className="h-3.5 w-3.5 text-rose-400 shrink-0" />
+            </p>
+            <p className="mt-1.5 sm:mt-2 text-xl sm:text-2xl font-bold text-rose-400">
+              {stats?.overdueFollowUps ?? 0}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-white/10 bg-slate-900/70 p-3.5 sm:p-4">
+            <p className="text-[11px] sm:text-xs text-slate-400 flex items-center justify-between">
+              <span>Won Deals</span>
+              <Award className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+            </p>
+            <p className="mt-1.5 sm:mt-2 text-xl sm:text-2xl font-bold text-emerald-400">
+              {Math.max(
+                stats?.wonLeads ?? 0,
+                (leadsQuery.data ?? []).filter((l) => l.status === 'WON' || l.stage === 'WON').length,
+              )}
+            </p>
+          </div>
+        </div>
 
         {/* Sub-Navigation Tabs */}
         <div className="flex border-b border-white/10 text-xs sm:text-sm overflow-x-auto [scrollbar-width:none] [-webkit-overflow-scrolling:touch] no-scrollbar">
@@ -827,6 +847,24 @@ export function SavedLeadsPage() {
             {/* Leads Table / Cards */}
             {leadsQuery.isPending ? (
               <p className="py-12 text-center text-sm text-slate-500">Loading leads…</p>
+            ) : leadsQuery.isError ? (
+              <div className="rounded-2xl border border-rose-500/20 bg-rose-500/5 p-8 text-center space-y-3">
+                <AlertCircle className="mx-auto h-8 w-8 text-rose-400" />
+                <p className="font-semibold text-rose-200">Failed to load leads</p>
+                <p className="text-xs text-rose-300/80 max-w-md mx-auto">
+                  {leadsQuery.error instanceof Error
+                    ? leadsQuery.error.message
+                    : 'An error occurred while loading your saved leads.'}
+                </p>
+                <Button
+                  variant="outline"
+                  className="h-8 text-xs border-rose-500/30 text-rose-300 hover:bg-rose-500/10 mx-auto inline-flex items-center gap-1.5"
+                  onClick={() => leadsQuery.refetch()}
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  Retry
+                </Button>
+              </div>
             ) : filteredSavedLeads.length === 0 ? (
               <div className="rounded-2xl border border-white/10 bg-slate-900/50 p-12 text-center space-y-3">
                 <Users className="mx-auto h-8 w-8 text-slate-600" />
@@ -1464,17 +1502,6 @@ export function SavedLeadsPage() {
                                 <p className="text-xs text-slate-300">
                                   <span className="text-slate-500">Person Met:</span>{' '}
                                   {v.contactPerson}
-                                </p>
-                              )}
-
-                              {(v.checkInAt || v.checkOutAt) && (
-                                <p className="text-[11px] text-slate-400">
-                                  {v.checkInAt
-                                    ? `In: ${new Date(v.checkInAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-                                    : ''}
-                                  {v.checkOutAt
-                                    ? ` · Out: ${new Date(v.checkOutAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-                                    : ''}
                                 </p>
                               )}
 

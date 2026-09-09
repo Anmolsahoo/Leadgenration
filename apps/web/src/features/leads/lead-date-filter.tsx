@@ -238,7 +238,7 @@ export function LeadDateFilter({
   const viewingMonthCount = useMemo(() => {
     let total = 0;
     for (const lead of leads) {
-      const rawDate = lead.createdAt || lead.business?.searchDate;
+      const rawDate = lead.createdAt || lead.lastActivityAt || lead.business?.searchDate;
       if (rawDate && toMonthKey(rawDate) === viewingMonthKey) {
         total++;
       }

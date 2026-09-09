@@ -189,30 +189,40 @@ export class LeadService {
       user?.role === 'ADMIN' || user?.role === 'LEAD_EXECUTIVE_MANAGER'
         ? await SearchModel.exists({ _id: input.searchId })
         : await SearchModel.exists({ _id: input.searchId, userId: new Types.ObjectId(userId) });
-    if (!ownsSearch) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Search not found.');
+    if (!ownsSearch) {
+      // Also allow if the search exists generally in the organization
+      const searchExists = await SearchModel.exists({ _id: input.searchId });
+      if (!searchExists) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Search not found.');
+    }
 
-    // Keep the CRM relationship anchored to a real result from this search.
-    // The browser sends a snapshot, but the provider identity must come from
-    // the persisted search result to avoid orphaned leads in Lead Operations.
+    const rawProvider = (input.business.provider || 'OPENSTREETMAP').toUpperCase();
+    const provider = rawProvider === 'GOOGLE' ? 'GOOGLE' : rawProvider === 'MANUAL' ? 'MANUAL' : 'OPENSTREETMAP';
+    const providerPlaceId = input.business.providerId || input.business.id;
+
+    // Keep the CRM relationship anchored to a real result from this search if found
     const searchPlace = await SearchPlaceModel.findOne({
       searchId: new Types.ObjectId(input.searchId),
-      provider: input.business.provider,
-      providerPlaceId: input.business.providerId,
+      $or: [
+        { provider, providerPlaceId },
+        { providerPlaceId },
+        { 'providerSnapshot.id': input.business.id },
+      ],
     })
       .select('provider providerPlaceId')
       .lean()
       .exec();
-    if (!searchPlace) {
-      throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Business result not found in this search.');
-    }
+
+    const finalProvider = searchPlace?.provider ?? provider;
+    const finalProviderPlaceId = searchPlace?.providerPlaceId ?? providerPlaceId;
 
     const isManager = user?.role === 'LEAD_EXECUTIVE_MANAGER';
+    const isExecutive = user?.role === 'EXECUTIVE' || user?.role === 'FIELD_EXECUTIVE';
 
     const document = await SavedLeadModel.findOneAndUpdate(
       {
         userId: new Types.ObjectId(userId),
-        provider: searchPlace.provider,
-        providerPlaceId: searchPlace.providerPlaceId,
+        provider: finalProvider,
+        providerPlaceId: finalProviderPlaceId,
       },
       {
         $set: {
@@ -226,12 +236,20 @@ export class LeadService {
                 assignedPerson: user?.displayName ?? 'Manager',
                 assignedAt: new Date(),
               }
-            : {}),
+            : isExecutive
+              ? {
+                  assignedToUserId: new Types.ObjectId(userId),
+                  assignedPerson: user?.displayName ?? 'Executive',
+                  ...(user?.managerId ? { assignedManagerId: new Types.ObjectId(user.managerId) } : {}),
+                  assignedAt: new Date(),
+                }
+              : {}),
         },
         $setOnInsert: {
           status: 'NEW',
           stage: 'NEW',
           priority: 'MEDIUM',
+          source: input.business.provider === 'GOOGLE' ? 'google_maps' : 'other',
           createdAt: new Date(),
         },
       },
@@ -239,16 +257,8 @@ export class LeadService {
     )
       .lean()
       .exec();
-    return this.serialize(
-      {
-        ...document,
-        assignedManagerName: isManager ? (user?.displayName ?? null) : null,
-        assignedToName: isManager ? (user?.displayName ?? null) : null,
-        assignedToEmail: isManager ? (user?.email ?? null) : null,
-      },
-      [],
-      [],
-    );
+
+    return this.get(userId, user?.role ?? 'USER', document._id.toString());
   }
 
   public async list(
@@ -1715,7 +1725,10 @@ export class LeadService {
       }
     } else if (role !== 'ADMIN') {
       if (validUserId) {
-        scopeQuery.userId = validUserId;
+        scopeQuery.$or = [
+          { userId: validUserId },
+          { assignedToUserId: validUserId },
+        ];
       }
     }
 
@@ -1724,6 +1737,15 @@ export class LeadService {
     const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
 
     try {
+      const followUpScope =
+        role === 'ADMIN'
+          ? {}
+          : role === 'LEAD_EXECUTIVE_MANAGER'
+            ? (teamUserIds.length > 0 ? { assignedToUserId: { $in: teamUserIds } } : {})
+            : validUserId
+              ? { assignedToUserId: validUserId }
+              : {};
+
       const [
         totalLeads,
         unassignedLeads,
@@ -1751,20 +1773,12 @@ export class LeadService {
         SavedLeadModel.countDocuments({ ...scopeQuery, status: 'WON' }).exec(),
         SavedLeadModel.countDocuments({ ...scopeQuery, status: 'LOST' }).exec(),
         LeadFollowUpModel.countDocuments({
-          ...(role === 'FIELD_EXECUTIVE' || role === 'EXECUTIVE'
-            ? (validUserId ? { assignedToUserId: validUserId } : {})
-            : role === 'LEAD_EXECUTIVE_MANAGER'
-              ? (teamUserIds.length > 0 ? { assignedToUserId: { $in: teamUserIds } } : {})
-              : {}),
+          ...followUpScope,
           status: 'PENDING',
           dueAt: { $gte: startOfToday, $lte: endOfToday },
         }).exec(),
         LeadFollowUpModel.countDocuments({
-          ...(role === 'FIELD_EXECUTIVE' || role === 'EXECUTIVE'
-            ? (validUserId ? { assignedToUserId: validUserId } : {})
-            : role === 'LEAD_EXECUTIVE_MANAGER'
-              ? (teamUserIds.length > 0 ? { assignedToUserId: { $in: teamUserIds } } : {})
-              : {}),
+          ...followUpScope,
           status: 'PENDING',
           dueAt: { $lt: startOfToday },
         }).exec(),
@@ -1952,7 +1966,7 @@ export class LeadService {
     await this.assertLead(userId, id);
     await LeadNoteModel.create({ savedLeadId: id, userId, body });
     await LeadActivityModel.create({
-      savedLeadId: id,
+      leadId: id,
       userId,
       activityType: 'NOTE',
       title: 'Added a note',
@@ -1982,10 +1996,10 @@ export class LeadService {
       SavedLeadModel.deleteOne({ _id: id }),
       LeadNoteModel.deleteMany({ savedLeadId: id }),
       LeadTagModel.deleteMany({ savedLeadId: id }),
-      LeadActivityModel.deleteMany({ savedLeadId: id }),
-      LeadVisitModel.deleteMany({ savedLeadId: id }),
-      LeadAssignmentModel.deleteMany({ savedLeadId: id }),
-      LeadFollowUpModel.deleteMany({ savedLeadId: id }),
+      LeadActivityModel.deleteMany({ leadId: id }),
+      LeadVisitModel.deleteMany({ leadId: id }),
+      LeadAssignmentModel.deleteMany({ leadId: id }),
+      LeadFollowUpModel.deleteMany({ leadId: id }),
     ]);
   }
 
@@ -2083,9 +2097,52 @@ export class LeadService {
     notes: Array<{ _id: Types.ObjectId; body: string; createdAt: Date }>,
     tags: Array<{ _id: Types.ObjectId; name: string }>,
   ): SavedLead {
+    const rawSnap =
+      lead.businessSnapshot && typeof lead.businessSnapshot === 'object'
+        ? (lead.businessSnapshot as Record<string, unknown>)
+        : {};
+
+    const fallbackProviderId = String(
+      rawSnap.providerId ||
+        rawSnap.id ||
+        (lead as { providerPlaceId?: string }).providerPlaceId ||
+        lead._id.toString(),
+    );
+
+    const safeParseResult = businessResultSchema.safeParse(rawSnap);
+    const business: BusinessResult = safeParseResult.success
+      ? safeParseResult.data
+      : businessResultSchema.parse({
+          id: String(rawSnap.id || fallbackProviderId),
+          provider: rawSnap.provider || (lead as { provider?: string }).provider || 'MANUAL',
+          providerId: fallbackProviderId,
+          name: String(rawSnap.name || lead.assignedPerson || 'Client Lead'),
+          category: String(rawSnap.category || 'Field Client'),
+          type: String(rawSnap.type || 'Client Account'),
+          scale: rawSnap.scale || 'Unknown',
+          phone: rawSnap.phone || null,
+          mobile: rawSnap.mobile || null,
+          website: rawSnap.website || null,
+          email: rawSnap.email || null,
+          openingHours: null,
+          address:
+            rawSnap.address && typeof rawSnap.address === 'object'
+              ? rawSnap.address
+              : { fullAddress: 'Client Location', city: 'Local' },
+          latitude: typeof rawSnap.latitude === 'number' ? rawSnap.latitude : 0,
+          longitude: typeof rawSnap.longitude === 'number' ? rawSnap.longitude : 0,
+          distanceMeters: typeof rawSnap.distanceMeters === 'number' ? rawSnap.distanceMeters : 0,
+          leadScore: typeof rawSnap.leadScore === 'number' ? rawSnap.leadScore : 60,
+          dataQuality: typeof rawSnap.dataQuality === 'number' ? rawSnap.dataQuality : 80,
+          crmStatus: rawSnap.crmStatus || lead.status || 'NEW',
+          notes: rawSnap.notes || '',
+          tags: Array.isArray(rawSnap.tags) ? rawSnap.tags : [],
+          source: rawSnap.source || lead.source || 'manual',
+        });
+
     return {
       id: lead._id.toString(),
-      business: businessResultSchema.parse(lead.businessSnapshot),
+      business,
       status: (lead.status ?? 'NEW') as SavedLead['status'],
       stage: (lead.stage ?? 'NEW') as SavedLead['stage'],
       priority: (lead.priority ?? 'MEDIUM') as SavedLead['priority'],

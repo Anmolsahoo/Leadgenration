@@ -1,6 +1,6 @@
 import type { BusinessResult, SearchResponse, SelectedLocation } from '@leadsphere/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, Phone, RefreshCw, Save, XCircle } from 'lucide-react';
+import { CheckCircle2, Download, Phone, RefreshCw, Save, XCircle } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Button } from '../../components/ui/button';
@@ -83,6 +83,8 @@ export function SearchResultsPage() {
   const [typeFilter, setTypeFilter] = useState('');
   const [scaleFilter, setScaleFilter] = useState<SearchResultQuery['scale']>();
   const [selectedProviderIds, setSelectedProviderIds] = useState<Set<string>>(new Set());
+  const [savedProviderIds, setSavedProviderIds] = useState<Set<string>>(new Set());
+  const [isSavingSelected, setIsSavingSelected] = useState(false);
   const [actionMessage, setActionMessage] = useState<string>();
   const [enrichingIds, setEnrichingIds] = useState<Set<string>>(new Set());
   const [isExporting, setIsExporting] = useState(false);
@@ -155,6 +157,8 @@ export function SearchResultsPage() {
       );
       if (!activeStatuses.has(event.status)) {
         void queryClient.invalidateQueries({ queryKey: ['search', searchId] });
+        void queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
+        void queryClient.invalidateQueries({ queryKey: ['search-history'] });
       }
     });
   }, [queryClient, searchId]);
@@ -199,6 +203,62 @@ export function SearchResultsPage() {
         for (const providerId of providerIds) next.delete(providerId);
         return next;
       });
+    }
+  }
+
+  async function saveSingleLead(business: BusinessResult): Promise<void> {
+    if (!search) return;
+    try {
+      await saveLead(search.id, business);
+      setSavedProviderIds((prev) => new Set([...prev, business.providerId, business.id]));
+      setActionMessage(`${business.name} saved to your CRM.`);
+      toast.success('Lead Saved', `${business.name} has been added to your CRM.`);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['saved-leads'] }),
+        queryClient.invalidateQueries({ queryKey: ['lead-overview'] }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] }),
+        queryClient.invalidateQueries({ queryKey: ['saved-leads-dashboard'] }),
+        queryClient.invalidateQueries({ queryKey: ['search', searchId] }),
+      ]);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Could not save lead.';
+      setActionMessage(msg);
+      toast.error('Save Failed', msg);
+    }
+  }
+
+  async function saveSelectedLeads(): Promise<void> {
+    if (!search || selectedProviderIds.size === 0) return;
+    setIsSavingSelected(true);
+    setActionMessage(undefined);
+    try {
+      const selectedBusinesses = businesses.filter((b) => selectedProviderIds.has(b.providerId));
+      let successCount = 0;
+      for (const b of selectedBusinesses) {
+        try {
+          await saveLead(search.id, b);
+          setSavedProviderIds((prev) => new Set([...prev, b.providerId, b.id]));
+          successCount++;
+        } catch {
+          // continue saving remaining
+        }
+      }
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['saved-leads'] }),
+        queryClient.invalidateQueries({ queryKey: ['lead-overview'] }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] }),
+        queryClient.invalidateQueries({ queryKey: ['saved-leads-dashboard'] }),
+        queryClient.invalidateQueries({ queryKey: ['search', searchId] }),
+      ]);
+      const msg = `Successfully saved ${successCount} ${successCount === 1 ? 'lead' : 'leads'} to your CRM.`;
+      setActionMessage(msg);
+      toast.success('Leads Saved', msg);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to save selected leads.';
+      setActionMessage(msg);
+      toast.error('Save Failed', msg);
+    } finally {
+      setIsSavingSelected(false);
     }
   }
 
@@ -312,14 +372,24 @@ export function SearchResultsPage() {
           </div>
           <div className="flex flex-wrap gap-2">
             {selectedProviderIds.size > 0 ? (
-              <Button
-                disabled={[...selectedProviderIds].some((id) => enrichingIds.has(id))}
-                onClick={() => void enrich([...selectedProviderIds])}
-                variant="outline"
-              >
-                <RefreshCw className="h-4 w-4" />
-                Enrich {selectedProviderIds.size} selected
-              </Button>
+              <>
+                <Button
+                  className="bg-emerald-600 hover:bg-emerald-500 text-white"
+                  disabled={isSavingSelected}
+                  onClick={() => void saveSelectedLeads()}
+                >
+                  <Save className="h-4 w-4" />
+                  {isSavingSelected ? 'Saving…' : `Save ${selectedProviderIds.size} selected`}
+                </Button>
+                <Button
+                  disabled={[...selectedProviderIds].some((id) => enrichingIds.has(id))}
+                  onClick={() => void enrich([...selectedProviderIds])}
+                  variant="outline"
+                >
+                  <RefreshCw className="h-4 w-4" />
+                  Enrich {selectedProviderIds.size} selected
+                </Button>
+              </>
             ) : null}
             {search.status === 'COMPLETED' || search.status === 'PARTIAL' ? (
               <>
@@ -408,7 +478,7 @@ export function SearchResultsPage() {
             ['Without Website', search.summary.withoutWebsite],
             ['With Email', search.summary.withEmail],
             ['With Full Address', search.summary.withFullAddress],
-            ['Saved Leads', search.summary.savedLeads],
+            ['Saved Leads', Math.max(search.summary.savedLeads, savedProviderIds.size)],
           ].map(([label, value]) => (
             <Card className="p-4" key={label}>
               <p className="text-xs text-slate-400">{label}</p>
@@ -619,6 +689,13 @@ export function SearchResultsPage() {
                     <BusinessRow
                       business={business}
                       checked={selectedProviderIds.has(business.providerId)}
+                      enriching={enrichingIds.has(business.providerId)}
+                      isSaved={
+                        Boolean(business.isSaved) ||
+                        business.crmStatus !== 'NEW' ||
+                        savedProviderIds.has(business.providerId) ||
+                        savedProviderIds.has(business.id)
+                      }
                       key={business.id}
                       onCheck={(checked) =>
                         setSelectedProviderIds((current) => {
@@ -628,26 +705,8 @@ export function SearchResultsPage() {
                           return next;
                         })
                       }
-                      onSave={() =>
-                        void saveLead(search.id, business)
-                          .then(() => {
-                            setActionMessage(`${business.name} saved to your CRM.`);
-                            toast.success(
-                              'Lead Saved',
-                              `${business.name} has been added to your CRM.`,
-                            );
-                            void queryClient.invalidateQueries({ queryKey: ['saved-leads'] });
-                            void queryClient.invalidateQueries({ queryKey: ['lead-overview'] });
-                            void queryClient.invalidateQueries({ queryKey: ['search', searchId] });
-                          })
-                          .catch((err) => {
-                            const msg = err instanceof Error ? err.message : 'Could not save lead.';
-                            setActionMessage(msg);
-                            toast.error('Save Failed', msg);
-                          })
-                      }
-                      enriching={enrichingIds.has(business.providerId)}
                       onEnrich={() => void enrich([business.providerId])}
+                      onSave={() => void saveSingleLead(business)}
                       onSelect={setSelectedId}
                       selected={business.id === selectedId}
                     />
@@ -660,6 +719,13 @@ export function SearchResultsPage() {
                 <BusinessCard
                   business={business}
                   checked={selectedProviderIds.has(business.providerId)}
+                  enriching={enrichingIds.has(business.providerId)}
+                  isSaved={
+                    Boolean(business.isSaved) ||
+                    business.crmStatus !== 'NEW' ||
+                    savedProviderIds.has(business.providerId) ||
+                    savedProviderIds.has(business.id)
+                  }
                   key={business.id}
                   onCheck={(checked) =>
                     setSelectedProviderIds((current) => {
@@ -669,23 +735,8 @@ export function SearchResultsPage() {
                       return next;
                     })
                   }
-                  onSave={() =>
-                    void saveLead(search.id, business)
-                      .then(() => {
-                        setActionMessage(`${business.name} saved to your CRM.`);
-                        toast.success('Lead Saved', `${business.name} has been added to your CRM.`);
-                        void queryClient.invalidateQueries({ queryKey: ['saved-leads'] });
-                        void queryClient.invalidateQueries({ queryKey: ['lead-overview'] });
-                        void queryClient.invalidateQueries({ queryKey: ['search', searchId] });
-                      })
-                      .catch((err) => {
-                        const msg = err instanceof Error ? err.message : 'Could not save lead.';
-                        setActionMessage(msg);
-                        toast.error('Save Failed', msg);
-                      })
-                  }
-                  enriching={enrichingIds.has(business.providerId)}
                   onEnrich={() => void enrich([business.providerId])}
+                  onSave={() => void saveSingleLead(business)}
                   onSelect={setSelectedId}
                   selected={business.id === selectedId}
                 />
@@ -734,32 +785,31 @@ export function SearchResultsPage() {
         <BusinessDetailsDrawer
           business={selectedBusiness}
           enriching={enrichingIds.has(selectedBusiness.providerId)}
+          isSaved={
+            Boolean(selectedBusiness.isSaved) ||
+            selectedBusiness.crmStatus !== 'NEW' ||
+            savedProviderIds.has(selectedBusiness.providerId) ||
+            savedProviderIds.has(selectedBusiness.id)
+          }
           onClose={() => setSelectedId(undefined)}
           onEnrich={() => void enrich([selectedBusiness.providerId])}
-          onSave={() =>
-            void saveLead(search.id, selectedBusiness)
-              .then(() => {
-                setActionMessage(`${selectedBusiness.name} saved to your CRM.`);
-                toast.success('Lead Saved', `${selectedBusiness.name} has been added to your CRM.`);
-                void queryClient.invalidateQueries({ queryKey: ['saved-leads'] });
-                void queryClient.invalidateQueries({ queryKey: ['lead-overview'] });
-                void queryClient.invalidateQueries({ queryKey: ['search', searchId] });
-              })
-              .catch((err) => {
-                const msg = err instanceof Error ? err.message : 'Could not save lead.';
-                setActionMessage(msg);
-                toast.error('Save Failed', msg);
-              })
-          }
+          onSave={() => void saveSingleLead(selectedBusiness)}
           onAddNote={async (note) => {
             try {
               const saved = await saveLead(search.id, selectedBusiness);
+              setSavedProviderIds(
+                (prev) => new Set([...prev, selectedBusiness.providerId, selectedBusiness.id]),
+              );
               await addLeadNote(saved.id, note);
               setActionMessage(`Note added to ${selectedBusiness.name}.`);
               toast.success('Note Added', `Note saved for ${selectedBusiness.name}.`);
-              await queryClient.invalidateQueries({ queryKey: ['search', searchId] });
-              await queryClient.invalidateQueries({ queryKey: ['saved-leads'] });
-              await queryClient.invalidateQueries({ queryKey: ['lead-overview'] });
+              await Promise.all([
+                queryClient.invalidateQueries({ queryKey: ['search', searchId] }),
+                queryClient.invalidateQueries({ queryKey: ['saved-leads'] }),
+                queryClient.invalidateQueries({ queryKey: ['lead-overview'] }),
+                queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] }),
+                queryClient.invalidateQueries({ queryKey: ['saved-leads-dashboard'] }),
+              ]);
             } catch (err) {
               const msg = err instanceof Error ? err.message : 'Could not add note.';
               toast.error('Note Failed', msg);
@@ -768,12 +818,19 @@ export function SearchResultsPage() {
           onChangeStatus={async (status) => {
             try {
               const saved = await saveLead(search.id, selectedBusiness);
+              setSavedProviderIds(
+                (prev) => new Set([...prev, selectedBusiness.providerId, selectedBusiness.id]),
+              );
               await updateSavedLead(saved.id, { status });
               setActionMessage(`${selectedBusiness.name} changed to ${status}.`);
               toast.success('Status Updated', `${selectedBusiness.name} moved to ${status}.`);
-              await queryClient.invalidateQueries({ queryKey: ['search', searchId] });
-              await queryClient.invalidateQueries({ queryKey: ['saved-leads'] });
-              await queryClient.invalidateQueries({ queryKey: ['lead-overview'] });
+              await Promise.all([
+                queryClient.invalidateQueries({ queryKey: ['search', searchId] }),
+                queryClient.invalidateQueries({ queryKey: ['saved-leads'] }),
+                queryClient.invalidateQueries({ queryKey: ['lead-overview'] }),
+                queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] }),
+                queryClient.invalidateQueries({ queryKey: ['saved-leads-dashboard'] }),
+              ]);
             } catch (err) {
               const msg = err instanceof Error ? err.message : 'Could not update status.';
               toast.error('Update Failed', msg);
@@ -789,6 +846,7 @@ function BusinessRow({
   business,
   selected,
   checked,
+  isSaved,
   onSelect,
   onCheck,
   onSave,
@@ -798,6 +856,7 @@ function BusinessRow({
   business: BusinessResult;
   selected: boolean;
   checked: boolean;
+  isSaved?: boolean;
   onSelect: (id: string) => void;
   onCheck: (value: boolean) => void;
   onSave: () => void;
@@ -856,16 +915,22 @@ function BusinessRow({
           >
             View Details
           </button>
-          <button
-            className="text-emerald-300"
-            onClick={(event) => {
-              event.stopPropagation();
-              onSave();
-            }}
-            type="button"
-          >
-            Save Lead
-          </button>
+          {isSaved ? (
+            <span className="inline-flex items-center gap-1 font-semibold text-emerald-400">
+              <CheckCircle2 className="h-3 w-3" /> Saved
+            </span>
+          ) : (
+            <button
+              className="text-emerald-300 hover:underline"
+              onClick={(event) => {
+                event.stopPropagation();
+                onSave();
+              }}
+              type="button"
+            >
+              Save Lead
+            </button>
+          )}
           <button
             className="text-slate-300 disabled:text-slate-600"
             disabled={!business.phone}
@@ -927,6 +992,7 @@ function BusinessCard({
   business,
   selected,
   checked,
+  isSaved,
   onSelect,
   onCheck,
   onSave,
@@ -936,6 +1002,7 @@ function BusinessCard({
   business: BusinessResult;
   selected: boolean;
   checked: boolean;
+  isSaved?: boolean;
   onSelect: (id: string) => void;
   onCheck: (value: boolean) => void;
   onSave: () => void;
@@ -989,7 +1056,7 @@ function BusinessCard({
           <Phone className="h-4 w-4" />
           {business.phone ?? 'Not listed'}
         </p>
-        <div className="flex gap-1">
+        <div className="flex gap-1 items-center">
           <Button
             onClick={(event) => {
               event.stopPropagation();
@@ -1011,17 +1078,26 @@ function BusinessCard({
           >
             <RefreshCw className={`h-4 w-4 ${enriching ? 'animate-spin' : ''}`} />
           </Button>
-          <Button
-            aria-label={`Save ${business.name}`}
-            onClick={(event) => {
-              event.stopPropagation();
-              onSave();
-            }}
-            size="icon"
-            variant="ghost"
-          >
-            <Save className="h-4 w-4" />
-          </Button>
+          {isSaved ? (
+            <span
+              aria-label="Lead Saved"
+              className="inline-flex h-9 items-center gap-1 rounded-md bg-emerald-500/10 px-2.5 text-xs font-semibold text-emerald-400"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" /> Saved
+            </span>
+          ) : (
+            <Button
+              aria-label={`Save ${business.name}`}
+              onClick={(event) => {
+                event.stopPropagation();
+                onSave();
+              }}
+              size="icon"
+              variant="ghost"
+            >
+              <Save className="h-4 w-4 text-emerald-400" />
+            </Button>
+          )}
         </div>
       </div>
     </Card>

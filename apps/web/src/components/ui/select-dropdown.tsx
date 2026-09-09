@@ -34,13 +34,39 @@ export function SelectDropdown({
   buttonClassName,
   menuClassName,
   icon,
-  align = 'right',
+  align,
   size = 'sm',
   disabled = false,
   labelPrefix,
 }: SelectDropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const [effectiveAlign, setEffectiveAlign] = useState<'left' | 'right'>(align ?? 'left');
+
+  const updateAlignment = () => {
+    if (align) {
+      setEffectiveAlign(align);
+      return;
+    }
+    if (dropdownRef.current) {
+      const rect = dropdownRef.current.getBoundingClientRect();
+      const spaceOnRight = window.innerWidth - rect.left;
+      // If there's less than 320px on the right and ample space on left, anchor to right
+      if (spaceOnRight < 320 && rect.right > 240) {
+        setEffectiveAlign('right');
+      } else {
+        setEffectiveAlign('left');
+      }
+    }
+  };
+
+  const handleToggle = () => {
+    if (disabled) return;
+    if (!isOpen) {
+      updateAlignment();
+    }
+    setIsOpen((prev) => !prev);
+  };
 
   const selectedOption = options.find((opt) => opt.value === value);
 
@@ -58,6 +84,7 @@ export function SelectDropdown({
     }
 
     if (isOpen) {
+      updateAlignment();
       document.addEventListener('mousedown', handleClickOutside);
       document.addEventListener('keydown', handleKeyDown);
     }
@@ -66,7 +93,7 @@ export function SelectDropdown({
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOpen]);
+  }, [isOpen, align]);
 
   const sizeClasses =
     size === 'sm' ? 'h-9 px-2.5 text-xs gap-1.5 rounded-xl' : 'h-10 px-3.5 text-sm gap-2 rounded-xl';
@@ -76,7 +103,7 @@ export function SelectDropdown({
       <button
         type="button"
         disabled={disabled}
-        onClick={() => !disabled && setIsOpen((prev) => !prev)}
+        onClick={handleToggle}
         className={cn(
           'flex items-center justify-between font-medium border border-white/10 bg-slate-900/80 text-white shadow-sm backdrop-blur-md transition-all duration-150 hover:border-white/25 hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500/50',
           sizeClasses,
@@ -108,8 +135,8 @@ export function SelectDropdown({
       {isOpen && (
         <div
           className={cn(
-            'absolute z-50 mt-1.5 min-w-[180px] max-w-[320px] max-h-64 overflow-y-auto rounded-xl border border-white/15 bg-slate-900/95 p-1.5 shadow-2xl backdrop-blur-xl animate-in fade-in-0 zoom-in-95',
-            align === 'right' ? 'right-0' : 'left-0',
+            'absolute z-50 mt-1.5 w-max min-w-[180px] max-w-[calc(100vw-2.5rem)] sm:max-w-[320px] max-h-64 overflow-y-auto rounded-xl border border-white/15 bg-slate-900/95 p-1.5 shadow-2xl backdrop-blur-xl animate-in fade-in-0 zoom-in-95',
+            effectiveAlign === 'right' ? 'right-0' : 'left-0',
             menuClassName,
           )}
         >

@@ -19,7 +19,10 @@ import { createSearchRouter } from './modules/searches/search.routes.js';
 import { SearchService } from './modules/searches/search.service.js';
 import { createLeadRouter } from './modules/leads/lead.routes.js';
 import { createExportRouter, type ExportOperations } from './modules/exports/export.routes.js';
-import { createDashboardRouter } from './modules/dashboard/dashboard.routes.js';
+import {
+  createDashboardRouter,
+  type DashboardOperations,
+} from './modules/dashboard/dashboard.routes.js';
 import { createPlaceRouter } from './modules/places/place.routes.js';
 import type { PlaceEnrichmentService } from './modules/places/place-enrichment.service.js';
 import type { LeadOperations } from './modules/leads/lead.routes.js';
@@ -34,6 +37,7 @@ export interface AppDependencies {
   placeEnrichmentService?: PlaceEnrichmentService;
   leadService?: LeadOperations;
   exportService?: ExportOperations;
+  dashboardService?: DashboardOperations;
   googleOAuth?: GoogleOAuthOperations;
 }
 
@@ -71,18 +75,17 @@ export function createApp(dependencies: AppDependencies = {}): Express {
             ))
         ) {
           callback(null, true);
-          return;
+        } else {
+          callback(new Error('Origin is not allowed by CORS'));
         }
-
-        callback(new Error('Origin is not allowed by CORS'));
       },
       credentials: true,
     }),
   );
   app.use(compression());
   app.use(cookieParser());
-  app.use(express.json({ limit: '100kb' }));
-  app.use(express.urlencoded({ extended: false, limit: '50kb' }));
+  app.use(express.json({ limit: '25mb' }));
+  app.use(express.urlencoded({ extended: false, limit: '25mb' }));
 
   app.get('/', (_req, res) => {
     res.json({
@@ -121,7 +124,10 @@ export function createApp(dependencies: AppDependencies = {}): Express {
     '/api/v1/exports',
     createExportRouter(authModule.authService, dependencies.exportService),
   );
-  app.use('/api/v1/dashboard', createDashboardRouter(authModule.authService));
+  app.use(
+    '/api/v1/dashboard',
+    createDashboardRouter(authModule.authService, dependencies.dashboardService),
+  );
   app.use(
     '/api/v1/places',
     createPlaceRouter(authModule.authService, dependencies.placeEnrichmentService),

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
   Calendar,
+  CalendarCheck,
   CalendarPlus,
   CheckCircle2,
   Clock,
@@ -13,6 +14,7 @@ import {
   Navigation,
   PhoneCall,
   Plus,
+  Timer,
   UserCheck,
   X,
   type LucideIcon,
@@ -32,6 +34,7 @@ import {
   getLeadVisits,
   getSavedLead,
   getWorkAssignments,
+  listFieldVisits,
   updateSavedLead,
   updateWorkAssignment,
 } from '../../lib/api';
@@ -42,6 +45,8 @@ import { LeadVisitModal } from './lead-visit-modal';
 import { WorkAssignmentModal } from './work-assignment-modal';
 import { PhoneActionDropdown } from '../search/phone-action-dropdown';
 import { useCurrentUser } from '../auth/auth-hooks';
+import { StartVisitModal } from '../field-ops/start-visit-modal';
+import { VisitDetailsPage } from '../field-ops/visit-details-page';
 
 const statuses: LeadStatus[] = [
   'NEW',
@@ -77,6 +82,8 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
   const [showAssignModal, setShowAssignModal] = useState<boolean>(false);
   const [showActivityModal, setShowActivityModal] = useState<boolean>(false);
   const [showVisitModal, setShowVisitModal] = useState<boolean>(false);
+  const [showStartVisitModal, setShowStartVisitModal] = useState<boolean>(false);
+  const [selectedFieldVisitId, setSelectedFieldVisitId] = useState<string | null>(null);
   const [showFollowUpModal, setShowFollowUpModal] = useState<boolean>(false);
   const [showWorkAssignmentModal, setShowWorkAssignmentModal] = useState<boolean>(false);
   const [editingWork, setEditingWork] = useState<WorkAssignment | null>(null);
@@ -91,6 +98,11 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
   const activitiesQuery = useQuery({
     queryKey: ['lead-activities', leadId],
     queryFn: ({ signal }) => getLeadActivities(leadId, undefined, signal),
+  });
+
+  const fieldVisitsQuery = useQuery({
+    queryKey: ['field-visits', 'lead', leadId],
+    queryFn: ({ signal }) => listFieldVisits({ leadId }, signal),
   });
 
   const visitsQuery = useQuery({
@@ -127,6 +139,8 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
       void activitiesQuery.refetch();
       void queryClient.invalidateQueries({ queryKey: ['lead-overview'] });
       void queryClient.invalidateQueries({ queryKey: ['saved-leads'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
+      void queryClient.invalidateQueries({ queryKey: ['saved-leads-dashboard'] });
     },
   });
 
@@ -143,6 +157,8 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
       void activitiesQuery.refetch();
       void queryClient.invalidateQueries({ queryKey: ['lead-overview'] });
       void queryClient.invalidateQueries({ queryKey: ['saved-leads'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
+      void queryClient.invalidateQueries({ queryKey: ['saved-leads-dashboard'] });
       toast.success('Note Added', 'Your note has been saved.');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Could not add note.';
@@ -158,6 +174,8 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
       void activitiesQuery.refetch();
       void queryClient.invalidateQueries({ queryKey: ['lead-overview'] });
       void queryClient.invalidateQueries({ queryKey: ['saved-leads'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
+      void queryClient.invalidateQueries({ queryKey: ['saved-leads-dashboard'] });
       toast.success('Status Updated', `Lead status updated to ${nextStatus}.`);
     } catch (err) {
       toast.error('Update Failed', err instanceof Error ? err.message : 'Could not update status.');
@@ -407,10 +425,10 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
               <Button
                 variant="outline"
                 className="border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10"
-                onClick={() => setShowVisitModal(true)}
+                onClick={() => setShowStartVisitModal(true)}
               >
-                <Navigation className="mr-1.5 h-4 w-4" />
-                Record Visit
+                <CalendarCheck className="mr-1.5 h-4 w-4" />
+                Start Visit
               </Button>
               <Button
                 variant="outline"
@@ -496,11 +514,11 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
               onClick={() => setActiveTab('visits')}
               className={`border-b-2 px-4 py-2 font-medium transition-all ${
                 activeTab === 'visits'
-                  ? 'border-sky-400 text-sky-400'
+                  ? 'border-emerald-400 text-emerald-400'
                   : 'border-transparent text-slate-400 hover:text-white'
               }`}
             >
-              Visits ({visitsQuery.data?.length ?? 0})
+              Visits ({(fieldVisitsQuery.data?.length ?? 0) + (visitsQuery.data?.length ?? 0)})
             </button>
             <button
               onClick={() => setActiveTab('followups')}
@@ -596,15 +614,95 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
             {/* Visits Tab */}
             {activeTab === 'visits' && (
               <div className="space-y-3">
-                {visitsQuery.data?.length === 0 && (
-                  <p className="py-6 text-center text-xs text-slate-500">
-                    No field visits recorded yet.
-                  </p>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-slate-300">Field Visits</span>
+                  <Button
+                    variant="outline"
+                    className="h-7 text-xs border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10 px-2"
+                    onClick={() => setShowStartVisitModal(true)}
+                  >
+                    <Plus className="mr-1 h-3 w-3" />
+                    Start Visit
+                  </Button>
+                </div>
+
+                {fieldVisitsQuery.data?.length === 0 && (!visitsQuery.data || visitsQuery.data.length === 0) && (
+                  <div className="rounded-xl border border-dashed border-white/10 p-6 text-center">
+                    <CalendarCheck className="mx-auto h-8 w-8 text-slate-600 mb-2" />
+                    <p className="text-xs text-slate-400 font-medium">No visits recorded for this lead yet.</p>
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      Start a visit to check-in, record load requirements, client notes, and photos.
+                    </p>
+                    <Button
+                      size="sm"
+                      className="mt-3 text-xs bg-emerald-600 hover:bg-emerald-500 text-white"
+                      onClick={() => setShowStartVisitModal(true)}
+                    >
+                      <Plus className="mr-1 h-3 w-3" />
+                      Start Visit
+                    </Button>
+                  </div>
                 )}
+
+                {/* Field Visits list */}
+                {fieldVisitsQuery.data?.map((v) => (
+                  <div
+                    key={v.id}
+                    onClick={() => setSelectedFieldVisitId(v.id)}
+                    className="rounded-xl border border-white/10 bg-slate-950/40 p-3.5 space-y-2 hover:border-emerald-500/40 hover:bg-slate-900/60 transition cursor-pointer group"
+                  >
+                    <div className="flex items-center justify-between text-xs">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-xs font-bold text-sky-400 bg-sky-500/10 px-1.5 py-0.5 rounded border border-sky-500/20">
+                          {v.visitId ?? 'VIS-XXXX'}
+                        </span>
+                        <span
+                          className={`rounded-md px-2 py-0.5 font-semibold text-[11px] border ${
+                            v.status === 'ACTIVE'
+                              ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30 animate-pulse'
+                              : v.status === 'COMPLETED'
+                                ? 'bg-blue-500/20 text-blue-300 border-blue-500/30'
+                                : 'bg-red-500/20 text-red-300 border-red-500/30'
+                          }`}
+                        >
+                          {v.status === 'ACTIVE' ? '● Active' : v.status}
+                        </span>
+                      </div>
+                      <span className="text-[11px] text-slate-500 group-hover:text-emerald-400 transition flex items-center gap-1 font-medium">
+                        View Details →
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-slate-200">{v.purpose || 'Client Visit'}</span>
+                      {v.durationMinutes ? (
+                        <span className="flex items-center gap-1 text-[11px] text-slate-400 font-medium">
+                          <Timer className="h-3 w-3 text-slate-500" />
+                          {v.durationMinutes} mins
+                        </span>
+                      ) : null}
+                    </div>
+
+                    {(v.outcome || v.summary) && (
+                      <p className="text-xs text-slate-300 bg-white/5 rounded-lg p-2 mt-1">
+                        {v.summary || v.outcome}
+                      </p>
+                    )}
+
+                    <div className="flex items-center justify-between border-t border-white/5 pt-1.5 text-[11px] text-slate-500">
+                      <span>
+                        Executive: <strong className="text-slate-400">{v.executiveName}</strong>
+                      </span>
+                      <span>{v.scheduledDate}</span>
+                    </div>
+                  </div>
+                ))}
+
+                {/* Legacy visits fallback */}
                 {visitsQuery.data?.map((v) => (
                   <div
                     key={v.id}
-                    className="rounded-xl border border-white/10 bg-slate-950/40 p-3.5 space-y-2"
+                    className="rounded-xl border border-white/10 bg-slate-950/40 p-3.5 space-y-2 opacity-80"
                   >
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-semibold text-emerald-400 flex items-center gap-1.5">
@@ -909,6 +1007,8 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
             void activitiesQuery.refetch();
             void queryClient.invalidateQueries({ queryKey: ['lead-overview'] });
             void queryClient.invalidateQueries({ queryKey: ['saved-leads'] });
+            void queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
+            void queryClient.invalidateQueries({ queryKey: ['saved-leads-dashboard'] });
             toast.success('Assignment Updated', 'The lead has been assigned successfully.');
           }}
         />
@@ -922,6 +1022,8 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
             void activitiesQuery.refetch();
             void queryClient.invalidateQueries({ queryKey: ['lead-overview'] });
             void queryClient.invalidateQueries({ queryKey: ['saved-leads'] });
+            void queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
+            void queryClient.invalidateQueries({ queryKey: ['saved-leads-dashboard'] });
             toast.success('Activity Logged', 'The executive activity has been recorded.');
           }}
         />
@@ -936,6 +1038,8 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
             void activitiesQuery.refetch();
             void queryClient.invalidateQueries({ queryKey: ['lead-overview'] });
             void queryClient.invalidateQueries({ queryKey: ['saved-leads'] });
+            void queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
+            void queryClient.invalidateQueries({ queryKey: ['saved-leads-dashboard'] });
             toast.success('Visit Recorded', 'The field visit details have been saved.');
           }}
         />
@@ -954,6 +1058,8 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
             void activitiesQuery.refetch();
             void queryClient.invalidateQueries({ queryKey: ['lead-overview'] });
             void queryClient.invalidateQueries({ queryKey: ['saved-leads'] });
+            void queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
+            void queryClient.invalidateQueries({ queryKey: ['saved-leads-dashboard'] });
             toast.success('Follow-up Saved', 'The follow-up schedule has been updated.');
           }}
         />
@@ -971,6 +1077,38 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
             void activitiesQuery.refetch();
             void queryClient.invalidateQueries({ queryKey: ['lead-overview'] });
             void queryClient.invalidateQueries({ queryKey: ['saved-leads'] });
+            void queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
+            void queryClient.invalidateQueries({ queryKey: ['saved-leads-dashboard'] });
+          }}
+        />
+      )}
+      {showStartVisitModal && lead && (
+        <StartVisitModal
+          preselectedLead={{
+            id: lead.id,
+            name: lead.business.name,
+            ...(lead.business.name ? { company: lead.business.name } : {}),
+            ...(lead.business.phone ? { phone: lead.business.phone } : {}),
+          }}
+          onClose={() => setShowStartVisitModal(false)}
+          onCreated={(created) => {
+            setShowStartVisitModal(false);
+            void fieldVisitsQuery.refetch();
+            void activitiesQuery.refetch();
+            void leadQuery.refetch();
+            setSelectedFieldVisitId(created.id);
+          }}
+        />
+      )}
+      {selectedFieldVisitId && (
+        <VisitDetailsPage
+          visitIdOverride={selectedFieldVisitId}
+          isDrawer
+          onClose={() => {
+            setSelectedFieldVisitId(null);
+            void fieldVisitsQuery.refetch();
+            void activitiesQuery.refetch();
+            void leadQuery.refetch();
           }}
         />
       )}

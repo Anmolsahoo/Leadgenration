@@ -54,38 +54,40 @@ export function LeadAssignmentModal({ lead, onClose, onSuccess }: LeadAssignment
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-2.5 sm:p-6 overflow-hidden">
-      <div className="relative w-full max-w-lg rounded-2xl border border-white/10 bg-slate-900 shadow-2xl flex flex-col max-h-[92dvh] sm:max-h-[85vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-        <div className="flex items-center justify-between border-b border-white/10 p-4 sm:p-5 shrink-0 bg-slate-900">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/20 text-sky-400 shrink-0">
-              <UserCheck className="h-5 w-5" />
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-2 sm:p-4 overflow-y-auto">
+      <div className="relative w-full max-w-md sm:max-w-lg rounded-2xl border border-white/10 bg-slate-900 shadow-2xl flex flex-col max-h-[80dvh] sm:max-h-[72vh] my-auto overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div className="flex items-center justify-between border-b border-white/10 px-3.5 py-2.5 sm:px-5 sm:py-3 shrink-0 bg-slate-900/95 backdrop-blur-md">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+            <div className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-lg sm:rounded-xl bg-sky-500/20 text-sky-400 shrink-0">
+              <UserCheck className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
             </div>
-            <div>
-              <h2 className="text-base sm:text-lg font-semibold text-white">
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-base font-semibold text-white truncate max-w-[210px] sm:max-w-xs">
                 {isManager
                   ? 'Assign to Sub-Executive'
                   : lead.assignedToUserId
                     ? 'Reassign Lead'
                     : 'Assign Lead'}
               </h2>
-              <p className="text-xs text-slate-400">{lead.business.name}</p>
+              <p className="text-[11px] sm:text-xs text-slate-400 truncate max-w-[210px] sm:max-w-xs">
+                {lead.business.name}
+              </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white transition"
+            className="rounded-lg p-1 sm:p-1.5 text-slate-400 hover:bg-white/10 hover:text-white transition shrink-0"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="overflow-y-auto p-4 sm:p-6 space-y-4 flex-1">
+        <div className="overflow-y-auto p-3 sm:p-4.5 space-y-2.5 sm:space-y-3 flex-1 overscroll-contain">
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
+            <label className="block text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-300">
               {isManager ? 'Select Team Executive' : 'Select Assignee (Manager or Executive)'}
             </label>
-            <div className="mt-2 space-y-2 max-h-48 overflow-y-auto pr-1">
+            <div className="mt-1.5 space-y-1.5 max-h-28 sm:max-h-32 overflow-y-auto pr-1">
               {executivesQuery.data?.map((exec) => {
                 const isSelected = selectedExecutiveId === exec.id;
                 const isLeadManager = exec.role === 'LEAD_EXECUTIVE_MANAGER';
@@ -94,46 +96,48 @@ export function LeadAssignmentModal({ lead, onClose, onSuccess }: LeadAssignment
                     key={exec.id}
                     type="button"
                     onClick={() => setSelectedExecutiveId(exec.id)}
-                    className={`flex w-full items-center justify-between rounded-xl border p-3 text-left transition-all ${
+                    className={`flex w-full items-center justify-between rounded-lg sm:rounded-xl border p-2 sm:p-2.5 text-left transition-all ${
                       isSelected
                         ? 'border-sky-500 bg-sky-500/10 text-white'
                         : 'border-white/10 bg-slate-950/50 text-slate-300 hover:border-white/20'
                     }`}
                   >
-                    <div>
-                      <p className="font-medium text-sm text-white flex items-center gap-1.5">
-                        {exec.displayName}
+                    <div className="min-w-0 pr-2">
+                      <p className="font-medium text-xs sm:text-sm text-white flex items-center gap-1.5 truncate">
+                        <span className="truncate">{exec.displayName}</span>
                         {isLeadManager && (
-                          <span className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.2 text-[10px] font-semibold bg-purple-500/20 text-purple-300">
-                            <Briefcase className="h-3 w-3" /> Manager
+                          <span className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.2 text-[9px] sm:text-[10px] font-semibold bg-purple-500/20 text-purple-300 shrink-0">
+                            <Briefcase className="h-2.5 w-2.5 sm:h-3 sm:w-3" /> Manager
                           </span>
                         )}
                         {exec.role === 'ADMIN' && (
-                          <span className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.2 text-[10px] font-semibold bg-amber-500/20 text-amber-300">
-                            <ShieldCheck className="h-3 w-3" /> Admin
+                          <span className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.2 text-[9px] sm:text-[10px] font-semibold bg-amber-500/20 text-amber-300 shrink-0">
+                            <ShieldCheck className="h-2.5 w-2.5 sm:h-3 sm:w-3" /> Admin
                           </span>
                         )}
                         {exec.role === 'FIELD_EXECUTIVE' && (
-                          <span className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.2 text-[10px] font-semibold bg-sky-500/20 text-sky-300">
-                            <Users className="h-3 w-3" /> Sub-Executive
+                          <span className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.2 text-[9px] sm:text-[10px] font-semibold bg-sky-500/20 text-sky-300 shrink-0">
+                            <Users className="h-2.5 w-2.5 sm:h-3 sm:w-3" /> Sub-Executive
                           </span>
                         )}
                       </p>
-                      <p className="text-xs text-slate-400">{exec.email}</p>
+                      <p className="text-[10px] sm:text-xs text-slate-400 truncate">{exec.email}</p>
                     </div>
                     {isSelected ? (
-                      <span className="text-xs font-semibold text-sky-400">Selected</span>
+                      <span className="text-[11px] sm:text-xs font-semibold text-sky-400 shrink-0">
+                        Selected
+                      </span>
                     ) : null}
                   </button>
                 );
               })}
               {executivesQuery.isLoading ? (
-                <div className="flex justify-center py-6">
-                  <div className="h-6 w-6 animate-spin rounded-full border-2 border-sky-400 border-t-transparent" />
+                <div className="flex justify-center py-4">
+                  <div className="h-5 w-5 animate-spin rounded-full border-2 border-sky-400 border-t-transparent" />
                 </div>
               ) : null}
               {executivesQuery.data && executivesQuery.data.length === 0 ? (
-                <p className="py-4 text-center text-xs text-slate-500">
+                <p className="py-3 text-center text-xs text-slate-500">
                   {isManager
                     ? 'No field executives assigned to your team yet.'
                     : 'No team members registered yet.'}
@@ -142,15 +146,17 @@ export function LeadAssignmentModal({ lead, onClose, onSuccess }: LeadAssignment
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-2.5">
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">Priority</label>
+              <label className="block text-[11px] sm:text-xs font-medium text-slate-300 mb-1">
+                Priority
+              </label>
               <SelectDropdown
                 value={priority}
                 onChange={(val) => setPriority(val as LeadPriority)}
-                size="default"
+                size="sm"
                 className="w-full"
-                buttonClassName="w-full justify-between bg-slate-950 border-white/10 px-3.5 py-2.5 text-sm"
+                buttonClassName="h-8.5 sm:h-9 w-full justify-between bg-slate-950 border-white/10 px-2.5 sm:px-3 text-xs sm:text-sm rounded-lg sm:rounded-xl"
                 menuClassName="w-full max-w-full"
                 align="left"
                 options={[
@@ -163,12 +169,12 @@ export function LeadAssignmentModal({ lead, onClose, onSuccess }: LeadAssignment
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
+              <label className="block text-[11px] sm:text-xs font-medium text-slate-300 mb-1">
                 Expected Follow-up
               </label>
               <Input
                 type="datetime-local"
-                className="h-10"
+                className="h-8.5 sm:h-9 text-xs sm:text-sm rounded-lg sm:rounded-xl"
                 value={nextFollowUpAt}
                 onChange={(e) => setNextFollowUpAt(e.target.value)}
               />
@@ -176,24 +182,24 @@ export function LeadAssignmentModal({ lead, onClose, onSuccess }: LeadAssignment
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300">
+            <label className="block text-[11px] sm:text-xs font-medium text-slate-300">
               Reason for Assignment
             </label>
             <input
               type="text"
               placeholder="e.g. Territory alignment, specialized follow-up..."
-              className="mt-1 w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-sky-500 focus:outline-none"
+              className="mt-1 h-8.5 sm:h-9 w-full rounded-lg sm:rounded-xl border border-white/10 bg-slate-950 px-2.5 sm:px-3 text-xs sm:text-sm text-white placeholder-slate-500 focus:border-sky-500 focus:outline-none"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300">
+            <label className="block text-[11px] sm:text-xs font-medium text-slate-300">
               Instructions / Note
             </label>
             <textarea
-              className="mt-1 w-full rounded-xl border border-white/10 bg-slate-950 p-3 text-sm text-white placeholder-slate-500 focus:border-sky-500 focus:outline-none"
+              className="mt-1 w-full rounded-lg sm:rounded-xl border border-white/10 bg-slate-950 p-2 sm:p-2.5 text-xs sm:text-sm text-white placeholder-slate-500 focus:border-sky-500 focus:outline-none"
               rows={2}
               placeholder="Add instructions or goals for the executive..."
               value={note}
@@ -208,11 +214,13 @@ export function LeadAssignmentModal({ lead, onClose, onSuccess }: LeadAssignment
           ) : null}
         </div>
 
-        <div className="border-t border-white/10 p-4 sm:p-5 flex justify-end gap-3 shrink-0 bg-slate-900/95 backdrop-blur-md">
-          <Button variant="outline" onClick={onClose}>
+        <div className="border-t border-white/10 px-3.5 py-2 sm:px-5 sm:py-2.5 flex items-center justify-end gap-2 shrink-0 bg-slate-900/95 backdrop-blur-md">
+          <Button variant="outline" size="sm" onClick={onClose} className="h-8 sm:h-8.5 text-xs sm:text-sm">
             Cancel
           </Button>
           <Button
+            size="sm"
+            className="h-8 sm:h-8.5 text-xs sm:text-sm px-3.5 sm:px-4"
             disabled={!selectedExecutiveId || mutation.isPending}
             onClick={() => mutation.mutate()}
           >

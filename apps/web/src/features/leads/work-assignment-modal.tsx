@@ -54,21 +54,21 @@ export function WorkAssignmentModal({
     },
   });
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 backdrop-blur-md p-2.5 sm:p-6 overflow-hidden">
-      <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-slate-900 p-4 sm:p-5 shadow-2xl max-h-[92dvh] sm:max-h-[85vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <ClipboardCheck className="h-5 w-5 text-sky-400" />
-            <h2 className="font-semibold text-white">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 backdrop-blur-md p-2 sm:p-4 overflow-y-auto">
+      <div className="w-full max-w-md sm:max-w-lg rounded-2xl border border-white/10 bg-slate-900 p-3.5 sm:p-5 shadow-2xl max-h-[80dvh] sm:max-h-[72vh] my-auto overflow-y-auto overscroll-contain animate-in fade-in zoom-in-95 duration-150">
+        <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
+          <div className="flex items-center gap-2 min-w-0">
+            <ClipboardCheck className="h-4.5 w-4.5 text-sky-400 shrink-0" />
+            <h2 className="text-sm sm:text-base font-semibold text-white truncate">
               {existingWork ? 'Reassign Work' : 'Assign Work'}
             </h2>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-white">
-            <X className="h-5 w-5" />
+          <button onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:text-white transition shrink-0">
+            <X className="h-4 w-4" />
           </button>
         </div>
-        <p className="mt-1 text-xs text-slate-400">{lead.business.name}</p>
-        <div className="mt-5 space-y-4">
+        <p className="mt-1 text-[11px] sm:text-xs text-slate-400 truncate">{lead.business.name}</p>
+        <div className="mt-3.5 space-y-2.5 sm:space-y-3">
           <SelectDropdown
             value={form.type}
             onChange={(value) =>
@@ -85,7 +85,8 @@ export function WorkAssignmentModal({
               { value: 'WHATSAPP', label: 'WhatsApp' },
               { value: 'TASK', label: 'General Task' },
             ]}
-            buttonClassName="w-full justify-between bg-slate-950 px-3 py-2.5 text-sm"
+            size="sm"
+            buttonClassName="h-8.5 sm:h-9 w-full justify-between bg-slate-950 px-3 text-xs sm:text-sm rounded-lg sm:rounded-xl border-white/10"
           />
           <SelectDropdown
             value={form.assignedToUserId}
@@ -94,9 +95,10 @@ export function WorkAssignmentModal({
             options={(executivesQuery.data ?? [])
               .filter((item) => item.role === 'FIELD_EXECUTIVE')
               .map((item) => ({ value: item.id, label: `${item.displayName} (${item.email})` }))}
-            buttonClassName="w-full justify-between bg-slate-950 px-3 py-2.5 text-sm"
+            size="sm"
+            buttonClassName="h-8.5 sm:h-9 w-full justify-between bg-slate-950 px-3 text-xs sm:text-sm rounded-lg sm:rounded-xl border-white/10"
           />
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-2.5">
             <SelectDropdown
               value={form.priority}
               onChange={(value) =>
@@ -106,10 +108,12 @@ export function WorkAssignmentModal({
                 value,
                 label: value,
               }))}
-              buttonClassName="w-full justify-between bg-slate-950 px-3 py-2.5 text-sm"
+              size="sm"
+              buttonClassName="h-8.5 sm:h-9 w-full justify-between bg-slate-950 px-3 text-xs sm:text-sm rounded-lg sm:rounded-xl border-white/10"
             />
             <Input
               type="datetime-local"
+              className="h-8.5 sm:h-9 text-xs sm:text-sm rounded-lg sm:rounded-xl"
               value={form.dueAt ? form.dueAt.slice(0, 16) : ''}
               onChange={(event) =>
                 setForm((current) => ({
@@ -126,9 +130,9 @@ export function WorkAssignmentModal({
             onChange={(event) =>
               setForm((current) => ({ ...current, instructions: event.target.value }))
             }
-            placeholder="Instructions for the Sub-Executive"
-            rows={4}
-            className="w-full rounded-xl border border-white/10 bg-slate-950 p-3 text-sm text-white placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+            placeholder="Instructions for the Sub-Executive..."
+            rows={2}
+            className="w-full rounded-lg sm:rounded-xl border border-white/10 bg-slate-950 p-2 sm:p-2.5 text-xs sm:text-sm text-white placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
           />
           {mutation.error && (
             <p className="text-xs text-rose-400">
@@ -136,11 +140,13 @@ export function WorkAssignmentModal({
             </p>
           )}
         </div>
-        <div className="mt-5 flex justify-end gap-2">
-          <Button variant="outline" onClick={onClose}>
+        <div className="mt-4 pt-2.5 border-t border-white/10 flex justify-end gap-2">
+          <Button variant="outline" size="sm" onClick={onClose} className="h-8 sm:h-8.5 text-xs sm:text-sm">
             Cancel
           </Button>
           <Button
+            size="sm"
+            className="h-8 sm:h-8.5 text-xs sm:text-sm px-3.5 sm:px-4"
             disabled={!form.assignedToUserId || mutation.isPending}
             onClick={() => mutation.mutate()}
           >
