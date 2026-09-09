@@ -29,6 +29,7 @@ import {
   type ExportFilter,
   type ExportHistoryItem,
   exportHistoryItemSchema,
+  type AddSupportingExecutiveRequest,
   type AssignLeadRequest,
   type CreateLeadActivityRequest,
   type RecordLeadVisitRequest,
@@ -63,6 +64,7 @@ import {
   monthVisitSummarySchema,
   activityLogSchema,
   type CreateManagerRequest,
+  type UpdateManagerRequest,
   type CreateTeamRequest,
   type UpdateTeamRequest,
   type CreateFieldExecutiveRequest,
@@ -175,7 +177,19 @@ async function request(
 ): Promise<Response> {
   const retryCsrf = options.retryCsrfOnForbidden ?? true;
   const headers = new Headers(init.headers);
-  if (options.csrf) headers.set('x-csrf-token', await getCsrfToken());
+  if (typeof localStorage !== 'undefined') {
+    const token = localStorage.getItem('leadsphere:access-token');
+    if (token && !headers.has('authorization')) {
+      headers.set('authorization', `Bearer ${token}`);
+    }
+  }
+  if (options.csrf) {
+    try {
+      headers.set('x-csrf-token', await getCsrfToken());
+    } catch {
+      // Allow request to proceed if CSRF token cannot be fetched
+    }
+  }
   if (init.body !== undefined) headers.set('content-type', 'application/json');
 
   const response = await fetch(`${apiOrigin}${path}`, {
@@ -216,11 +230,21 @@ async function authMutation(path: string, body?: unknown): Promise<AuthResponse>
       method: 'POST',
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     },
-    { csrf: true },
+    { csrf: false },
   );
   csrfToken = undefined;
   if (!response.ok) throw await parseError(response);
-  return authResponseSchema.parse(await response.json());
+  const json: unknown = await response.json();
+  if (
+    typeof json === 'object' &&
+    json !== null &&
+    'token' in json &&
+    typeof (json as { token?: unknown }).token === 'string' &&
+    typeof localStorage !== 'undefined'
+  ) {
+    localStorage.setItem('leadsphere:access-token', (json as { token: string }).token);
+  }
+  return authResponseSchema.parse(json);
 }
 
 export async function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
@@ -272,7 +296,10 @@ export async function getCurrentUser(): Promise<AuthResponse> {
 }
 
 export async function logout(): Promise<void> {
-  const response = await request('/auth/logout', { method: 'POST' }, { csrf: true });
+  if (typeof localStorage !== 'undefined') {
+    localStorage.removeItem('leadsphere:access-token');
+  }
+  const response = await request('/auth/logout', { method: 'POST' }, { csrf: false });
   csrfToken = undefined;
   if (!response.ok && response.status !== 401) throw await parseError(response);
 }
@@ -589,6 +616,19 @@ export async function assignLead(id: string, input: AssignLeadRequest): Promise<
 export async function reassignLead(id: string, input: AssignLeadRequest): Promise<SavedLead> {
   const response = await request(
     `/leads/${encodeURIComponent(id)}/reassign`,
+    { method: 'POST', body: JSON.stringify(input) },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  return savedLeadSchema.parse(((await response.json()) as { lead: unknown }).lead);
+}
+
+export async function addSupportingExecutive(
+  id: string,
+  input: AddSupportingExecutiveRequest,
+): Promise<SavedLead> {
+  const response = await request(
+    `/leads/${encodeURIComponent(id)}/supporting-executives`,
     { method: 'POST', body: JSON.stringify(input) },
     { csrf: true, refreshOnUnauthorized: true },
   );
@@ -925,6 +965,31 @@ export async function getManager(id: string): Promise<FieldOpManager> {
     `/field-ops/managers/${encodeURIComponent(id)}`,
     {},
     { refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  const data = (await response.json()) as { manager: FieldOpManager };
+  return data.manager;
+}
+
+export async function updateManager(
+  id: string,
+  input: UpdateManagerRequest,
+): Promise<FieldOpManager> {
+  const response = await request(
+    `/field-ops/managers/${encodeURIComponent(id)}`,
+    { method: 'PATCH', body: JSON.stringify(input) },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  const data = (await response.json()) as { manager: FieldOpManager };
+  return data.manager;
+}
+
+export async function disableManager(id: string): Promise<FieldOpManager> {
+  const response = await request(
+    `/field-ops/managers/${encodeURIComponent(id)}/disable`,
+    { method: 'POST' },
+    { csrf: true, refreshOnUnauthorized: true },
   );
   if (!response.ok) throw await parseError(response);
   const data = (await response.json()) as { manager: FieldOpManager };

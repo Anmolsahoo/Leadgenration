@@ -1,7 +1,7 @@
 import { Schema, model } from 'mongoose';
 
 export const accessCodeStatuses = ['ACTIVE', 'REVOKED', 'EXPIRED'] as const;
-export const accessCodeAssignedTypes = ['MANAGER', 'FIELD_EXECUTIVE'] as const;
+export const accessCodeAssignedTypes = ['MANAGER', 'MEMBER', 'FIELD_EXECUTIVE'] as const;
 
 const accessCodeSchema = new Schema(
   {

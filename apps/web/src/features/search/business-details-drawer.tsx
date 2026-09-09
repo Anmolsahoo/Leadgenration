@@ -72,9 +72,16 @@ export function BusinessDetailsDrawer({
     const namePart = business.name;
     const addressPart = business.address.fullAddress ?? '';
     const query = addressPart
-      ? `${namePart} ${addressPart}`
+      ? `${namePart}, ${addressPart}`
       : `${namePart} ${business.latitude},${business.longitude}`;
-    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}&query_place_id=${encodeURIComponent(business.providerId || '')}`;
+    const isGooglePlaceId = Boolean(
+      business.providerId &&
+        (business.providerId.startsWith('ChIJ') || business.provider === 'GOOGLE'),
+    );
+    const placeIdParam = isGooglePlaceId
+      ? `&query_place_id=${encodeURIComponent(business.providerId)}`
+      : '';
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}${placeIdParam}`;
   })();
 
   return (

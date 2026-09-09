@@ -1,8 +1,10 @@
 import { Schema, model } from 'mongoose';
 
 export const userRoles = [
-  'USER',
   'ADMIN',
+  'MANAGER',
+  'MEMBER',
+  'USER',
   'EXECUTIVE',
   'LEAD_EXECUTIVE_MANAGER',
   'FIELD_EXECUTIVE',
@@ -15,14 +17,14 @@ const userSchema = new Schema(
     passwordHash: { type: String, select: false },
     googleSubject: { type: String, trim: true, select: false },
     displayName: { type: String, required: true, trim: true, maxlength: 120 },
-    role: { type: String, required: true, enum: userRoles, default: 'USER' },
+    role: { type: String, required: true, enum: userRoles, default: 'MEMBER' },
     status: { type: String, required: true, enum: userStatuses, default: 'ACTIVE' },
     lastLoginAt: { type: Date },
     // Field-ops hierarchy fields (optional, backward-compatible)
     managerId: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     teamId: { type: Schema.Types.ObjectId, ref: 'FieldOpsTeam', default: null },
-    employeeId: { type: String, trim: true, maxlength: 50, default: null },
-    phone: { type: String, trim: true, maxlength: 20, default: null },
+    employeeId: { type: String, trim: true, maxlength: 50 },
+    phone: { type: String, trim: true, maxlength: 20 },
   },
   { timestamps: true, versionKey: false },
 );

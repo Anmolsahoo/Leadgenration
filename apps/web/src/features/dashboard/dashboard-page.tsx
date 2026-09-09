@@ -42,21 +42,18 @@ export function DashboardPage() {
     queryKey: ['dashboard-summary'],
     queryFn: ({ signal }) => getDashboardSummary(signal),
     enabled: Boolean(user),
-    refetchInterval: 3000,
   });
 
   const savedLeadsQuery = useQuery({
     queryKey: ['saved-leads-dashboard'],
     queryFn: () => getSavedLeads(),
     enabled: Boolean(user),
-    refetchInterval: 3000,
   });
 
   const visitsQuery = useQuery({
     queryKey: ['field-visits-dashboard'],
     queryFn: () => listFieldVisits(),
     enabled: Boolean(user),
-    refetchInterval: 3000,
   });
 
   const savedLeads = savedLeadsQuery.data || [];

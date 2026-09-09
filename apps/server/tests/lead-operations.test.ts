@@ -6,6 +6,8 @@ import {
   leadStageSchema,
   leadStatusSchema,
   leadVisitOutcomeSchema,
+  assignLeadRequestSchema,
+  addSupportingExecutiveRequestSchema,
 } from '@leadsphere/contracts';
 
 describe('Lead Operations contracts and schema validation', () => {
@@ -20,6 +22,29 @@ describe('Lead Operations contracts and schema validation', () => {
     expect(leadStatusSchema.parse('OPEN')).toBe('OPEN');
     expect(leadStatusSchema.parse('ACTIVE')).toBe('ACTIVE');
     expect(leadStatusSchema.parse('FOLLOW_UP')).toBe('FOLLOW_UP');
+    expect(leadStatusSchema.parse('QUALIFIED')).toBe('QUALIFIED');
+    expect(leadStatusSchema.parse('CONVERTED')).toBe('CONVERTED');
+  });
+
+  it('validates Phase 2 team and supporting executive schemas', () => {
+    const assignPayload = assignLeadRequestSchema.parse({
+      executiveUserId: 'user-123',
+      teamId: 'team-456',
+      supportingExecutiveIds: ['user-789', 'user-101'],
+      priority: 'HIGH',
+      reason: 'Cross-functional pitch',
+    });
+
+    expect(assignPayload.executiveUserId).toBe('user-123');
+    expect(assignPayload.teamId).toBe('team-456');
+    expect(assignPayload.supportingExecutiveIds).toHaveLength(2);
+
+    const supportingPayload = addSupportingExecutiveRequestSchema.parse({
+      userId: 'user-789',
+      teamId: 'team-456',
+    });
+    expect(supportingPayload.userId).toBe('user-789');
+    expect(supportingPayload.teamId).toBe('team-456');
   });
 
   it('validates lead assignment statuses and types', () => {

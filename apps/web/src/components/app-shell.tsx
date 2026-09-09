@@ -82,7 +82,11 @@ function NavigationLinks({
   userRole?: string | undefined;
 }) {
   const isFieldOps =
-    userRole === 'FIELD_EXECUTIVE' || userRole === 'LEAD_EXECUTIVE_MANAGER' || userRole === 'ADMIN';
+    userRole === 'ADMIN' ||
+    userRole === 'MANAGER' ||
+    userRole === 'MEMBER' ||
+    userRole === 'FIELD_EXECUTIVE' ||
+    userRole === 'LEAD_EXECUTIVE_MANAGER';
 
   return (
     <nav aria-label="Application navigation" className="space-y-1">

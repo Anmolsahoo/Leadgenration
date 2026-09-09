@@ -26,12 +26,13 @@ import {
   Users,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import type {
-  LeadFollowUp,
-  LeadPriority,
-  LeadStage,
-  LeadStatus,
-  SavedLead,
+import {
+  normalizeUserRole,
+  type LeadFollowUp,
+  type LeadPriority,
+  type LeadStage,
+  type LeadStatus,
+  type SavedLead,
 } from '@leadsphere/contracts';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -73,10 +74,12 @@ const stages: LeadStage[] = [
 const statuses: LeadStatus[] = [
   'NEW',
   'CONTACTED',
+  'QUALIFIED',
   'INTERESTED',
   'FOLLOW_UP',
   'PROPOSAL',
   'WON',
+  'CONVERTED',
   'LOST',
   'OPEN',
   'ACTIVE',
@@ -220,9 +223,10 @@ export function SavedLeadsPage() {
   const authQuery = useCurrentUser();
   const user = authQuery.data?.user;
   const role = user?.role ?? 'USER';
-  const isAdmin = role === 'ADMIN';
-  const isManager = role === 'LEAD_EXECUTIVE_MANAGER';
-  const isExecutive = role === 'EXECUTIVE' || role === 'FIELD_EXECUTIVE';
+  const normRole = normalizeUserRole(role);
+  const isAdmin = normRole === 'ADMIN';
+  const isManager = normRole === 'MANAGER';
+  const isExecutive = normRole === 'MEMBER';
   const canAssign = isAdmin || isManager;
 
   const [activeTab, setActiveTab] = useState<
@@ -936,8 +940,8 @@ export function SavedLeadsPage() {
                       </span>
                     </div>
 
-                    {/* Assignee & Follow-up Row */}
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 border-y border-white/5 py-2.5 text-xs">
+                    {/* Assignee, Team & Follow-up Row */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 border-y border-white/5 py-2.5 text-xs">
                       {isAdmin && (
                         <div>
                           <span className="text-[11px] text-slate-500">Manager:</span>
@@ -948,13 +952,25 @@ export function SavedLeadsPage() {
                         </div>
                       )}
                       <div>
+                        <span className="text-[11px] text-slate-500">Team:</span>
+                        <p className="font-medium text-indigo-300 flex items-center gap-1 mt-0.5">
+                          <Users className="h-3 w-3 text-indigo-400" />
+                          {lead.teamName || 'None'}
+                        </p>
+                      </div>
+                      <div>
                         <span className="text-[11px] text-slate-500">
-                          {isManager ? 'Sub-Executive:' : 'Executive:'}
+                          {isManager ? 'Primary Member:' : 'Assignee:'}
                         </span>
                         <p className="font-medium text-white flex items-center gap-1 mt-0.5">
                           <User className="h-3 w-3 text-sky-400" />
                           {lead.assignedToName || 'Unassigned'}
                         </p>
+                        {lead.supportingExecutives && lead.supportingExecutives.length > 0 && (
+                          <span className="text-[10px] text-indigo-300">
+                            +{lead.supportingExecutives.length} supporting
+                          </span>
+                        )}
                       </div>
                       <div>
                         <span className="text-[11px] text-slate-500">Next Follow-up:</span>

@@ -22,6 +22,7 @@ const usersToSeed = [
     status: 'ACTIVE' as const,
     accessCode: 'LS-ADMIN1',
     assignedType: 'MANAGER' as const,
+    employeeId: 'EMP-ADMIN01',
   },
   {
     email: 'senpa@gmail.com',
@@ -31,6 +32,7 @@ const usersToSeed = [
     status: 'ACTIVE' as const,
     accessCode: 'LS-SENPA1',
     assignedType: 'MANAGER' as const,
+    employeeId: 'EMP-SENPA01',
   },
   {
     email: 'manager@leadsphere.com',
@@ -40,6 +42,7 @@ const usersToSeed = [
     status: 'ACTIVE' as const,
     accessCode: 'LS-MGR01',
     assignedType: 'MANAGER' as const,
+    employeeId: 'EMP-MGR01',
   },
   {
     email: 'executive@leadsphere.com',
@@ -49,6 +52,7 @@ const usersToSeed = [
     status: 'ACTIVE' as const,
     accessCode: 'LS-EXEC01',
     assignedType: 'FIELD_EXECUTIVE' as const,
+    employeeId: 'EMP-EXEC01',
   },
   {
     email: 'executive2@leadsphere.com',
@@ -58,6 +62,7 @@ const usersToSeed = [
     status: 'ACTIVE' as const,
     accessCode: 'LS-EXEC02',
     assignedType: 'FIELD_EXECUTIVE' as const,
+    employeeId: 'EMP-EXEC02',
   },
   {
     email: 'demo@leadsphere.com',
@@ -73,6 +78,9 @@ async function seed() {
   console.log(`Connecting to MongoDB at ${mongoUri}...`);
   await mongoose.connect(mongoUri);
 
+  // Clean up any legacy employeeId: null to avoid sparse index collisions
+  await UserModel.updateMany({ employeeId: null }, { $unset: { employeeId: 1 } });
+
   const passwordService = new ArgonPasswordService();
   const adminUser = await UserModel.findOne({ email: 'admin@leadsphere.com' });
 
@@ -85,6 +93,7 @@ async function seed() {
       userRecord.displayName = user.displayName;
       userRecord.role = user.role;
       userRecord.status = user.status;
+      if (user.employeeId) userRecord.employeeId = user.employeeId;
       await userRecord.save();
       console.log(`✓ Updated user: ${user.email} (Role: ${user.role})`);
     } else {
@@ -94,6 +103,7 @@ async function seed() {
         displayName: user.displayName,
         role: user.role,
         status: user.status,
+        ...(user.employeeId ? { employeeId: user.employeeId } : {}),
       });
       console.log(`✓ Created user: ${user.email} (Role: ${user.role})`);
     }

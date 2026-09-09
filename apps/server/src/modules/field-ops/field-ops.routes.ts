@@ -15,6 +15,7 @@ import {
   setAccessCodeRequestSchema,
   startVisitRequestSchema,
   updateActiveVisitRequestSchema,
+  updateManagerRequestSchema,
   updateTeamRequestSchema,
   uploadAttachmentRequestSchema,
 } from '@leadsphere/contracts';
@@ -38,7 +39,7 @@ export function createFieldOpsRouter(authService: AuthService): Router {
     '/users/:id/reset-password',
     requireCsrf,
     requireAuth,
-    requireRole('ADMIN', 'LEAD_EXECUTIVE_MANAGER'),
+    requireRole('ADMIN', 'MANAGER'),
     validateBody(resetUserPasswordRequestSchema),
     async (request, response) => {
       await service.resetUserPassword(
@@ -78,13 +79,39 @@ export function createFieldOpsRouter(authService: AuthService): Router {
     response.json({ manager });
   });
 
+  router.patch(
+    '/managers/:id',
+    requireCsrf,
+    requireAuth,
+    requireRole('ADMIN'),
+    validateBody(updateManagerRequestSchema),
+    async (request, response) => {
+      const manager = await service.updateManager(
+        String(request.params.id),
+        updateManagerRequestSchema.parse(request.body),
+      );
+      response.json({ manager });
+    },
+  );
+
+  router.post(
+    '/managers/:id/disable',
+    requireCsrf,
+    requireAuth,
+    requireRole('ADMIN'),
+    async (request, response) => {
+      const manager = await service.disableManager(String(request.params.id));
+      response.json({ manager });
+    },
+  );
+
   // ─── Teams ────────────────────────────────────────────────────────────────
 
   router.post(
     '/teams',
     requireCsrf,
     requireAuth,
-    requireRole('ADMIN', 'LEAD_EXECUTIVE_MANAGER'),
+    requireRole('ADMIN', 'MANAGER'),
     validateBody(createTeamRequestSchema),
     async (request, response) => {
       const team = await service.createTeam(
@@ -99,7 +126,7 @@ export function createFieldOpsRouter(authService: AuthService): Router {
   router.get(
     '/teams',
     requireAuth,
-    requireRole('ADMIN', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE', 'EXECUTIVE'),
+    requireRole('ADMIN', 'MANAGER', 'MEMBER'),
     async (request, response) => {
       const teams = await service.listTeams(request.authUser!.id, request.authUser!.role);
       response.json({ teams });
@@ -110,7 +137,7 @@ export function createFieldOpsRouter(authService: AuthService): Router {
     '/teams/:id',
     requireCsrf,
     requireAuth,
-    requireRole('ADMIN', 'LEAD_EXECUTIVE_MANAGER'),
+    requireRole('ADMIN', 'MANAGER'),
     validateBody(updateTeamRequestSchema),
     async (request, response) => {
       const team = await service.updateTeam(
@@ -127,7 +154,7 @@ export function createFieldOpsRouter(authService: AuthService): Router {
     '/teams/:id/executives',
     requireCsrf,
     requireAuth,
-    requireRole('ADMIN', 'LEAD_EXECUTIVE_MANAGER'),
+    requireRole('ADMIN', 'MANAGER'),
     validateBody(createFieldExecutiveRequestSchema),
     async (request, response) => {
       const result = await service.addExecutiveToTeam(
@@ -144,7 +171,7 @@ export function createFieldOpsRouter(authService: AuthService): Router {
     '/teams/:teamId/executives/:userId',
     requireCsrf,
     requireAuth,
-    requireRole('ADMIN', 'LEAD_EXECUTIVE_MANAGER'),
+    requireRole('ADMIN', 'MANAGER'),
     async (request, response) => {
       await service.removeExecutiveFromTeam(
         String(request.params.teamId),
@@ -159,7 +186,7 @@ export function createFieldOpsRouter(authService: AuthService): Router {
   router.get(
     '/executives',
     requireAuth,
-    requireRole('ADMIN', 'LEAD_EXECUTIVE_MANAGER'),
+    requireRole('ADMIN', 'MANAGER'),
     async (request, response) => {
       const executives = await service.listExecutives(request.authUser!.id, request.authUser!.role);
       response.json({ executives });
@@ -237,7 +264,7 @@ export function createFieldOpsRouter(authService: AuthService): Router {
   router.get(
     '/field-visits/stats',
     requireAuth,
-    requireRole('USER', 'ADMIN', 'EXECUTIVE', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE'),
+    requireRole('ADMIN', 'MANAGER', 'MEMBER'),
     async (request, response) => {
       const stats = await service.getFieldVisitStats(request.authUser!.id, request.authUser!.role);
       response.json({ stats });
@@ -247,7 +274,7 @@ export function createFieldOpsRouter(authService: AuthService): Router {
   router.get(
     '/field-visits/date-stats',
     requireAuth,
-    requireRole('ADMIN', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE', 'EXECUTIVE'),
+    requireRole('ADMIN', 'MANAGER', 'MEMBER'),
     async (request, response) => {
       const { date, executiveId, teamId } = request.query as Record<string, string | undefined>;
       if (!date) throw new AppError(400, 'INVALID_DATE', 'date is required.');
@@ -262,7 +289,7 @@ export function createFieldOpsRouter(authService: AuthService): Router {
   router.get(
     '/field-visits/month-summary',
     requireAuth,
-    requireRole('ADMIN', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE', 'EXECUTIVE'),
+    requireRole('ADMIN', 'MANAGER', 'MEMBER'),
     async (request, response) => {
       const { year, month, executiveId, teamId } = request.query as Record<
         string,
@@ -294,7 +321,7 @@ export function createFieldOpsRouter(authService: AuthService): Router {
   router.get(
     '/activity-logs',
     requireAuth,
-    requireRole('ADMIN', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE', 'EXECUTIVE'),
+    requireRole('ADMIN', 'MANAGER', 'MEMBER'),
     async (request, response) => {
       const { date, executiveId } = request.query as Record<string, string | undefined>;
       if (!date) throw new AppError(400, 'INVALID_DATE', 'date is required.');
@@ -312,7 +339,7 @@ export function createFieldOpsRouter(authService: AuthService): Router {
     '/field-visits',
     requireCsrf,
     requireAuth,
-    requireRole('USER', 'ADMIN', 'EXECUTIVE', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE'),
+    requireRole('ADMIN', 'MANAGER', 'MEMBER'),
     validateBody(createFieldVisitRequestSchema),
     async (request, response) => {
       const visit = await service.createFieldVisit(
@@ -527,7 +554,7 @@ export function createFieldOpsRouter(authService: AuthService): Router {
   router.get(
     '/field-visits',
     requireAuth,
-    requireRole('USER', 'ADMIN', 'EXECUTIVE', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE'),
+    requireRole('ADMIN', 'MANAGER', 'MEMBER'),
     async (request, response) => {
       const { status, date, executiveId, managerId, teamId, leadId, search } =
         request.query as Record<string, string | undefined>;
@@ -559,7 +586,7 @@ export function createFieldOpsRouter(authService: AuthService): Router {
   router.get(
     '/field-visits/:id',
     requireAuth,
-    requireRole('USER', 'ADMIN', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE', 'EXECUTIVE'),
+    requireRole('ADMIN', 'MANAGER', 'MEMBER', 'USER', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE', 'EXECUTIVE'),
     async (request, response) => {
       const visit = await service.getFieldVisit(
         String(request.params.id),
@@ -574,7 +601,7 @@ export function createFieldOpsRouter(authService: AuthService): Router {
     '/field-visits/:id/complete',
     requireCsrf,
     requireAuth,
-    requireRole('FIELD_EXECUTIVE'),
+    requireRole('MEMBER'),
     validateBody(completeFieldVisitRequestSchema),
     async (request, response) => {
       const visit = await service.completeFieldVisit(
@@ -590,7 +617,7 @@ export function createFieldOpsRouter(authService: AuthService): Router {
     '/field-visits/:id/approve',
     requireCsrf,
     requireAuth,
-    requireRole('ADMIN', 'LEAD_EXECUTIVE_MANAGER'),
+    requireRole('ADMIN', 'MANAGER'),
     async (request, response) => {
       const visit = await service.approveFieldVisit(
         String(request.params.id),
@@ -605,7 +632,7 @@ export function createFieldOpsRouter(authService: AuthService): Router {
     '/field-visits/:id/cancel',
     requireCsrf,
     requireAuth,
-    requireRole('ADMIN', 'LEAD_EXECUTIVE_MANAGER'),
+    requireRole('ADMIN', 'MANAGER'),
     async (request, response) => {
       const visit = await service.cancelFieldVisit(
         String(request.params.id),

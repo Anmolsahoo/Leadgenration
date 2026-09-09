@@ -123,7 +123,6 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
   const workAssignmentsQuery = useQuery({
     queryKey: ['work-assignments', leadId],
     queryFn: ({ signal }) => getWorkAssignments({ leadId }, signal),
-    refetchInterval: 3000,
   });
 
   const workStatusMutation = useMutation({
