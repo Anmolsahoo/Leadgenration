@@ -352,6 +352,16 @@ export function createFieldOpsRouter(authService: AuthService): Router {
   );
 
   router.post(
+    '/field-visits/cleanup-duplicates',
+    requireCsrf,
+    requireAuth,
+    async (_request, response) => {
+      const result = await service.cleanupDuplicateVisits();
+      response.status(200).json({ success: true, ...result });
+    },
+  );
+
+  router.post(
     '/field-visits/start',
     requireCsrf,
     requireAuth,

@@ -1122,7 +1122,12 @@ export const loadRequirementItemSchema = z.object({
 });
 export type LoadRequirementItem = z.infer<typeof loadRequirementItemSchema>;
 
-export const visitAttachmentCategorySchema = z.enum(['PHOTO', 'DOCUMENT']);
+export const visitAttachmentCategorySchema = z.enum([
+  'PHOTO',
+  'DOCUMENT',
+  'AUDIT',
+  'STRATEGY_PLAN',
+]);
 export type VisitAttachmentCategory = z.infer<typeof visitAttachmentCategorySchema>;
 
 export const visitAttachmentSchema = z.object({
@@ -1188,6 +1193,8 @@ export const fieldVisitSchema = z.object({
   id: z.string(),
   visitId: z.string().optional(),
   leadId: z.string().nullable().default(null),
+  sourceLeadVisitId: z.string().nullable().optional(),
+  sourceLeadFollowUpId: z.string().nullable().optional(),
   leadName: z.string().optional(),
   leadStage: z.string().optional(),
   leadStatus: z.string().optional(),

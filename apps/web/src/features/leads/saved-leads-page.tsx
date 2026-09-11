@@ -457,6 +457,9 @@ export function SavedLeadsPage() {
       void followUpsQuery.refetch();
       void overviewQuery.refetch();
       void leadsQuery.refetch();
+      void queryClient.invalidateQueries({ queryKey: ['field-visits'] });
+      void queryClient.invalidateQueries({ queryKey: ['field-visit-date-stats'] });
+      void queryClient.invalidateQueries({ queryKey: ['field-visit-month-summary'] });
       toast.success('Follow-up Completed', 'The scheduled follow-up has been marked complete.');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Could not complete follow-up.';
@@ -470,6 +473,9 @@ export function SavedLeadsPage() {
       void followUpsQuery.refetch();
       void overviewQuery.refetch();
       void leadsQuery.refetch();
+      void queryClient.invalidateQueries({ queryKey: ['field-visits'] });
+      void queryClient.invalidateQueries({ queryKey: ['field-visit-date-stats'] });
+      void queryClient.invalidateQueries({ queryKey: ['field-visit-month-summary'] });
       toast.success('Follow-up Cancelled', 'The scheduled follow-up has been cancelled.');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Could not cancel follow-up.';
@@ -1550,6 +1556,21 @@ export function SavedLeadsPage() {
                                   })}
                                 </p>
                               )}
+
+                              <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-slate-400">
+                                <span className="flex items-center gap-1 text-emerald-300 font-medium">
+                                  <Clock className="h-3 w-3" />
+                                  Visit Time:{' '}
+                                  {v.visitDate
+                                    ? v.visitDate.includes('T')
+                                      ? new Date(v.visitDate).toLocaleString([], {
+                                          dateStyle: 'medium',
+                                          timeStyle: 'short',
+                                        })
+                                      : v.visitDate
+                                    : 'Recorded'}
+                                </span>
+                              </div>
                             </div>
 
                             <div className="flex items-center justify-between border-t border-white/5 pt-2.5 text-[11px] text-slate-400">
@@ -1800,6 +1821,11 @@ export function SavedLeadsPage() {
           onSuccess={() => {
             void leadsQuery.refetch();
             void overviewQuery.refetch();
+            void visitsQuery.refetch();
+            void activitiesQuery.refetch();
+            void queryClient.invalidateQueries({ queryKey: ['field-visits'] });
+            void queryClient.invalidateQueries({ queryKey: ['field-visit-date-stats'] });
+            void queryClient.invalidateQueries({ queryKey: ['field-visit-month-summary'] });
             toast.success('Visit Recorded', 'The field visit details have been saved.');
           }}
         />
@@ -1820,6 +1846,10 @@ export function SavedLeadsPage() {
             void followUpsQuery.refetch();
             void overviewQuery.refetch();
             void leadsQuery.refetch();
+            void queryClient.invalidateQueries({ queryKey: ['field-visits'] });
+            void queryClient.invalidateQueries({ queryKey: ['field-visit-date-stats'] });
+            void queryClient.invalidateQueries({ queryKey: ['field-visit-month-summary'] });
+            void queryClient.invalidateQueries({ queryKey: ['field-ops-activity-logs'] });
           }}
         />
       )}

@@ -1496,4 +1496,85 @@ export async function getAttendanceHistory(): Promise<AttendanceRecord[]> {
   return (data.history ?? []).map((item) => attendanceRecordSchema.parse(item));
 }
 
+// ─── Notifications & Reminders ───────────────────────────────────────────────
+
+export interface AppNotification {
+  id: string;
+  userId: string;
+  type:
+    | 'VISIT_REMINDER_1H'
+    | 'VISIT_REMINDER_30M'
+    | 'FOLLOWUP_REMINDER_1H'
+    | 'FOLLOWUP_REMINDER_30M'
+    | 'GENERAL';
+  title: string;
+  body: string;
+  clientName?: string | null;
+  visitId?: string | null;
+  leadId?: string | null;
+  followUpId?: string | null;
+  scheduledAt?: string | null;
+  isRead: boolean;
+  readAt?: string | null;
+  createdAt: string;
+}
+
+export async function getNotifications(): Promise<{
+  notifications: AppNotification[];
+  unreadCount: number;
+}> {
+  const response = await request('/notifications', {}, { refreshOnUnauthorized: true });
+  if (!response.ok) throw await parseError(response);
+  return (await response.json()) as { notifications: AppNotification[]; unreadCount: number };
+}
+
+export async function markNotificationRead(id: string): Promise<boolean> {
+  const response = await request(
+    `/notifications/${encodeURIComponent(id)}/read`,
+    { method: 'PATCH' },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  const data = (await response.json()) as { success: boolean };
+  return data.success;
+}
+
+export async function markAllNotificationsRead(): Promise<void> {
+  const response = await request(
+    '/notifications/mark-all-read',
+    { method: 'POST' },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+}
+
+export async function clearAllNotifications(): Promise<void> {
+  const response = await request(
+    '/notifications/clear-all',
+    { method: 'DELETE' },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+}
+
+export async function deleteNotification(id: string): Promise<boolean> {
+  const response = await request(
+    `/notifications/${encodeURIComponent(id)}`,
+    { method: 'DELETE' },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  const data = (await response.json()) as { success: boolean };
+  return data.success;
+}
+
+export async function sendTestReminder(type: '1H' | '30M' = '1H'): Promise<void> {
+  const response = await request(
+    '/notifications/test-reminder',
+    { method: 'POST', body: JSON.stringify({ type }) },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+}
+
 

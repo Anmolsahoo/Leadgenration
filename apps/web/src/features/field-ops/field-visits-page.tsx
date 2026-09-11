@@ -142,14 +142,11 @@ function getDueBadge(dueAt?: string | Date | null) {
   if (dateStr === todayStr) {
     return { label: 'Today', color: 'text-amber-300 bg-amber-500/20 border-amber-500/30 font-bold' };
   }
-  if (diffDays < 0) {
-    return {
-      label: `${Math.abs(diffDays)}d overdue (${dateStr})`,
-      color: 'text-rose-300 bg-rose-500/20 border-rose-500/30 font-bold animate-pulse',
-    };
-  }
   if (diffDays === 1) {
     return { label: 'Tomorrow', color: 'text-sky-300 bg-sky-500/15 border-sky-500/25' };
+  }
+  if (diffDays < 0) {
+    return { label: dateStr, color: 'text-slate-400 bg-slate-800/80 border-white/10' };
   }
   return { label: `In ${diffDays}d (${dateStr})`, color: 'text-slate-300 bg-slate-800 border-white/10' };
 }
@@ -170,7 +167,7 @@ export function FieldVisitsPage() {
   // Phase 2: Action Plans view and filters
   const [viewMode, setViewMode] = useState<'visits' | 'action-plans'>('visits');
   const [actionPlanFilter, setActionPlanFilter] = useState<
-    'all' | 'overdue' | 'today' | 'upcoming' | 'completed'
+    'all' | 'today' | 'upcoming' | 'completed'
   >('all');
   const [completeActionItem, setCompleteActionItem] = useState<{
     action: ActionPlanItem;
@@ -242,6 +239,8 @@ export function FieldVisitsPage() {
                 ? customDate
                 : undefined,
       }),
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
   });
 
   // Cancel visit mutation
@@ -345,9 +344,6 @@ export function FieldVisitsPage() {
 
       const dueStr = action.dueAt ? new Date(action.dueAt).toISOString().slice(0, 10) : '';
 
-      if (actionPlanFilter === 'overdue') {
-        return action.status !== 'COMPLETED' && dueStr && dueStr < todayStr;
-      }
       if (actionPlanFilter === 'today') {
         return action.status !== 'COMPLETED' && dueStr === todayStr;
       }
@@ -366,7 +362,6 @@ export function FieldVisitsPage() {
     const todayStr = new Date().toISOString().slice(0, 10);
     let total = allActionPlans.length;
     let pending = 0;
-    let overdue = 0;
     let todayCount = 0;
     let completed = 0;
 
@@ -376,11 +371,10 @@ export function FieldVisitsPage() {
       } else {
         pending++;
         const dueStr = action.dueAt ? new Date(action.dueAt).toISOString().slice(0, 10) : '';
-        if (dueStr && dueStr < todayStr) overdue++;
-        else if (dueStr === todayStr) todayCount++;
+        if (dueStr === todayStr) todayCount++;
       }
     }
-    return { total, pending, overdue, todayCount, completed };
+    return { total, pending, todayCount, completed };
   }, [allActionPlans]);
 
   // Filtering in memory for "week" and "checkInOutDate" calendar filter
@@ -397,16 +391,19 @@ export function FieldVisitsPage() {
       });
     }
 
-    // Calendar date filter: show only visits whose checkInTime OR checkOutTime is on the selected date
+    // Calendar date filter: show only visits whose checkInTime OR checkOutTime OR scheduledDate is on the selected date
     if (checkInOutDate) {
       result = result.filter((v) => {
+        const schedMatch = v.scheduledDate === checkInOutDate;
         const inMatch =
           v.checkInTime &&
-          new Date(v.checkInTime).toISOString().slice(0, 10) === checkInOutDate;
+          (new Date(v.checkInTime).toISOString().slice(0, 10) === checkInOutDate ||
+            new Date(v.checkInTime).toLocaleDateString('en-CA') === checkInOutDate);
         const outMatch =
           v.checkOutTime &&
-          new Date(v.checkOutTime).toISOString().slice(0, 10) === checkInOutDate;
-        return Boolean(inMatch) || Boolean(outMatch);
+          (new Date(v.checkOutTime).toISOString().slice(0, 10) === checkInOutDate ||
+            new Date(v.checkOutTime).toLocaleDateString('en-CA') === checkInOutDate);
+        return Boolean(schedMatch) || Boolean(inMatch) || Boolean(outMatch);
       });
     }
 
@@ -566,15 +563,9 @@ export function FieldVisitsPage() {
           >
             <Target className="h-4 w-4 shrink-0 text-purple-400" />
             <span className="truncate">Action Plans</span>
-            {actionPlanMetrics.overdue > 0 ? (
-              <span className="rounded-full bg-rose-500/30 border border-rose-500/40 px-1.5 py-0.2 text-[10px] text-rose-300 font-bold animate-pulse shrink-0">
-                {actionPlanMetrics.overdue} overdue
-              </span>
-            ) : (
-              <span className="rounded-full bg-slate-800 px-1.5 py-0.2 text-[10px] text-slate-300 shrink-0">
-                {actionPlanMetrics.pending}
-              </span>
-            )}
+            <span className="rounded-full bg-slate-800 px-1.5 py-0.2 text-[10px] text-slate-300 shrink-0">
+              {actionPlanMetrics.pending}
+            </span>
           </button>
         </div>
 
@@ -583,7 +574,6 @@ export function FieldVisitsPage() {
             {(
               [
                 { id: 'all', label: `All (${actionPlanMetrics.total})` },
-                { id: 'overdue', label: `⚠️ Overdue (${actionPlanMetrics.overdue})` },
                 { id: 'today', label: `📅 Today (${actionPlanMetrics.todayCount})` },
                 { id: 'upcoming', label: '⏳ Upcoming' },
                 { id: 'completed', label: `✓ Done (${actionPlanMetrics.completed})` },
@@ -595,9 +585,7 @@ export function FieldVisitsPage() {
                 onClick={() => setActionPlanFilter(tab.id)}
                 className={`px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition ${
                   actionPlanFilter === tab.id
-                    ? tab.id === 'overdue'
-                      ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
-                      : 'bg-white/15 text-white shadow-sm'
+                    ? 'bg-white/15 text-white shadow-sm'
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >

@@ -242,6 +242,8 @@ export function FieldOpsOverviewPage() {
         date: selectedDate,
         ...(selectedExecutiveId !== 'all' ? { executiveId: selectedExecutiveId } : {}),
       }),
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
   });
 
   const { data: monthSummary } = useQuery({
@@ -252,6 +254,8 @@ export function FieldOpsOverviewPage() {
         month: month + 1,
         ...(selectedExecutiveId !== 'all' ? { executiveId: selectedExecutiveId } : {}),
       }),
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
   });
 
   const { data: selectedDayVisits = [], isLoading: isVisitsLoading } = useQuery({
@@ -262,6 +266,8 @@ export function FieldOpsOverviewPage() {
         status: statusFilter !== 'all' ? statusFilter : undefined,
         executiveId: selectedExecutiveId !== 'all' ? selectedExecutiveId : undefined,
       }),
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
   });
 
   const { data: activityLogs = [] } = useQuery({
@@ -395,9 +401,13 @@ export function FieldOpsOverviewPage() {
       void queryClient.invalidateQueries({ queryKey: ['activity-logs'] });
     },
     onError: (err) => {
+      const msg = err instanceof Error ? err.message : 'Could not schedule field visit.';
+      const isDuplicate =
+        msg.toLowerCase().includes('already there in the field operation') ||
+        msg.toLowerCase().includes('duplicate');
       toast.error(
-        'Schedule Failed',
-        err instanceof Error ? err.message : 'Could not schedule field visit.',
+        isDuplicate ? 'Client Already Exists' : 'Schedule Failed',
+        isDuplicate ? 'The client is already there in the field operation page.' : msg,
       );
     },
   });
@@ -1171,6 +1181,9 @@ export function FieldOpsOverviewPage() {
                     setScheduleForm((f) => ({
                       ...f,
                       leadId: lead.id,
+                      clientName: lead.business.name,
+                      clientCompany: lead.business.name,
+                      clientPhone: lead.business.phone || undefined,
                       visitAddress:
                         lead.business.address.fullAddress ||
                         `${lead.business.name}, ${lead.business.address.city || ''}`,
@@ -1195,6 +1208,27 @@ export function FieldOpsOverviewPage() {
                   ]}
                 />
               </div>
+
+              {!scheduleForm.leadId && (
+                <div>
+                  <label className="text-xs sm:text-sm font-medium text-slate-300">
+                    Client / Business Name <span className="text-red-400">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Acme Corp / John Doe"
+                    className="mt-1.5 w-full rounded-xl border border-white/10 bg-white/[.05] px-3.5 py-2 sm:py-2.5 text-xs sm:text-sm text-white placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+                    value={scheduleForm.clientName ?? ''}
+                    onChange={(e) =>
+                      setScheduleForm((f) => ({
+                        ...f,
+                        clientName: e.target.value,
+                        clientCompany: e.target.value,
+                      }))
+                    }
+                  />
+                </div>
+              )}
 
               <div>
                 <label className="text-xs sm:text-sm font-medium text-slate-300">

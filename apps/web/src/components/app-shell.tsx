@@ -16,9 +16,12 @@ import {
 import { useCallback, useEffect, useRef, useState, type PropsWithChildren } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useCurrentUser, useLogout } from '../features/auth/auth-hooks';
+import { useQuery } from '@tanstack/react-query';
 import { ManualLeadModal } from '../features/leads/manual-lead-modal';
 import { BrandLogo } from './brand-logo';
+import { NotificationBell } from './notification-bell';
 import { Button } from './ui/button';
+import { getDateFieldVisitStats, getSavedLeads } from '../lib/api';
 
 const navigation = [
   { label: 'Overview', to: '/dashboard', icon: LayoutDashboard, end: true },
@@ -47,18 +50,29 @@ function NavItem({
   to,
   icon: Icon,
   end,
+  badge,
+  badgeColor = 'sky',
   onNavigate,
 }: {
   label: string;
   to: string;
   icon: React.ElementType;
   end: boolean;
+  badge?: number | string | undefined;
+  badgeColor?: 'sky' | 'emerald' | 'amber';
   onNavigate?: (() => void) | undefined;
 }) {
+  const badgeClasses =
+    badgeColor === 'emerald'
+      ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+      : badgeColor === 'amber'
+        ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+        : 'bg-sky-500/20 text-sky-300 border-sky-500/30';
+
   return (
     <NavLink
       className={({ isActive }) =>
-        `flex items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition active:scale-[0.98] ${
+        `flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition active:scale-[0.98] ${
           isActive
             ? 'bg-sky-400/15 text-sky-200 ring-1 ring-inset ring-sky-300/20'
             : 'text-slate-400 hover:bg-white/[.05] hover:text-white active:bg-white/[.08]'
@@ -68,8 +82,17 @@ function NavItem({
       onClick={onNavigate}
       to={to}
     >
-      <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
-      <span className="truncate">{label}</span>
+      <div className="flex items-center gap-3 min-w-0">
+        <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
+        <span className="truncate">{label}</span>
+      </div>
+      {badge !== undefined && Number(badge) > 0 && (
+        <span
+          className={`rounded-full px-2 py-0.5 text-[10px] font-bold border ${badgeClasses} shrink-0`}
+        >
+          {badge}
+        </span>
+      )}
     </NavLink>
   );
 }
@@ -88,10 +111,41 @@ function NavigationLinks({
     userRole === 'FIELD_EXECUTIVE' ||
     userRole === 'LEAD_EXECUTIVE_MANAGER';
 
+  const todayDateStr = new Date().toISOString().slice(0, 10);
+
+  const { data: savedLeads = [] } = useQuery({
+    queryKey: ['saved-leads'],
+    queryFn: () => getSavedLeads(),
+    staleTime: 10_000,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
+  });
+
+  const { data: todayStats } = useQuery({
+    queryKey: ['field-visit-date-stats', todayDateStr, 'all'],
+    queryFn: () => getDateFieldVisitStats({ date: todayDateStr }),
+    staleTime: 10_000,
+    enabled: isFieldOps,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
+  });
+
+  const savedCount = savedLeads.length;
+  const todayVisitsCount = todayStats?.total ?? 0;
+
   return (
     <nav aria-label="Application navigation" className="space-y-1">
       {navigation.map(({ label, to, icon, end }) => (
-        <NavItem key={to} label={label} to={to} icon={icon} end={end} onNavigate={onNavigate} />
+        <NavItem
+          key={to}
+          label={label}
+          to={to}
+          icon={icon}
+          end={end}
+          badge={to === '/leads' && savedCount > 0 ? savedCount : undefined}
+          badgeColor="sky"
+          onNavigate={onNavigate}
+        />
       ))}
       {isFieldOps && (
         <>
@@ -101,7 +155,22 @@ function NavigationLinks({
             </p>
           </div>
           {fieldOpsNavigation.map(({ label, to, icon, end }) => (
-            <NavItem key={to} label={label} to={to} icon={icon} end={end} onNavigate={onNavigate} />
+            <NavItem
+              key={to}
+              label={label}
+              to={to}
+              icon={icon}
+              end={end}
+              badge={
+                to === '/field-ops/visits' && todayVisitsCount > 0
+                  ? todayVisitsCount
+                  : to === '/field-ops' && todayVisitsCount > 0
+                    ? todayVisitsCount
+                    : undefined
+              }
+              badgeColor={to === '/field-ops/visits' ? 'emerald' : 'sky'}
+              onNavigate={onNavigate}
+            />
           ))}
           {userRole === 'ADMIN' &&
             adminFieldOpsNavigation.map(({ label, to, icon, end }) => (
@@ -247,9 +316,12 @@ export function AppShell({ children }: PropsWithChildren) {
 
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 border-r border-white/10 bg-slate-950/80 p-4 backdrop-blur-2xl lg:flex lg:flex-col shadow-2xl">
         <div className="flex-shrink-0">
-          <NavLink aria-label="LeadSphere dashboard" className="block px-2 py-1" to="/dashboard">
-            <BrandLogo />
-          </NavLink>
+          <div className="flex items-center justify-between px-2 py-1">
+            <NavLink aria-label="LeadSphere dashboard" className="block" to="/dashboard">
+              <BrandLogo />
+            </NavLink>
+            <NotificationBell />
+          </div>
           <div className="mt-3 mb-3">
             <Button
               onClick={() => setShowGlobalManualLead(true)}
@@ -279,6 +351,7 @@ export function AppShell({ children }: PropsWithChildren) {
           <BrandLogo />
         </NavLink>
         <div className="flex items-center gap-1.5 sm:gap-2">
+          <NotificationBell />
           <Button
             size="sm"
             onClick={() => setShowGlobalManualLead(true)}

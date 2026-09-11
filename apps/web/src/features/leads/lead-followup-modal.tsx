@@ -85,6 +85,10 @@ export function LeadFollowUpModal({
       void queryClient.invalidateQueries({ queryKey: ['lead-followups'] });
       void queryClient.invalidateQueries({ queryKey: ['lead-activities'] });
       void queryClient.invalidateQueries({ queryKey: ['lead-performance'] });
+      void queryClient.invalidateQueries({ queryKey: ['field-visits'] });
+      void queryClient.invalidateQueries({ queryKey: ['field-visit-date-stats'] });
+      void queryClient.invalidateQueries({ queryKey: ['field-visit-month-summary'] });
+      void queryClient.invalidateQueries({ queryKey: ['field-ops-activity-logs'] });
       if (selectedLeadId) {
         void queryClient.invalidateQueries({ queryKey: ['lead-followups', selectedLeadId] });
         void queryClient.invalidateQueries({ queryKey: ['lead-activities', selectedLeadId] });

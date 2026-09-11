@@ -1,6 +1,11 @@
 import { Schema, model } from 'mongoose';
 
-export const visitAttachmentCategories = ['PHOTO', 'DOCUMENT'] as const;
+export const visitAttachmentCategories = [
+  'PHOTO',
+  'DOCUMENT',
+  'AUDIT',
+  'STRATEGY_PLAN',
+] as const;
 
 const visitAttachmentSchema = new Schema(
   {

@@ -23,6 +23,8 @@ const leadFollowUpSchema = new Schema(
     reason: { type: String, trim: true, default: '', maxlength: 500 },
     sourceActivityId: { type: Schema.Types.ObjectId, ref: 'LeadActivity' },
     completedAt: { type: Date },
+    reminder1hSent: { type: Boolean, default: false },
+    reminder30mSent: { type: Boolean, default: false },
   },
   { timestamps: true, versionKey: false },
 );

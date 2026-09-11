@@ -1,9 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { MapPin, Navigation, User, X } from 'lucide-react';
+import { Clock, MapPin, Navigation, User, X } from 'lucide-react';
 import { useState } from 'react';
 import type { LeadVisitOutcome, SavedLead } from '@leadsphere/contracts';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
+import { toast } from '../../components/ui/toast';
 import { recordLeadVisit } from '../../lib/api';
 
 interface LeadVisitModalProps {
@@ -14,9 +15,13 @@ interface LeadVisitModalProps {
 
 export function LeadVisitModal({ lead, onClose, onSuccess }: LeadVisitModalProps) {
   const queryClient = useQueryClient();
-  const todayDate = new Date().toISOString().split('T')[0];
+  const defaultVisitDateTime = (() => {
+    const now = new Date();
+    const tzOffset = now.getTimezoneOffset() * 60000;
+    return new Date(now.getTime() - tzOffset).toISOString().slice(0, 16);
+  })();
 
-  const [visitDate, setVisitDate] = useState<string>(todayDate || '');
+  const [visitDate, setVisitDate] = useState<string>(defaultVisitDateTime);
   const [address, setAddress] = useState<string>(lead.business.address.fullAddress || '');
   const [contactPerson, setContactPerson] = useState<string>('');
   const [purpose, setPurpose] = useState<string>('Product Demo & Pricing Discussion');
@@ -29,6 +34,7 @@ export function LeadVisitModal({ lead, onClose, onSuccess }: LeadVisitModalProps
     mutationFn: () =>
       recordLeadVisit(lead.id, {
         visitDate,
+        checkInAt: visitDate ? new Date(visitDate).toISOString() : undefined,
         visitType: 'IN_PERSON',
         address: address.trim() || undefined,
         contactPerson: contactPerson.trim() || undefined,
@@ -46,8 +52,17 @@ export function LeadVisitModal({ lead, onClose, onSuccess }: LeadVisitModalProps
       void queryClient.invalidateQueries({ queryKey: ['lead-activities', lead.id] });
       void queryClient.invalidateQueries({ queryKey: ['lead-followups'] });
       void queryClient.invalidateQueries({ queryKey: ['lead-performance'] });
+      void queryClient.invalidateQueries({ queryKey: ['field-visits'] });
+      void queryClient.invalidateQueries({ queryKey: ['field-visit-date-stats'] });
+      void queryClient.invalidateQueries({ queryKey: ['field-visit-month-summary'] });
+      void queryClient.invalidateQueries({ queryKey: ['field-ops-activity-logs'] });
+      toast.success('Visit Recorded', 'The client visit details have been saved.');
       onSuccess?.();
       onClose();
+    },
+    onError: (err: unknown) => {
+      const msg = err instanceof Error ? err.message : 'Failed to record visit.';
+      toast.error('Action Failed', msg);
     },
   });
 
@@ -79,11 +94,11 @@ export function LeadVisitModal({ lead, onClose, onSuccess }: LeadVisitModalProps
         <div className="overflow-y-auto p-3 sm:p-4.5 space-y-2.5 sm:space-y-3 flex-1 overscroll-contain">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-2.5">
             <div>
-              <label className="block text-[11px] sm:text-xs font-medium text-slate-300 mb-1">
-                Visit Date
+              <label className="block text-[11px] sm:text-xs font-medium text-slate-300 mb-1 flex items-center gap-1">
+                <Clock className="h-3.5 w-3.5 text-emerald-400" /> Visit Date & Time
               </label>
               <Input
-                type="date"
+                type="datetime-local"
                 className="h-8.5 sm:h-9 text-xs sm:text-sm rounded-lg sm:rounded-xl"
                 value={visitDate}
                 onChange={(e) => setVisitDate(e.target.value)}

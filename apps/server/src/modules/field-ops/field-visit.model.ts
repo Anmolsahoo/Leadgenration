@@ -65,6 +65,8 @@ const fieldVisitSchema = new Schema(
   {
     visitId: { type: String, unique: true, sparse: true, index: true },
     leadId: { type: Schema.Types.ObjectId, ref: 'SavedLead', default: null },
+    sourceLeadVisitId: { type: Schema.Types.ObjectId, ref: 'LeadVisit', default: null },
+    sourceLeadFollowUpId: { type: Schema.Types.ObjectId, ref: 'LeadFollowUp', default: null },
     clientName: { type: String, trim: true, default: null },
     clientCompany: { type: String, trim: true, default: null },
     clientPhone: { type: String, trim: true, default: null },
@@ -101,6 +103,8 @@ const fieldVisitSchema = new Schema(
     approvedAt: { type: Date, default: null },
     approvedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    reminder1hSent: { type: Boolean, default: false },
+    reminder30mSent: { type: Boolean, default: false },
   },
   { timestamps: true, versionKey: false },
 );
@@ -109,6 +113,8 @@ fieldVisitSchema.index({ executiveId: 1 });
 fieldVisitSchema.index({ teamId: 1 }, { sparse: true });
 fieldVisitSchema.index({ managerId: 1 }, { sparse: true });
 fieldVisitSchema.index({ leadId: 1 }, { sparse: true });
+fieldVisitSchema.index({ sourceLeadVisitId: 1 }, { sparse: true });
+fieldVisitSchema.index({ sourceLeadFollowUpId: 1 }, { sparse: true });
 fieldVisitSchema.index({ status: 1 });
 fieldVisitSchema.index({ scheduledDate: -1 });
 fieldVisitSchema.index({ executiveId: 1, scheduledDate: -1 });

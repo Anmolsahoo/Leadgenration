@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { ArgonPasswordService } from '../modules/auth/password.service.js';
 import { UserModel } from '../modules/users/user.model.js';
 import { AccessCodeModel } from '../modules/field-ops/access-code.model.js';
+import { FieldOpsService } from '../modules/field-ops/field-ops.service.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -130,6 +131,10 @@ async function seed() {
       console.log(`  └─ Access Code assigned: ${user.accessCode}`);
     }
   }
+
+  const fieldOpsService = new FieldOpsService();
+  const cleanupResult = await fieldOpsService.cleanupDuplicateVisits();
+  console.log(`✓ Field Ops deduplication completed: removed ${cleanupResult.removedCount} duplicate records.`);
 
   console.log('\nSeed completed successfully!');
   console.log('--------------------------------------------------');

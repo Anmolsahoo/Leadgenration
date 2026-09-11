@@ -73,17 +73,22 @@ export function StartVisitModal({
     : allLeads.slice(0, 20);
 
   const startMutation = useMutation({
-    mutationFn: () =>
-      startVisit({
+    mutationFn: () => {
+      const effectiveClientName =
+        leadMode === 'direct'
+          ? clientName.trim()
+          : (allLeads.find((l) => l.id === selectedLeadId)?.business.name ?? '').trim();
+      return startVisit({
         leadId: leadMode === 'saved' && selectedLeadId ? selectedLeadId : undefined,
-        clientName: leadMode === 'direct' ? clientName.trim() : undefined,
+        clientName: effectiveClientName || undefined,
         clientCompany: leadMode === 'direct' ? clientCompany.trim() : undefined,
         clientPhone: leadMode === 'direct' ? clientPhone.trim() : undefined,
         clientAddress: leadMode === 'direct' ? clientAddress.trim() : undefined,
         executiveId: isExecutiveOnly ? user?.id : selectedExecutiveId || user?.id,
         purpose: purpose.trim() || 'Client Meeting',
         notes: notes.trim() || undefined,
-      }),
+      });
+    },
     onSuccess: (newVisit) => {
       toast.success('Visit Started', `Checked in for ${newVisit.leadName || 'Client Visit'}.`);
       void queryClient.invalidateQueries({ queryKey: ['field-visits'] });
@@ -93,7 +98,18 @@ export function StartVisitModal({
       onClose();
     },
     onError: (err) => {
-      toast.error('Failed to Start Visit', err instanceof Error ? err.message : 'Error starting visit');
+      const msg = err instanceof Error ? err.message : 'Error starting visit';
+      const isDuplicate =
+        msg.toLowerCase().includes('already there in the field operation') ||
+        msg.toLowerCase().includes('duplicate');
+      if (isDuplicate) {
+        toast.error(
+          'Client Already Exists',
+          'The client is already there in the field operation page.',
+        );
+      } else {
+        toast.error('Failed to Start Visit', msg);
+      }
     },
   });
 

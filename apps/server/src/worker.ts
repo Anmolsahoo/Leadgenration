@@ -7,6 +7,10 @@ import {
   createFieldVisitStatusWorker,
   FIELD_VISIT_STATUS_QUEUE,
 } from './modules/field-ops/field-visit-status.worker.js';
+import {
+  createReminderWorker,
+  REMINDER_QUEUE,
+} from './modules/notifications/reminder.worker.js';
 import { Queue } from 'bullmq';
 import { env } from './config/env.js';
 
@@ -33,6 +37,21 @@ async function bootstrapWorker(): Promise<void> {
   await fieldVisitWorker.waitUntilReady();
   logger.info('Field visit status worker ready');
 
+  // Appointment 1h & 30m reminders: schedule repeatable job every 60 seconds
+  const reminderQueue = new Queue(REMINDER_QUEUE, {
+    connection: { url: env.REDIS_URL },
+  });
+  await reminderQueue.add(
+    'process-reminders',
+    {},
+    { repeat: { every: 60_000 }, jobId: 'appointment-reminders-recurring' },
+  );
+  // Also immediately queue a one-shot run on startup
+  await reminderQueue.add('process-reminders-startup', {});
+  const reminderWorker = createReminderWorker();
+  await reminderWorker.waitUntilReady();
+  logger.info('Appointment reminder worker ready');
+
   let shuttingDown = false;
   const shutdown = async (signal: string): Promise<void> => {
     if (shuttingDown) return;
@@ -42,6 +61,8 @@ async function bootstrapWorker(): Promise<void> {
       searchWorker.close(),
       fieldVisitWorker.close(),
       fieldVisitQueue.close(),
+      reminderWorker.close(),
+      reminderQueue.close(),
       closeQueues(),
       disconnectMongo(),
       disconnectRedis(),

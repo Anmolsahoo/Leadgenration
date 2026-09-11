@@ -7,10 +7,12 @@ import {
   Camera,
   Check,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Download,
   ExternalLink,
   Eye,
+  FileCheck,
   FileSpreadsheet,
   FileText,
   ListTodo,
@@ -28,8 +30,9 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
-import type { ActionPlanItem, VisitAttachment } from '@leadsphere/contracts';
+import type { ActionPlanItem, VisitAttachment, VisitAttachmentCategory } from '@leadsphere/contracts';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { SelectDropdown } from '../../components/ui/select-dropdown';
@@ -82,7 +85,7 @@ export function VisitDetailsPage({ visitIdOverride, isDrawer, onClose }: VisitDe
 
   const [showCheckoutModal, setShowCheckoutModal] = useState(false);
   const [activeTab, setActiveTab] = useState<
-    'notes' | 'action-plan' | 'photos' | 'summary'
+    'notes' | 'action-plan' | 'photos' | 'audit' | 'strategy-plan' | 'summary'
   >('notes');
 
   // Visit notes and feedback form state
@@ -94,6 +97,62 @@ export function VisitDetailsPage({ visitIdOverride, isDrawer, onClose }: VisitDe
   // Preview lightbox state
   const [previewAttachment, setPreviewAttachment] = useState<VisitAttachment | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
+  const [isDocDragOver, setIsDocDragOver] = useState(false);
+
+  // Document dropdown state
+  const [isDocDropdownOpen, setIsDocDropdownOpen] = useState(false);
+  const docDropdownBtnRef = useRef<HTMLButtonElement | null>(null);
+  const docDropdownRef = useRef<HTMLDivElement | null>(null);
+  const [dropdownCoords, setDropdownCoords] = useState<{ top: number; left: number } | null>(null);
+
+  const toggleDocDropdown = () => {
+    if (!isDocDropdownOpen && docDropdownBtnRef.current) {
+      const rect = docDropdownBtnRef.current.getBoundingClientRect();
+      const menuWidth = 260;
+      let left = rect.left;
+      if (left + menuWidth > window.innerWidth - 16) {
+        left = Math.max(16, rect.right - menuWidth);
+      }
+      setDropdownCoords({
+        top: rect.bottom + 6,
+        left,
+      });
+      setIsDocDropdownOpen(true);
+    } else {
+      setIsDocDropdownOpen(false);
+    }
+  };
+
+  // Outside click & window scroll/resize to close doc dropdown
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      const target = event.target as Node;
+      if (
+        docDropdownRef.current &&
+        !docDropdownRef.current.contains(target) &&
+        docDropdownBtnRef.current &&
+        !docDropdownBtnRef.current.contains(target)
+      ) {
+        setIsDocDropdownOpen(false);
+      }
+    }
+    function handleScrollOrResize() {
+      if (isDocDropdownOpen) {
+        setIsDocDropdownOpen(false);
+      }
+    }
+    if (isDocDropdownOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+      window.addEventListener('scroll', handleScrollOrResize, true);
+      window.addEventListener('resize', handleScrollOrResize);
+      return () => {
+        document.removeEventListener('mousedown', handleClickOutside);
+        window.removeEventListener('scroll', handleScrollOrResize, true);
+        window.removeEventListener('resize', handleScrollOrResize);
+      };
+    }
+    return undefined;
+  }, [isDocDropdownOpen]);
 
   // Saved Lead integration state
   const [selectedLeadIdForDrawer, setSelectedLeadIdForDrawer] = useState<string | null>(null);
@@ -120,6 +179,8 @@ export function VisitDetailsPage({ visitIdOverride, isDrawer, onClose }: VisitDe
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const auditFileInputRef = useRef<HTMLInputElement | null>(null);
+  const strategyFileInputRef = useRef<HTMLInputElement | null>(null);
 
   const { data: visit, isLoading, error } = useQuery({
     queryKey: ['field-visit', visitId],
@@ -176,7 +237,7 @@ export function VisitDetailsPage({ visitIdOverride, isDrawer, onClose }: VisitDe
   });
 
   const uploadMutation = useMutation({
-    mutationFn: (payload: { name: string; category: 'PHOTO' | 'DOCUMENT'; mimeType: string; size: number; dataUrl: string }) =>
+    mutationFn: (payload: { name: string; category: VisitAttachmentCategory; mimeType: string; size: number; dataUrl: string }) =>
       addVisitAttachment(visitId!, payload),
     onSuccess: (newAtt) => {
       toast.success('File Uploaded', `${newAtt.name} added to visit.`);
@@ -313,6 +374,47 @@ export function VisitDetailsPage({ visitIdOverride, isDrawer, onClose }: VisitDe
     toast.success('Downloading', `Extracting ${photos.length} photo(s) to your local downloads folder.`);
   };
 
+  const handleDocumentUpload = (file: File, category: 'AUDIT' | 'STRATEGY_PLAN') => {
+    if (file.size > 50 * 1024 * 1024) {
+      toast.error('File Too Large', `${file.name} exceeds maximum size of 50MB.`);
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = reader.result as string;
+      uploadMutation.mutate({
+        name: file.name,
+        category,
+        mimeType: file.type || 'application/octet-stream',
+        size: file.size,
+        dataUrl,
+      });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleMultipleDocuments = (files: FileList | File[], category: 'AUDIT' | 'STRATEGY_PLAN') => {
+    const list = Array.from(files);
+    if (list.length === 0) return;
+    list.forEach((file) => handleDocumentUpload(file, category));
+  };
+
+  const handleDownloadAllDocuments = (docs: VisitAttachment[], label: string) => {
+    if (docs.length === 0) return;
+    docs.forEach((doc, idx) => {
+      if (!doc.dataUrl) return;
+      setTimeout(() => {
+        const a = document.createElement('a');
+        a.href = doc.dataUrl!;
+        a.download = doc.name || `${label.toLowerCase()}-doc-${idx + 1}`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      }, idx * 250);
+    });
+    toast.success('Downloading', `Extracting ${docs.length} ${label} file(s) to your local downloads folder.`);
+  };
+
   const handleConvertToLead = async () => {
     if (!visit?.id) return;
     try {
@@ -358,6 +460,8 @@ export function VisitDetailsPage({ visitIdOverride, isDrawer, onClose }: VisitDe
   const isCompleted = visit.status === 'COMPLETED';
 
   const photos = attachments.filter((a) => a.category === 'PHOTO');
+  const auditDocs = attachments.filter((a) => a.category === 'AUDIT');
+  const strategyDocs = attachments.filter((a) => a.category === 'STRATEGY_PLAN');
 
   const handleBack = () => {
     if (onClose) {
@@ -565,28 +669,163 @@ export function VisitDetailsPage({ visitIdOverride, isDrawer, onClose }: VisitDe
         </div>
       </div>
       {/* Tabs */}
-      <div className="shrink-0 border-b border-white/10 bg-slate-900/60 px-4 sm:px-6">
-        <div className="flex space-x-1 sm:space-x-2 overflow-x-auto py-2">
-          {[
-            { id: 'notes', label: '📝 Discussion & Notes' },
-            { id: 'action-plan', label: `🎯 Action Plan (${(visit.actionPlans || []).length})` },
-            { id: 'photos', label: `📷 Photos (${photos.length})` },
-            ...(isCompleted ? [{ id: 'summary', label: 'Visit Summary' }] : []),
-          ].map((tab) => (
+      <div className="shrink-0 border-b border-white/10 bg-slate-900/90 px-4 sm:px-6 relative z-30">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 py-2">
+          <button
+            type="button"
+            onClick={() => setActiveTab('notes')}
+            className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition border ${
+              activeTab === 'notes'
+                ? 'bg-sky-500/20 text-sky-300 border-sky-500/30 shadow-sm'
+                : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border-transparent'
+            }`}
+          >
+            📝 Discussion & Notes
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('action-plan')}
+            className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition border ${
+              activeTab === 'action-plan'
+                ? 'bg-sky-500/20 text-sky-300 border-sky-500/30 shadow-sm'
+                : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border-transparent'
+            }`}
+          >
+            🎯 Action Plan ({(visit.actionPlans || []).length})
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('photos')}
+            className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition border ${
+              activeTab === 'photos'
+                ? 'bg-sky-500/20 text-sky-300 border-sky-500/30 shadow-sm'
+                : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border-transparent'
+            }`}
+          >
+            📷 Photos ({photos.length})
+          </button>
+
+          {/* Right side of Photos: Document Dropdown Button (Audit & Strategy Plan) */}
+          <div className="relative inline-block">
             <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id as typeof activeTab)}
-              className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                activeTab === tab.id
-                  ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30 shadow-sm'
-                  : 'text-slate-400 hover:text-slate-200 hover:bg-white/5'
+              ref={docDropdownBtnRef}
+              type="button"
+              onClick={toggleDocDropdown}
+              className={`flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition border ${
+                activeTab === 'audit' || activeTab === 'strategy-plan'
+                  ? 'bg-sky-500/25 text-sky-200 border-sky-500/40 shadow-sm ring-1 ring-sky-400/20'
+                  : isDocDropdownOpen
+                    ? 'bg-slate-800 text-white border-white/25 shadow-sm'
+                    : 'text-slate-300 hover:text-white bg-slate-800/60 hover:bg-slate-800 border-white/10'
               }`}
             >
-              {tab.label}
+              <FileText className="h-3.5 w-3.5 text-sky-400" />
+              <span>
+                {activeTab === 'audit'
+                  ? `📋 Audit (${auditDocs.length})`
+                  : activeTab === 'strategy-plan'
+                    ? `📊 Strategy Plan (${strategyDocs.length})`
+                    : `📑 Docs & Plans (${auditDocs.length + strategyDocs.length})`}
+              </span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 text-slate-400 transition-transform duration-200 ${
+                  isDocDropdownOpen ? 'rotate-180 text-sky-300' : ''
+                }`}
+              />
             </button>
-          ))}
+          </div>
+
+          {isCompleted && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('summary')}
+              className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition border ${
+                activeTab === 'summary'
+                  ? 'bg-sky-500/20 text-sky-300 border-sky-500/30 shadow-sm'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border-transparent'
+              }`}
+            >
+              Visit Summary
+            </button>
+          )}
         </div>
       </div>
+
+      {/* Document Portal Dropdown (Audit & Strategy Plan) - Rendered into body with z-[99999] so it can never be clipped or hidden */}
+      {isDocDropdownOpen &&
+        dropdownCoords &&
+        createPortal(
+          <div
+            ref={docDropdownRef}
+            style={{
+              position: 'fixed',
+              top: `${dropdownCoords.top}px`,
+              left: `${dropdownCoords.left}px`,
+              zIndex: 99999,
+            }}
+            className="w-64 rounded-xl border border-white/20 bg-slate-900/98 p-2 shadow-2xl backdrop-blur-2xl ring-1 ring-black/80 animate-in fade-in-0 zoom-in-95 duration-100"
+          >
+            <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-white/10 mb-1 flex items-center justify-between">
+              <span>Upload Documents</span>
+              <span className="text-[9px] font-normal text-slate-500">Local format</span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('audit');
+                setIsDocDropdownOpen(false);
+              }}
+              className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition ${
+                activeTab === 'audit'
+                  ? 'bg-sky-500/20 text-sky-300 font-semibold'
+                  : 'text-slate-200 hover:bg-white/10 hover:text-white'
+              }`}
+            >
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                  <FileCheck className="h-4 w-4" />
+                </div>
+                <div className="text-left">
+                  <div className="text-xs font-semibold text-white">Audit</div>
+                  <div className="text-[10px] text-slate-400">Reports & Compliance</div>
+                </div>
+              </div>
+              <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-slate-300 font-mono">
+                {auditDocs.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('strategy-plan');
+                setIsDocDropdownOpen(false);
+              }}
+              className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition mt-1 ${
+                activeTab === 'strategy-plan'
+                  ? 'bg-sky-500/20 text-sky-300 font-semibold'
+                  : 'text-slate-200 hover:bg-white/10 hover:text-white'
+              }`}
+            >
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-500/20 text-indigo-400 border border-indigo-500/30">
+                  <FileSpreadsheet className="h-4 w-4" />
+                </div>
+                <div className="text-left">
+                  <div className="text-xs font-semibold text-white">Strategy Plan</div>
+                  <div className="text-[10px] text-slate-400">Proposals & Roadmaps</div>
+                </div>
+              </div>
+              <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-slate-300 font-mono">
+                {strategyDocs.length}
+              </span>
+            </button>
+          </div>,
+          document.body,
+        )}
 
       {/* Main Content Area */}
       <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
@@ -880,6 +1119,370 @@ export function VisitDetailsPage({ visitIdOverride, isDrawer, onClose }: VisitDe
           </div>
         )}
 
+        {/* TAB: AUDIT REPORTS & INSPECTIONS */}
+        {activeTab === 'audit' && (
+          <div className="space-y-4 max-w-4xl">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+                  <FileCheck className="h-4 w-4 text-emerald-400" />
+                  Audit Reports & Compliance Documents
+                </h3>
+                <p className="text-xs text-slate-400">
+                  Technical site audits, compliance checklists, inspection reports, and verification documents uploaded from your local system.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="file"
+                  ref={auditFileInputRef}
+                  accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt"
+                  multiple
+                  className="hidden"
+                  onChange={(e) => {
+                    if (e.target.files) handleMultipleDocuments(e.target.files, 'AUDIT');
+                    e.target.value = '';
+                  }}
+                />
+
+                {auditDocs.length > 0 && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleDownloadAllDocuments(auditDocs, 'Audit')}
+                    className="h-8 text-xs border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10 gap-1.5"
+                    title="Extract and download all audit documents to your local computer"
+                  >
+                    <Download className="h-3.5 w-3.5" /> Extract All ({auditDocs.length})
+                  </Button>
+                )}
+
+                <Button
+                  size="sm"
+                  onClick={() => auditFileInputRef.current?.click()}
+                  className="h-8 text-xs bg-emerald-600 hover:bg-emerald-500 text-white gap-1.5 shadow-md"
+                >
+                  <Upload className="h-3.5 w-3.5" /> Upload from Local System
+                </Button>
+              </div>
+            </div>
+
+            {/* Drag and Drop Zone for Local Files */}
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDocDragOver(true);
+              }}
+              onDragLeave={(e) => {
+                e.preventDefault();
+                setIsDocDragOver(false);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                setIsDocDragOver(false);
+                if (e.dataTransfer.files) {
+                  handleMultipleDocuments(e.dataTransfer.files, 'AUDIT');
+                }
+              }}
+              onClick={() => auditFileInputRef.current?.click()}
+              className={`rounded-2xl border-2 border-dashed p-6 text-center cursor-pointer transition flex flex-col items-center justify-center gap-2 ${
+                isDocDragOver
+                  ? 'border-emerald-400 bg-emerald-500/10 text-emerald-300'
+                  : 'border-white/15 bg-slate-900/40 hover:border-emerald-500/40 hover:bg-slate-900/60 text-slate-400'
+              }`}
+            >
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                <Upload className="h-5 w-5" />
+              </div>
+              <div className="space-y-0.5">
+                <p className="text-xs font-semibold text-white">
+                  Drag & drop audit reports or <span className="text-emerald-400 underline">browse files</span>
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  Supports PDF, Word (.doc, .docx), Excel (.xls, .xlsx), PowerPoint (.ppt, .pptx), Text (.txt) up to 50MB
+                </p>
+              </div>
+            </div>
+
+            {auditDocs.length === 0 ? (
+              <div className="rounded-xl border border-white/5 p-6 text-center space-y-1.5 bg-slate-900/20">
+                <FileCheck className="h-7 w-7 text-slate-600 mx-auto" />
+                <p className="text-xs font-medium text-slate-400">No audit documents uploaded yet.</p>
+                <p className="text-[11px] text-slate-500">
+                  Use the dropzone above or click &quot;Upload from Local System&quot; to upload audit inspection files.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {auditDocs.map((doc) => {
+                  const isPdf = doc.name.toLowerCase().endsWith('.pdf');
+                  const isExcel = doc.name.toLowerCase().endsWith('.xls') || doc.name.toLowerCase().endsWith('.xlsx');
+                  const isDoc = doc.name.toLowerCase().endsWith('.doc') || doc.name.toLowerCase().endsWith('.docx');
+                  const isPpt = doc.name.toLowerCase().endsWith('.ppt') || doc.name.toLowerCase().endsWith('.pptx');
+
+                  return (
+                    <div
+                      key={doc.id}
+                      className="group relative rounded-xl border border-white/10 bg-slate-900/60 p-3 hover:border-emerald-500/40 transition shadow-sm flex flex-col justify-between"
+                    >
+                      <div className="flex items-start gap-3">
+                        <div
+                          className={`shrink-0 flex h-10 w-10 items-center justify-center rounded-lg border ${
+                            isPdf
+                              ? 'bg-rose-500/10 text-rose-400 border-rose-500/20'
+                              : isExcel
+                                ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                                : isDoc
+                                  ? 'bg-sky-500/10 text-sky-400 border-sky-500/20'
+                                  : isPpt
+                                    ? 'bg-amber-500/10 text-amber-400 border-amber-500/20'
+                                    : 'bg-slate-800 text-slate-300 border-white/10'
+                          }`}
+                        >
+                          {isExcel ? (
+                            <FileSpreadsheet className="h-5 w-5" />
+                          ) : (
+                            <FileText className="h-5 w-5" />
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-xs font-semibold text-white" title={doc.name}>
+                            {doc.name}
+                          </p>
+                          <p className="text-[11px] text-slate-400 mt-0.5">
+                            {doc.size >= 1024 * 1024
+                              ? (doc.size / (1024 * 1024)).toFixed(1) + ' MB'
+                              : Math.round(doc.size / 1024) + ' KB'}{' '}
+                            • {new Date(doc.createdAt).toLocaleDateString()}
+                          </p>
+                          <p className="text-[10px] text-slate-500">By {doc.uploadedByName || 'User'}</p>
+                        </div>
+                      </div>
+
+                      <div className="mt-3 pt-2 border-t border-white/5 flex items-center justify-between">
+                        <span className="text-[10px] font-mono uppercase text-emerald-400/80 bg-emerald-500/10 px-1.5 py-0.5 rounded">
+                          Audit
+                        </span>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setPreviewAttachment(doc)}
+                            className="rounded p-1 text-slate-400 hover:text-white hover:bg-white/5 transition"
+                            title="Preview file"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                          </button>
+                          {doc.dataUrl && (
+                            <a
+                              href={doc.dataUrl}
+                              download={doc.name}
+                              className="rounded p-1 text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10 transition"
+                              title="Extract / Download to local system"
+                            >
+                              <Download className="h-3.5 w-3.5" />
+                            </a>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => deleteAttachmentMutation.mutate(doc.id)}
+                            className="rounded p-1 text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition"
+                            title="Delete file"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB: STRATEGY PLAN & PROPOSALS */}
+        {activeTab === 'strategy-plan' && (
+          <div className="space-y-4 max-w-4xl">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+                  <FileSpreadsheet className="h-4 w-4 text-indigo-400" />
+                  Strategy Plan & Commercial Proposals
+                </h3>
+                <p className="text-xs text-slate-400">
+                  Strategic proposals, pricing structures, growth plans, roadmaps, and presentation decks uploaded from your local system.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="file"
+                  ref={strategyFileInputRef}
+                  accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt"
+                  multiple
+                  className="hidden"
+                  onChange={(e) => {
+                    if (e.target.files) handleMultipleDocuments(e.target.files, 'STRATEGY_PLAN');
+                    e.target.value = '';
+                  }}
+                />
+
+                {strategyDocs.length > 0 && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleDownloadAllDocuments(strategyDocs, 'Strategy-Plan')}
+                    className="h-8 text-xs border-indigo-500/30 text-indigo-300 hover:bg-indigo-500/10 gap-1.5"
+                    title="Extract and download all strategy documents to your local computer"
+                  >
+                    <Download className="h-3.5 w-3.5" /> Extract All ({strategyDocs.length})
+                  </Button>
+                )}
+
+                <Button
+                  size="sm"
+                  onClick={() => strategyFileInputRef.current?.click()}
+                  className="h-8 text-xs bg-indigo-600 hover:bg-indigo-500 text-white gap-1.5 shadow-md"
+                >
+                  <Upload className="h-3.5 w-3.5" /> Upload from Local System
+                </Button>
+              </div>
+            </div>
+
+            {/* Drag and Drop Zone for Local Files */}
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDocDragOver(true);
+              }}
+              onDragLeave={(e) => {
+                e.preventDefault();
+                setIsDocDragOver(false);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                setIsDocDragOver(false);
+                if (e.dataTransfer.files) {
+                  handleMultipleDocuments(e.dataTransfer.files, 'STRATEGY_PLAN');
+                }
+              }}
+              onClick={() => strategyFileInputRef.current?.click()}
+              className={`rounded-2xl border-2 border-dashed p-6 text-center cursor-pointer transition flex flex-col items-center justify-center gap-2 ${
+                isDocDragOver
+                  ? 'border-indigo-400 bg-indigo-500/10 text-indigo-300'
+                  : 'border-white/15 bg-slate-900/40 hover:border-indigo-500/40 hover:bg-slate-900/60 text-slate-400'
+              }`}
+            >
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+                <Upload className="h-5 w-5" />
+              </div>
+              <div className="space-y-0.5">
+                <p className="text-xs font-semibold text-white">
+                  Drag & drop strategy plan files or <span className="text-indigo-400 underline">browse files</span>
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  Supports PDF, Word (.doc, .docx), Excel (.xls, .xlsx), PowerPoint (.ppt, .pptx), Text (.txt) up to 50MB
+                </p>
+              </div>
+            </div>
+
+            {strategyDocs.length === 0 ? (
+              <div className="rounded-xl border border-white/5 p-6 text-center space-y-1.5 bg-slate-900/20">
+                <FileSpreadsheet className="h-7 w-7 text-slate-600 mx-auto" />
+                <p className="text-xs font-medium text-slate-400">No strategy plan files uploaded yet.</p>
+                <p className="text-[11px] text-slate-500">
+                  Use the dropzone above or click &quot;Upload from Local System&quot; to attach strategy plans and proposals.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {strategyDocs.map((doc) => {
+                  const isPdf = doc.name.toLowerCase().endsWith('.pdf');
+                  const isExcel = doc.name.toLowerCase().endsWith('.xls') || doc.name.toLowerCase().endsWith('.xlsx');
+                  const isDoc = doc.name.toLowerCase().endsWith('.doc') || doc.name.toLowerCase().endsWith('.docx');
+                  const isPpt = doc.name.toLowerCase().endsWith('.ppt') || doc.name.toLowerCase().endsWith('.pptx');
+
+                  return (
+                    <div
+                      key={doc.id}
+                      className="group relative rounded-xl border border-white/10 bg-slate-900/60 p-3 hover:border-indigo-500/40 transition shadow-sm flex flex-col justify-between"
+                    >
+                      <div className="flex items-start gap-3">
+                        <div
+                          className={`shrink-0 flex h-10 w-10 items-center justify-center rounded-lg border ${
+                            isPdf
+                              ? 'bg-rose-500/10 text-rose-400 border-rose-500/20'
+                              : isExcel
+                                ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                                : isDoc
+                                  ? 'bg-sky-500/10 text-sky-400 border-sky-500/20'
+                                  : isPpt
+                                    ? 'bg-amber-500/10 text-amber-400 border-amber-500/20'
+                                    : 'bg-slate-800 text-slate-300 border-white/10'
+                          }`}
+                        >
+                          {isExcel ? (
+                            <FileSpreadsheet className="h-5 w-5" />
+                          ) : (
+                            <FileText className="h-5 w-5" />
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-xs font-semibold text-white" title={doc.name}>
+                            {doc.name}
+                          </p>
+                          <p className="text-[11px] text-slate-400 mt-0.5">
+                            {doc.size >= 1024 * 1024
+                              ? (doc.size / (1024 * 1024)).toFixed(1) + ' MB'
+                              : Math.round(doc.size / 1024) + ' KB'}{' '}
+                            • {new Date(doc.createdAt).toLocaleDateString()}
+                          </p>
+                          <p className="text-[10px] text-slate-500">By {doc.uploadedByName || 'User'}</p>
+                        </div>
+                      </div>
+
+                      <div className="mt-3 pt-2 border-t border-white/5 flex items-center justify-between">
+                        <span className="text-[10px] font-mono uppercase text-indigo-400/80 bg-indigo-500/10 px-1.5 py-0.5 rounded">
+                          Strategy Plan
+                        </span>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setPreviewAttachment(doc)}
+                            className="rounded p-1 text-slate-400 hover:text-white hover:bg-white/5 transition"
+                            title="Preview file"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                          </button>
+                          {doc.dataUrl && (
+                            <a
+                              href={doc.dataUrl}
+                              download={doc.name}
+                              className="rounded p-1 text-indigo-400 hover:text-indigo-300 hover:bg-indigo-500/10 transition"
+                              title="Extract / Download to local system"
+                            >
+                              <Download className="h-3.5 w-3.5" />
+                            </a>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => deleteAttachmentMutation.mutate(doc.id)}
+                            className="rounded p-1 text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition"
+                            title="Delete file"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* TAB: ACTION PLAN & FOLLOW-UPS */}
         {activeTab === 'action-plan' && (
           <div className="space-y-5 max-w-4xl">
@@ -1019,17 +1622,13 @@ export function VisitDetailsPage({ visitIdOverride, isDrawer, onClose }: VisitDe
                     const isPending = item.status === 'PENDING';
                     const isCompletedItem = item.status === 'COMPLETED';
                     const isRescheduledItem = item.status === 'RESCHEDULED';
-                    const isOverdue =
-                      isPending && new Date(item.dueAt).getTime() < new Date().setHours(0, 0, 0, 0);
 
                     return (
                       <div
                         key={item.id || idx}
                         className={`rounded-xl border p-3.5 transition ${
                           isPending
-                            ? isOverdue
-                              ? 'border-rose-500/30 bg-rose-950/10'
-                              : 'border-sky-500/30 bg-slate-950/60'
+                            ? 'border-sky-500/30 bg-slate-950/60'
                             : isCompletedItem
                               ? 'border-emerald-500/20 bg-emerald-950/10'
                               : 'border-white/5 bg-slate-950/30 opacity-80'
@@ -1043,12 +1642,10 @@ export function VisitDetailsPage({ visitIdOverride, isDrawer, onClose }: VisitDe
                                   ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
                                   : isRescheduledItem
                                     ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
-                                    : isOverdue
-                                      ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30 animate-pulse'
-                                      : 'bg-sky-500/20 text-sky-300 border border-sky-500/30'
+                                    : 'bg-sky-500/20 text-sky-300 border border-sky-500/30'
                               }`}
                             >
-                              {isOverdue ? '⚠️ OVERDUE' : item.status}
+                              {item.status}
                             </span>
                             <span className="rounded bg-slate-800/80 px-2 py-0.5 text-[11px] font-medium text-slate-200 border border-white/5">
                               {actionTypeOptions.find((o) => o.value === item.actionType)?.label || item.actionType}
@@ -1208,24 +1805,44 @@ export function VisitDetailsPage({ visitIdOverride, isDrawer, onClose }: VisitDe
         </div>
       </div>
 
-      {/* Lightbox Modal for Photo Preview */}
+      {/* Lightbox Modal for Photo & Document Preview */}
       {previewAttachment && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 backdrop-blur-md p-4">
-          <div className="relative max-w-3xl max-h-[90vh] flex flex-col items-center">
+          <div className="relative max-w-3xl max-h-[90vh] flex flex-col items-center w-full">
             <button
               onClick={() => setPreviewAttachment(null)}
               className="absolute -top-10 right-0 p-1 text-slate-400 hover:text-white"
             >
               <X className="h-6 w-6" />
             </button>
-            {previewAttachment.dataUrl ? (
+            {previewAttachment.dataUrl &&
+            (previewAttachment.category === 'PHOTO' || previewAttachment.mimeType.startsWith('image/')) ? (
               <img
                 src={previewAttachment.dataUrl}
                 alt={previewAttachment.name}
                 className="max-h-[80vh] max-w-full rounded-xl object-contain shadow-2xl border border-white/10"
               />
+            ) : previewAttachment.dataUrl && previewAttachment.mimeType === 'application/pdf' ? (
+              <div className="w-full h-[70vh] rounded-xl overflow-hidden border border-white/10 bg-slate-900 shadow-2xl">
+                <iframe
+                  src={previewAttachment.dataUrl}
+                  title={previewAttachment.name}
+                  className="w-full h-full border-0"
+                />
+              </div>
             ) : (
-              <div className="p-8 text-center text-slate-400">Preview not available.</div>
+              <div className="p-8 text-center text-slate-300 rounded-2xl border border-white/10 bg-slate-900 shadow-2xl max-w-md w-full space-y-3">
+                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-sky-500/10 text-sky-400 border border-sky-500/20 mx-auto">
+                  <FileText className="h-7 w-7" />
+                </div>
+                <p className="text-sm font-semibold text-white truncate">{previewAttachment.name}</p>
+                <p className="text-xs text-slate-400">
+                  {previewAttachment.size >= 1024 * 1024
+                    ? (previewAttachment.size / (1024 * 1024)).toFixed(1) + ' MB'
+                    : Math.round(previewAttachment.size / 1024) + ' KB'}{' '}
+                  • Document ready for extraction to local system.
+                </p>
+              </div>
             )}
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3 w-full px-2">
               <div className="text-left min-w-0">
@@ -1238,7 +1855,7 @@ export function VisitDetailsPage({ visitIdOverride, isDrawer, onClose }: VisitDe
               {previewAttachment.dataUrl && (
                 <a
                   href={previewAttachment.dataUrl}
-                  download={previewAttachment.name || 'field-visit-photo.jpg'}
+                  download={previewAttachment.name || 'document'}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-medium transition shadow-sm"
                 >
                   <Download className="h-3.5 w-3.5" />

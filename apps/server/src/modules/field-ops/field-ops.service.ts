@@ -30,7 +30,7 @@ import {
   type UploadAttachmentRequest,
   type VisitAttachment,
 } from '@leadsphere/contracts';
-import { Types, isValidObjectId } from 'mongoose';
+import mongoose, { Types, isValidObjectId } from 'mongoose';
 import { AppError } from '../../shared/errors/app-error.js';
 import { UserModel } from '../users/user.model.js';
 import { AccessCodeModel } from './access-code.model.js';
@@ -79,6 +79,8 @@ interface VisitDoc {
   _id: Types.ObjectId | string;
   visitId?: string | null;
   leadId?: Types.ObjectId | string | null;
+  sourceLeadVisitId?: Types.ObjectId | string | null;
+  sourceLeadFollowUpId?: Types.ObjectId | string | null;
   clientName?: string | null;
   clientCompany?: string | null;
   clientPhone?: string | null;
@@ -263,6 +265,8 @@ function serializeVisit(
     id: doc._id.toString(),
     visitId: doc.visitId ?? `VIS-${doc._id.toString().slice(-4).toUpperCase()}`,
     leadId: doc.leadId ? doc.leadId.toString() : null,
+    sourceLeadVisitId: doc.sourceLeadVisitId ? doc.sourceLeadVisitId.toString() : null,
+    sourceLeadFollowUpId: doc.sourceLeadFollowUpId ? doc.sourceLeadFollowUpId.toString() : null,
     leadName: extra?.leadName ?? doc.clientName ?? undefined,
     leadStage: extra?.leadStage,
     leadStatus: extra?.leadStatus,
@@ -399,7 +403,95 @@ function serializeActivityLog(
   };
 }
 
+function escapeRegex(text: string): string {
+  return text.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
+}
+
 export class FieldOpsService {
+  constructor() {
+    void this.cleanupDuplicateVisits().catch((err) =>
+      console.warn('[FieldOpsService] Background cleanupDuplicateVisits error:', err),
+    );
+  }
+
+  public async cleanupDuplicateVisits(): Promise<{ removedCount: number }> {
+    try {
+      const visits = await FieldVisitModel.find({}).sort({ updatedAt: -1, createdAt: -1 }).exec();
+      const statusScore: Record<string, number> = {
+        COMPLETED: 5,
+        ACTIVE: 4,
+        SCHEDULED: 3,
+        PENDING: 2,
+        PENDING_APPROVAL: 2,
+        CANCELLED: 1,
+      };
+
+      const seenMap = new Map<string, (typeof visits)[0]>();
+      const idsToRemove: Types.ObjectId[] = [];
+
+      for (const v of visits) {
+        const rawName = (v.clientName || '').trim();
+        const normalizedName = rawName.toLowerCase();
+        const leadIdStr = v.leadId ? v.leadId.toString() : '';
+        const scheduledDateStr = (v.scheduledDate || '').trim();
+
+        const keys: string[] = [];
+        if (v.sourceLeadVisitId) {
+          keys.push(`sourceLeadVisit:${v.sourceLeadVisitId.toString()}`);
+        } else if (v.sourceLeadFollowUpId) {
+          keys.push(`sourceLeadFollowUp:${v.sourceLeadFollowUpId.toString()}`);
+        } else {
+          // Manual visits without linked lead activity
+          if (normalizedName && scheduledDateStr) {
+            keys.push(`manualNameDate:${normalizedName}:${scheduledDateStr}`);
+          }
+          if (leadIdStr && scheduledDateStr) {
+            keys.push(`manualLeadDate:${leadIdStr}:${scheduledDateStr}`);
+          }
+        }
+
+        if (keys.length === 0) continue;
+
+        let matchedExisting: (typeof visits)[0] | undefined;
+        for (const k of keys) {
+          if (seenMap.has(k)) {
+            matchedExisting = seenMap.get(k);
+            break;
+          }
+        }
+
+        if (!matchedExisting) {
+          for (const k of keys) {
+            seenMap.set(k, v);
+          }
+        } else {
+          const currentScore = statusScore[v.status] ?? 0;
+          const existingScore = statusScore[matchedExisting.status] ?? 0;
+
+          if (currentScore > existingScore) {
+            idsToRemove.push(matchedExisting._id as Types.ObjectId);
+            for (const k of keys) {
+              seenMap.set(k, v);
+            }
+          } else {
+            idsToRemove.push(v._id as Types.ObjectId);
+          }
+        }
+      }
+
+      if (idsToRemove.length > 0) {
+        await FieldVisitModel.deleteMany({ _id: mongoose.trusted({ $in: idsToRemove }) }).exec();
+        await ActivityLogModel.deleteMany({ visitId: mongoose.trusted({ $in: idsToRemove }) }).exec();
+        await VisitAttachmentModel.deleteMany({ visitId: mongoose.trusted({ $in: idsToRemove }) }).exec();
+        console.log(`[FieldOpsService] Cleaned up ${idsToRemove.length} duplicate field visits.`);
+      }
+
+      return { removedCount: idsToRemove.length };
+    } catch (err) {
+      console.warn('[FieldOpsService] Failed to cleanup duplicate visits:', err);
+      return { removedCount: 0 };
+    }
+  }
   // ─── Managers ─────────────────────────────────────────────────────────────
 
   public async createManager(
@@ -1057,8 +1149,17 @@ export class FieldOpsService {
   // ─── Field Visits ─────────────────────────────────────────────────────────
 
   private async getNextVisitCode(): Promise<string> {
-    const count = await FieldVisitModel.countDocuments();
-    let nextNum = 1001 + count;
+    const visits = await FieldVisitModel.find({}, { visitId: 1 }).lean().exec();
+    let maxNum = 1000;
+    for (const v of visits) {
+      if (v.visitId && v.visitId.startsWith('VIS-')) {
+        const num = parseInt(v.visitId.replace('VIS-', ''), 10);
+        if (!isNaN(num) && num > maxNum) {
+          maxNum = num;
+        }
+      }
+    }
+    let nextNum = maxNum + 1;
     let code = `VIS-${nextNum}`;
     while (await FieldVisitModel.exists({ visitId: code })) {
       nextNum += 1;
@@ -1160,6 +1261,34 @@ export class FieldOpsService {
         clientAddress: input.clientAddress,
       },
     );
+
+    const trimmedClientName = (clientName || '').trim();
+    const leadObjId = input.leadId && isValidObjectId(input.leadId) ? new Types.ObjectId(input.leadId) : null;
+
+    if (trimmedClientName || leadObjId) {
+      const orConditions: any[] = [];
+      if (trimmedClientName) {
+        orConditions.push({
+          clientName: { $regex: new RegExp(`^${escapeRegex(trimmedClientName)}$`, 'i') },
+        });
+      }
+      if (leadObjId) {
+        orConditions.push({ leadId: leadObjId });
+      }
+
+      const existingVisit = await FieldVisitModel.findOne({
+        status: 'ACTIVE',
+        $or: orConditions,
+      }).lean().exec();
+
+      if (existingVisit) {
+        throw new AppError(
+          409,
+          'DUPLICATE_CLIENT',
+          'An active visit is already in progress for this client in field operations.',
+        );
+      }
+    }
 
     const visitId = await this.getNextVisitCode();
     const now = new Date();
@@ -1886,6 +2015,35 @@ export class FieldOpsService {
         clientAddress: input.visitAddress,
       },
     );
+
+    const trimmedClientName = (clientName || '').trim();
+    const leadObjId = input.leadId && isValidObjectId(input.leadId) ? new Types.ObjectId(input.leadId) : null;
+
+    if (trimmedClientName || leadObjId) {
+      const orConditions: any[] = [];
+      if (trimmedClientName) {
+        orConditions.push({
+          clientName: mongoose.trusted({ $regex: new RegExp(`^${escapeRegex(trimmedClientName)}$`, 'i') }),
+        });
+      }
+      if (leadObjId) {
+        orConditions.push({ leadId: leadObjId });
+      }
+
+      const existingVisit = await FieldVisitModel.findOne({
+        status: mongoose.trusted({ $in: ['SCHEDULED', 'ACTIVE', 'PENDING', 'PENDING_APPROVAL'] }),
+        scheduledDate: input.scheduledDate,
+        $or: orConditions,
+      }).lean().exec();
+
+      if (existingVisit) {
+        throw new AppError(
+          409,
+          'DUPLICATE_CLIENT',
+          'A visit is already scheduled for this client on the selected date.',
+        );
+      }
+    }
 
     const visitId = await this.getNextVisitCode();
     const executiveObjectId = new Types.ObjectId(executive._id.toString());

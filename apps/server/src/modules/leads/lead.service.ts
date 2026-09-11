@@ -40,9 +40,15 @@ import { LeadTagModel } from './lead-tag.model.js';
 import { LeadVisitModel } from './lead-visit.model.js';
 import { SavedLeadModel } from './saved-lead.model.js';
 import { WorkAssignmentModel } from './work-assignment.model.js';
+import { FieldVisitModel } from '../field-ops/field-visit.model.js';
+import { ActivityLogModel } from '../field-ops/activity-log.model.js';
 
 export class LeadService {
   private duplicateService = new DuplicateDetectionService();
+
+  constructor() {
+    void this.syncMissingFieldVisits();
+  }
 
   public async checkDuplicates(
     input: CheckLeadDuplicateRequest,
@@ -65,7 +71,7 @@ export class LeadService {
       id: `place_${providerPlaceId}`,
       provider: 'MANUAL',
       providerId: providerPlaceId,
-      name: input.businessName,
+      name: input.businessName || (input as any).name || 'Client Lead',
       category: input.category || 'Other',
       type: input.type || 'Business',
       scale: calculateBusinessScale({ employeeCount: 0, branchCount: 1, reviewCount: 0 }),
@@ -705,7 +711,7 @@ export class LeadService {
 
     // Schedule follow-up if provided
     if (input.nextFollowUpAt) {
-      await LeadFollowUpModel.create({
+      const followUpDoc = await LeadFollowUpModel.create({
         leadId,
         assignedToUserId: input.executiveUserId,
         dueAt: new Date(input.nextFollowUpAt),
@@ -714,6 +720,17 @@ export class LeadService {
         sourceActivityId: activity._id,
         status: 'PENDING',
       });
+      try {
+        await this.syncLeadFollowUpToFieldVisit(adminUserId, normActorRole, lead, followUpDoc, {
+          leadId,
+          assignedToUserId: input.executiveUserId,
+          dueAt: input.nextFollowUpAt,
+          priority: input.priority || lead.priority || 'MEDIUM',
+          reason: input.reason || 'Initial follow-up',
+        });
+      } catch (syncErr) {
+        console.warn('Failed to sync LeadFollowUp to FieldVisit in assignLead:', syncErr);
+      }
     }
 
     return this.get(adminUserId, actorUser?.role ?? 'ADMIN', leadId);
@@ -929,7 +946,7 @@ export class LeadService {
     await SavedLeadModel.findByIdAndUpdate(leadId, { $set: updateFields }).exec();
 
     if (input.nextFollowUpAt) {
-      await LeadFollowUpModel.create({
+      const followUpDoc = await LeadFollowUpModel.create({
         leadId,
         assignedToUserId: lead.assignedToUserId ?? userId,
         dueAt: new Date(input.nextFollowUpAt),
@@ -938,6 +955,17 @@ export class LeadService {
         sourceActivityId: activity._id,
         status: 'PENDING',
       });
+      try {
+        await this.syncLeadFollowUpToFieldVisit(userId, role, lead, followUpDoc, {
+          leadId,
+          assignedToUserId: (lead.assignedToUserId ?? userId).toString(),
+          dueAt: input.nextFollowUpAt,
+          priority: lead.priority ?? 'MEDIUM',
+          reason: input.nextFollowUpReason || `${input.activityType} follow-up`,
+        });
+      } catch (syncErr) {
+        console.warn('Failed to sync LeadFollowUp to FieldVisit in recordActivity:', syncErr);
+      }
     }
 
     const user = await UserModel.findById(userId).lean().exec();
@@ -1016,7 +1044,7 @@ export class LeadService {
     if (input.nextFollowUpAt) {
       updateFields.nextFollowUpAt = new Date(input.nextFollowUpAt);
       updateFields.followUpAt = new Date(input.nextFollowUpAt);
-      await LeadFollowUpModel.create({
+      const followUpDoc = await LeadFollowUpModel.create({
         leadId,
         assignedToUserId: lead.assignedToUserId ?? userId,
         dueAt: new Date(input.nextFollowUpAt),
@@ -1025,9 +1053,27 @@ export class LeadService {
         sourceActivityId: activity._id,
         status: 'PENDING',
       });
+      try {
+        await this.syncLeadFollowUpToFieldVisit(userId, role, lead, followUpDoc, {
+          leadId,
+          assignedToUserId: (lead.assignedToUserId ?? userId).toString(),
+          dueAt: input.nextFollowUpAt,
+          priority: 'HIGH',
+          reason: input.nextAction || 'Visit follow-up',
+        });
+      } catch (syncErr) {
+        console.warn('Failed to sync LeadFollowUp to FieldVisit in recordVisit:', syncErr);
+      }
     }
 
     await SavedLeadModel.findByIdAndUpdate(leadId, { $set: updateFields }).exec();
+
+    // Automatically sync to Field Ops (Dashboard & Calendar)
+    try {
+      await this.syncLeadVisitToFieldVisit(userId, role, lead, visit, input);
+    } catch (syncErr) {
+      console.warn('Failed to sync LeadVisit to FieldVisit:', syncErr);
+    }
 
     const executive = await UserModel.findById(userId).lean().exec();
 
@@ -1423,6 +1469,13 @@ export class LeadService {
       },
     }).exec();
 
+    // Automatically sync to Field Ops (Dashboard & Calendar)
+    try {
+      await this.syncLeadFollowUpToFieldVisit(userId, role, lead, followUp, input);
+    } catch (syncErr) {
+      console.warn('Failed to sync LeadFollowUp to FieldVisit:', syncErr);
+    }
+
     const assignedUser = await UserModel.findById(assignedToUserId).lean().exec();
     const snapshot = lead.businessSnapshot as Record<string, unknown> | undefined;
 
@@ -1480,6 +1533,12 @@ export class LeadService {
       }).exec();
     }
 
+    try {
+      await this.syncUpdateFollowUpToFieldVisit(followUp, input);
+    } catch (syncErr) {
+      console.warn('Failed to sync update to FieldVisit:', syncErr);
+    }
+
     await LeadActivityModel.create({
       leadId: followUp.leadId,
       userId,
@@ -1527,6 +1586,15 @@ export class LeadService {
 
     if (!followUp) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Follow-up not found.');
 
+    try {
+      await FieldVisitModel.updateMany(
+        { sourceLeadFollowUpId: followUp._id },
+        { $set: { status: 'COMPLETED', completedAt: new Date(), nextActionStatus: 'COMPLETED' } },
+      ).exec();
+    } catch (syncErr) {
+      console.warn('Failed to sync completeFollowUp to FieldVisit:', syncErr);
+    }
+
     await LeadActivityModel.create({
       leadId: followUp.leadId,
       userId,
@@ -1550,6 +1618,15 @@ export class LeadService {
 
     if (!followUp) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Follow-up not found.');
 
+    try {
+      await FieldVisitModel.updateMany(
+        { sourceLeadFollowUpId: followUp._id },
+        { $set: { status: 'CANCELLED', nextActionStatus: 'CANCELLED' } },
+      ).exec();
+    } catch (syncErr) {
+      console.warn('Failed to sync cancelFollowUp to FieldVisit:', syncErr);
+    }
+
     await LeadActivityModel.create({
       leadId: followUp.leadId,
       userId,
@@ -1557,6 +1634,526 @@ export class LeadService {
       title: `Follow-up cancelled: ${followUp.reason}`,
       occurredAt: new Date(),
     });
+  }
+
+  // ─── Field Ops Synchronization ─────────────────────────────────────────────
+
+  private async getNextFieldVisitCode(): Promise<string> {
+    const visits = await FieldVisitModel.find({}, { visitId: 1 }).lean().exec();
+    let maxNum = 1000;
+    for (const v of visits) {
+      if (v.visitId && v.visitId.startsWith('VIS-')) {
+        const num = parseInt(v.visitId.replace('VIS-', ''), 10);
+        if (!isNaN(num) && num > maxNum) {
+          maxNum = num;
+        }
+      }
+    }
+    let nextNum = maxNum + 1;
+    let code = `VIS-${nextNum}`;
+    while (await FieldVisitModel.exists({ visitId: code })) {
+      nextNum += 1;
+      code = `VIS-${nextNum}`;
+    }
+    return code;
+  }
+
+  private async syncLeadVisitToFieldVisit(
+    userId: string,
+    role: string,
+    lead: any,
+    visit: any,
+    input: RecordLeadVisitRequest,
+  ): Promise<void> {
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const nowTimeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    let scheduledDate = todayStr;
+    let scheduledTime: string | null = null;
+
+    if (input.visitDate) {
+      const parsedDate = new Date(input.visitDate);
+      if (!isNaN(parsedDate.getTime())) {
+        scheduledDate = `${parsedDate.getFullYear()}-${String(parsedDate.getMonth() + 1).padStart(2, '0')}-${String(parsedDate.getDate()).padStart(2, '0')}`;
+        scheduledTime = `${String(parsedDate.getHours()).padStart(2, '0')}:${String(parsedDate.getMinutes()).padStart(2, '0')}`;
+      } else if (input.visitDate.includes('T')) {
+        const parts = input.visitDate.split('T');
+        if (parts[0]) scheduledDate = parts[0];
+        const t = parts[1] ? parts[1].slice(0, 5) : '';
+        if (/^\d{2}:\d{2}$/.test(t)) scheduledTime = t;
+      } else if (/^\d{4}-\d{2}-\d{2}$/.test(input.visitDate)) {
+        scheduledDate = input.visitDate;
+      }
+    }
+    if (!scheduledTime && input.checkInAt) {
+      const ci = new Date(input.checkInAt);
+      if (!isNaN(ci.getTime())) {
+        scheduledTime = `${String(ci.getHours()).padStart(2, '0')}:${String(ci.getMinutes()).padStart(2, '0')}`;
+      }
+    }
+
+    const isFuture = scheduledDate > todayStr || (scheduledDate === todayStr && Boolean(scheduledTime && scheduledTime > nowTimeStr));
+    const isCompleted = !isFuture && Boolean(input.outcome);
+    const status = isFuture ? 'SCHEDULED' : isCompleted ? 'COMPLETED' : 'ACTIVE';
+
+    const execUser = await UserModel.findById(userId).lean().exec();
+    const teamId = execUser?.teamId ? new Types.ObjectId(execUser.teamId.toString()) : null;
+    const managerId = execUser?.managerId ? new Types.ObjectId(execUser.managerId.toString()) : null;
+
+    const snapshot = ((lead as any).businessSnapshot || (lead as any).business || {}) as Record<string, any>;
+    const clientName = snapshot.name || 'Client';
+    const clientCompany = snapshot.name || 'Company';
+    const clientPhone = snapshot.phone || null;
+    const clientAddress = input.address || snapshot.address?.fullAddress || null;
+
+    const actionPlans = input.nextFollowUpAt
+      ? [
+          {
+            id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            actionType: 'FOLLOW_UP_CALL',
+            title: input.nextAction || `Follow-up for ${clientName}`,
+            dueAt: new Date(input.nextFollowUpAt).toISOString(),
+            priority: 'MEDIUM',
+            status: 'PENDING',
+            notes: input.notes || '',
+            assignedToUserId: new Types.ObjectId(userId),
+            assignedToUserName: execUser?.displayName ?? 'Executive',
+          },
+        ]
+      : [];
+
+    const effectiveCheckIn = input.checkInAt
+      ? new Date(input.checkInAt)
+      : input.visitDate
+        ? new Date(input.visitDate)
+        : new Date();
+    const validCheckIn = !isNaN(effectiveCheckIn.getTime()) ? effectiveCheckIn : new Date();
+
+    const existingFieldVisit = await FieldVisitModel.findOne({
+      status: mongoose.trusted({ $nin: ['CANCELLED'] }),
+      $or: [
+        { sourceLeadVisitId: visit._id },
+        {
+          leadId: lead._id,
+          scheduledDate,
+          sourceLeadVisitId: null,
+          sourceLeadFollowUpId: null,
+          status: mongoose.trusted({ $in: ['SCHEDULED', 'PENDING'] }),
+        },
+      ],
+    }).exec();
+
+    let fieldVisit: any;
+    if (existingFieldVisit) {
+      existingFieldVisit.sourceLeadVisitId = visit._id;
+      existingFieldVisit.status = status;
+      existingFieldVisit.scheduledDate = scheduledDate;
+      if (scheduledTime) existingFieldVisit.scheduledTime = scheduledTime;
+      existingFieldVisit.checkInTime = validCheckIn;
+      if (status === 'COMPLETED') {
+        existingFieldVisit.checkOutTime = input.checkOutAt ? new Date(input.checkOutAt) : new Date();
+        existingFieldVisit.completedAt = new Date();
+      }
+      if (input.notes) existingFieldVisit.notes = input.notes;
+      if (input.outcome) existingFieldVisit.outcome = input.outcome;
+      if (input.nextAction) existingFieldVisit.nextAction = input.nextAction;
+      if (input.nextFollowUpAt) {
+        existingFieldVisit.followUpDate = input.nextFollowUpAt.slice(0, 10);
+        existingFieldVisit.nextActionDueAt = new Date(input.nextFollowUpAt);
+        existingFieldVisit.nextActionType = 'FOLLOW_UP_CALL';
+        existingFieldVisit.nextActionStatus = 'PENDING';
+      }
+      if (actionPlans.length > 0) {
+        for (const ap of actionPlans) {
+          (existingFieldVisit.actionPlans as any).push(ap);
+        }
+      }
+      existingFieldVisit.reminder1hSent = false;
+      existingFieldVisit.reminder30mSent = false;
+      await existingFieldVisit.save();
+      fieldVisit = existingFieldVisit;
+    } else {
+      let attempts = 0;
+      while (attempts < 3) {
+        try {
+          const visitId = await this.getNextFieldVisitCode();
+          fieldVisit = await FieldVisitModel.create({
+            visitId,
+            leadId: lead._id,
+            sourceLeadVisitId: visit._id,
+            clientName,
+            clientCompany,
+            clientPhone,
+            clientAddress,
+            executiveId: new Types.ObjectId(userId),
+            teamId,
+            managerId,
+            scheduledDate,
+            scheduledTime,
+            status,
+            purpose: input.purpose || 'Client Visit',
+            notes: input.notes || '',
+            outcome: input.outcome || '',
+            nextAction: input.nextAction || '',
+            followUpDate: input.nextFollowUpAt ? input.nextFollowUpAt.slice(0, 10) : null,
+            nextActionType: input.nextFollowUpAt ? 'FOLLOW_UP_CALL' : null,
+            nextActionDueAt: input.nextFollowUpAt ? new Date(input.nextFollowUpAt) : null,
+            nextActionPriority: 'MEDIUM',
+            nextActionStatus: input.nextFollowUpAt ? 'PENDING' : null,
+            visitAddress: clientAddress,
+            checkInTime: validCheckIn,
+            checkOutTime: status === 'COMPLETED' ? (input.checkOutAt ? new Date(input.checkOutAt) : new Date()) : null,
+            completedAt: status === 'COMPLETED' ? new Date() : null,
+            createdBy: new Types.ObjectId(userId),
+            reminder1hSent: false,
+            reminder30mSent: false,
+            actionPlans,
+          });
+          break;
+        } catch (err: any) {
+          if (err?.code === 11000 && attempts < 2) {
+            attempts++;
+            continue;
+          }
+          throw err;
+        }
+      }
+    }
+
+    try {
+      const { NotificationService } = await import('../notifications/notification.service.js');
+      const notifService = new NotificationService();
+      void notifService.processReminders();
+    } catch {
+      // non-blocking
+    }
+
+    try {
+      await ActivityLogModel.create({
+        visitId: fieldVisit._id,
+        action: status === 'COMPLETED' ? 'COMPLETED' : 'CREATED',
+        performedBy: new Types.ObjectId(userId),
+        performedByRole: role || 'MEMBER',
+        targetUserId: new Types.ObjectId(userId),
+        newValue: status,
+        notes: input.notes || input.purpose || 'Visit recorded from Saved Leads',
+        visitDate: scheduledDate,
+      });
+    } catch {
+      // non-blocking
+    }
+  }
+
+  private async syncLeadFollowUpToFieldVisit(
+    userId: string,
+    role: string,
+    lead: any,
+    followUp: any,
+    input: CreateLeadFollowUpRequest,
+  ): Promise<void> {
+    const assignedToUserId =
+      input.assignedToUserId && Types.ObjectId.isValid(input.assignedToUserId)
+        ? input.assignedToUserId
+        : (lead.assignedToUserId?.toString() ?? userId);
+
+    const dueDate = new Date(input.dueAt);
+    const scheduledDate = !isNaN(dueDate.getTime())
+      ? dueDate.toISOString().slice(0, 10)
+      : new Date().toISOString().slice(0, 10);
+    const scheduledTime = !isNaN(dueDate.getTime())
+      ? `${String(dueDate.getHours()).padStart(2, '0')}:${String(dueDate.getMinutes()).padStart(2, '0')}`
+      : null;
+
+    const execUser = await UserModel.findById(assignedToUserId).lean().exec();
+    const teamId = execUser?.teamId ? new Types.ObjectId(execUser.teamId.toString()) : null;
+    const managerId = execUser?.managerId ? new Types.ObjectId(execUser.managerId.toString()) : null;
+
+    const snapshot = ((lead as any).businessSnapshot || (lead as any).business || {}) as Record<string, any>;
+    const clientName = snapshot.name || 'Client';
+    const clientCompany = snapshot.name || 'Company';
+    const clientPhone = snapshot.phone || null;
+    const clientAddress = snapshot.address?.fullAddress || null;
+
+    const priority = input.priority || lead.priority || 'MEDIUM';
+
+    const existingFieldVisit = await FieldVisitModel.findOne({
+      status: mongoose.trusted({ $nin: ['CANCELLED'] }),
+      $or: [
+        { sourceLeadFollowUpId: followUp._id },
+        {
+          leadId: lead._id,
+          scheduledDate,
+          sourceLeadVisitId: null,
+          sourceLeadFollowUpId: null,
+          status: mongoose.trusted({ $in: ['SCHEDULED', 'PENDING'] }),
+        },
+      ],
+    }).exec();
+
+    let fieldVisit: any;
+    if (existingFieldVisit) {
+      existingFieldVisit.sourceLeadFollowUpId = followUp._id;
+      existingFieldVisit.scheduledDate = scheduledDate;
+      if (scheduledTime) existingFieldVisit.scheduledTime = scheduledTime;
+      if (input.reason) {
+        existingFieldVisit.nextAction = input.reason;
+        existingFieldVisit.purpose = `Follow-up: ${input.reason}`;
+      }
+      existingFieldVisit.nextActionDueAt = dueDate;
+      existingFieldVisit.nextActionPriority = priority;
+      existingFieldVisit.nextActionStatus = 'PENDING';
+      existingFieldVisit.nextActionType = 'FOLLOW_UP_CALL';
+      (existingFieldVisit.actionPlans as any).push({
+        id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        actionType: 'FOLLOW_UP_CALL',
+        title: input.reason || 'Follow-up with client',
+        dueAt: dueDate.toISOString(),
+        priority,
+        status: 'PENDING',
+        notes: input.reason || '',
+        assignedToUserId: new Types.ObjectId(assignedToUserId.toString()),
+        assignedToUserName: execUser?.displayName ?? 'Executive',
+      });
+      existingFieldVisit.reminder1hSent = false;
+      existingFieldVisit.reminder30mSent = false;
+      await existingFieldVisit.save();
+      fieldVisit = existingFieldVisit;
+    } else {
+      let attempts = 0;
+      while (attempts < 3) {
+        try {
+          const visitId = await this.getNextFieldVisitCode();
+          fieldVisit = await FieldVisitModel.create({
+            visitId,
+            leadId: lead._id,
+            sourceLeadFollowUpId: followUp._id,
+            clientName,
+            clientCompany,
+            clientPhone,
+            clientAddress,
+            executiveId: new Types.ObjectId(assignedToUserId.toString()),
+            teamId,
+            managerId,
+            scheduledDate,
+            scheduledTime,
+            status: 'SCHEDULED',
+            purpose: input.reason ? `Follow-up: ${input.reason}` : 'Client Follow-up Meeting',
+            notes: input.reason || 'Follow-up scheduled from Saved Leads',
+            nextAction: input.reason || 'Client Follow-up',
+            nextActionDueAt: dueDate,
+            nextActionPriority: priority,
+            nextActionStatus: 'PENDING',
+            nextActionType: 'FOLLOW_UP_CALL',
+            visitAddress: clientAddress,
+            createdBy: new Types.ObjectId(userId),
+            reminder1hSent: false,
+            reminder30mSent: false,
+            actionPlans: [
+              {
+                id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                actionType: 'FOLLOW_UP_CALL',
+                title: input.reason || 'Follow-up with client',
+                dueAt: dueDate.toISOString(),
+                priority,
+                status: 'PENDING',
+                notes: input.reason || '',
+                assignedToUserId: new Types.ObjectId(assignedToUserId.toString()),
+                assignedToUserName: execUser?.displayName ?? 'Executive',
+              },
+            ],
+          });
+          break;
+        } catch (err: any) {
+          if (err?.code === 11000 && attempts < 2) {
+            attempts++;
+            continue;
+          }
+          throw err;
+        }
+      }
+    }
+
+    try {
+      await ActivityLogModel.create({
+        visitId: fieldVisit._id,
+        action: 'CREATED',
+        performedBy: new Types.ObjectId(userId),
+        performedByRole: role || 'MEMBER',
+        targetUserId: new Types.ObjectId(assignedToUserId.toString()),
+        newValue: 'SCHEDULED',
+        notes: input.reason || 'Follow-up scheduled from Saved Leads',
+        visitDate: scheduledDate,
+      });
+    } catch {
+      // non-blocking
+    }
+
+    try {
+      const { NotificationService } = await import('../notifications/notification.service.js');
+      const notifService = new NotificationService();
+      void notifService.processReminders();
+    } catch {
+      // non-blocking
+    }
+  }
+
+  private async syncUpdateFollowUpToFieldVisit(
+    followUp: any,
+    input: UpdateLeadFollowUpRequest,
+  ): Promise<void> {
+    const updateSet: Record<string, unknown> = {};
+    if (input.dueAt) {
+      const dueDate = new Date(input.dueAt);
+      if (!isNaN(dueDate.getTime())) {
+        updateSet.scheduledDate = dueDate.toISOString().slice(0, 10);
+        updateSet.scheduledTime = `${String(dueDate.getHours()).padStart(2, '0')}:${String(dueDate.getMinutes()).padStart(2, '0')}`;
+        updateSet.nextActionDueAt = dueDate;
+      }
+    }
+    if (input.reason) {
+      updateSet.purpose = `Follow-up: ${input.reason}`;
+      updateSet.notes = input.reason;
+      updateSet.nextAction = input.reason;
+    }
+    if (input.priority) {
+      updateSet.nextActionPriority = input.priority;
+    }
+    if (input.status === 'COMPLETED') {
+      updateSet.status = 'COMPLETED';
+      updateSet.completedAt = new Date();
+      updateSet.nextActionStatus = 'COMPLETED';
+    } else if (input.status === 'CANCELLED') {
+      updateSet.status = 'CANCELLED';
+      updateSet.nextActionStatus = 'CANCELLED';
+    } else if (input.status === 'PENDING') {
+      updateSet.status = 'SCHEDULED';
+      updateSet.nextActionStatus = 'PENDING';
+    }
+    if (input.assignedToUserId && Types.ObjectId.isValid(input.assignedToUserId)) {
+      updateSet.executiveId = new Types.ObjectId(input.assignedToUserId);
+      const user = await UserModel.findById(input.assignedToUserId).lean().exec();
+      if (user?.teamId) updateSet.teamId = new Types.ObjectId(user.teamId.toString());
+      if (user?.managerId) updateSet.managerId = new Types.ObjectId(user.managerId.toString());
+    }
+
+    if (Object.keys(updateSet).length > 0) {
+      await FieldVisitModel.updateMany(
+        { sourceLeadFollowUpId: followUp._id },
+        { $set: updateSet },
+      ).exec();
+    }
+  }
+
+  public async syncMissingFieldVisits(): Promise<void> {
+    try {
+      // 1. Sync LeadVisits without matching FieldVisit
+      const leadVisits = await LeadVisitModel.find().lean().exec();
+      for (const lv of leadVisits) {
+        const exists = await FieldVisitModel.exists({ sourceLeadVisitId: lv._id });
+        if (!exists) {
+          const lead = await SavedLeadModel.findById(lv.leadId).lean().exec();
+          if (lead) {
+            const execUser = await UserModel.findById(lv.executiveUserId).lean().exec();
+            let scheduledDate = new Date().toISOString().slice(0, 10);
+            let scheduledTime: string | null = null;
+            if (lv.visitDate) {
+              if (lv.visitDate.includes('T')) {
+                const p = lv.visitDate.split('T');
+                if (p[0]) scheduledDate = p[0];
+                const t = p[1] ? p[1].slice(0, 5) : '';
+                if (/^\d{2}:\d{2}$/.test(t)) scheduledTime = t;
+              } else if (/^\d{4}-\d{2}-\d{2}$/.test(lv.visitDate)) {
+                scheduledDate = lv.visitDate;
+              }
+            }
+            const snapshot = ((lead as any).businessSnapshot || {}) as Record<string, any>;
+            const visitId = await this.getNextFieldVisitCode();
+            const validCheckIn = lv.checkInAt
+              ? new Date(lv.checkInAt)
+              : lv.visitDate
+                ? new Date(lv.visitDate)
+                : lv.createdAt;
+            await FieldVisitModel.create({
+              visitId,
+              leadId: lead._id,
+              sourceLeadVisitId: lv._id,
+              clientName: snapshot.name || 'Client',
+              clientCompany: snapshot.name || 'Company',
+              clientPhone: snapshot.phone || null,
+              clientAddress: lv.address || snapshot.address?.fullAddress || null,
+              executiveId: lv.executiveUserId,
+              teamId: execUser?.teamId ?? null,
+              managerId: execUser?.managerId ?? null,
+              scheduledDate,
+              scheduledTime,
+              status: 'COMPLETED',
+              purpose: lv.purpose || 'Client Visit',
+              notes: lv.notes || '',
+              outcome: lv.outcome || '',
+              nextAction: lv.nextAction || '',
+              followUpDate: lv.nextFollowUpAt ? lv.nextFollowUpAt.toISOString().slice(0, 10) : null,
+              visitAddress: lv.address || snapshot.address?.fullAddress || null,
+              checkInTime: validCheckIn,
+              checkOutTime: lv.checkOutAt ?? lv.createdAt,
+              completedAt: lv.checkOutAt ?? lv.createdAt,
+              createdBy: lv.executiveUserId,
+              reminder1hSent: false,
+              reminder30mSent: false,
+            });
+          }
+        }
+      }
+
+      // 2. Sync LeadFollowUps without matching FieldVisit
+      const followUps = await LeadFollowUpModel.find().lean().exec();
+      for (const fu of followUps) {
+        const exists = await FieldVisitModel.exists({ sourceLeadFollowUpId: fu._id });
+        if (!exists) {
+          const lead = await SavedLeadModel.findById(fu.leadId).lean().exec();
+          if (lead) {
+            const execUser = await UserModel.findById(fu.assignedToUserId).lean().exec();
+            const dueDate = fu.dueAt ? new Date(fu.dueAt) : new Date();
+            const scheduledDate = !isNaN(dueDate.getTime()) ? dueDate.toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
+            const scheduledTime = !isNaN(dueDate.getTime())
+              ? `${String(dueDate.getHours()).padStart(2, '0')}:${String(dueDate.getMinutes()).padStart(2, '0')}`
+              : null;
+            const snapshot = ((lead as any).businessSnapshot || {}) as Record<string, any>;
+            const visitId = await this.getNextFieldVisitCode();
+            const isCompleted = fu.status === 'COMPLETED';
+            const isCancelled = fu.status === 'CANCELLED';
+            const status = isCompleted ? 'COMPLETED' : isCancelled ? 'CANCELLED' : 'SCHEDULED';
+            await FieldVisitModel.create({
+              visitId,
+              leadId: lead._id,
+              sourceLeadFollowUpId: fu._id,
+              clientName: snapshot.name || 'Client',
+              clientCompany: snapshot.name || 'Company',
+              clientPhone: snapshot.phone || null,
+              clientAddress: snapshot.address?.fullAddress || null,
+              executiveId: fu.assignedToUserId,
+              teamId: execUser?.teamId ?? null,
+              managerId: execUser?.managerId ?? null,
+              scheduledDate,
+              scheduledTime,
+              status,
+              purpose: fu.reason ? `Follow-up: ${fu.reason}` : 'Client Follow-up Meeting',
+              notes: fu.reason || '',
+              nextAction: fu.reason || 'Client Follow-up',
+              nextActionDueAt: dueDate,
+              nextActionPriority: fu.priority || 'MEDIUM',
+              nextActionStatus: fu.status,
+              visitAddress: snapshot.address?.fullAddress || null,
+              completedAt: isCompleted ? fu.completedAt || new Date() : null,
+              createdBy: fu.assignedToUserId,
+              reminder1hSent: false,
+              reminder30mSent: false,
+            });
+          }
+        }
+      }
+    } catch (syncErr) {
+      console.warn('syncMissingFieldVisits non-blocking error:', syncErr);
+    }
   }
 
   public async listWorkAssignments(
@@ -1854,14 +2451,6 @@ export class LeadService {
     const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
 
     try {
-      const followUpScope =
-        role === 'ADMIN'
-          ? {}
-          : role === 'LEAD_EXECUTIVE_MANAGER'
-            ? (teamUserIds.length > 0 ? { assignedToUserId: { $in: teamUserIds } } : {})
-            : validUserId
-              ? { assignedToUserId: validUserId }
-              : {};
 
       const [
         totalLeads,

@@ -723,7 +723,15 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
                     )}
                     <div className="flex items-center justify-between border-t border-white/5 pt-2 text-[11px] text-slate-500">
                       <span>Executive: {v.executiveName}</span>
-                      <span>{v.visitDate}</span>
+                      <span className="flex items-center gap-1 text-slate-400">
+                        <Clock className="h-3 w-3 text-emerald-400" />
+                        {v.visitDate && v.visitDate.includes('T')
+                          ? new Date(v.visitDate).toLocaleString([], {
+                              dateStyle: 'medium',
+                              timeStyle: 'short',
+                            })
+                          : v.visitDate || 'Recorded'}
+                      </span>
                     </div>
                   </div>
                 ))}
@@ -791,6 +799,9 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
                                   await completeLeadFollowUp(f.id);
                                   void followUpsQuery.refetch();
                                   void leadQuery.refetch();
+                                  void queryClient.invalidateQueries({ queryKey: ['field-visits'] });
+                                  void queryClient.invalidateQueries({ queryKey: ['field-visit-date-stats'] });
+                                  void queryClient.invalidateQueries({ queryKey: ['field-visit-month-summary'] });
                                   toast.success('Completed', 'Follow-up marked as completed.');
                                 } catch (err) {
                                   toast.error(
@@ -1023,6 +1034,10 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
             void queryClient.invalidateQueries({ queryKey: ['saved-leads'] });
             void queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
             void queryClient.invalidateQueries({ queryKey: ['saved-leads-dashboard'] });
+            void queryClient.invalidateQueries({ queryKey: ['field-visits'] });
+            void queryClient.invalidateQueries({ queryKey: ['field-visit-date-stats'] });
+            void queryClient.invalidateQueries({ queryKey: ['field-visit-month-summary'] });
+            void queryClient.invalidateQueries({ queryKey: ['field-ops-activity-logs'] });
             toast.success('Activity Logged', 'The executive activity has been recorded.');
           }}
         />
@@ -1039,6 +1054,10 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
             void queryClient.invalidateQueries({ queryKey: ['saved-leads'] });
             void queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
             void queryClient.invalidateQueries({ queryKey: ['saved-leads-dashboard'] });
+            void queryClient.invalidateQueries({ queryKey: ['field-visits'] });
+            void queryClient.invalidateQueries({ queryKey: ['field-visit-date-stats'] });
+            void queryClient.invalidateQueries({ queryKey: ['field-visit-month-summary'] });
+            void queryClient.invalidateQueries({ queryKey: ['field-ops-activity-logs'] });
             toast.success('Visit Recorded', 'The field visit details have been saved.');
           }}
         />
@@ -1059,6 +1078,10 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
             void queryClient.invalidateQueries({ queryKey: ['saved-leads'] });
             void queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
             void queryClient.invalidateQueries({ queryKey: ['saved-leads-dashboard'] });
+            void queryClient.invalidateQueries({ queryKey: ['field-visits'] });
+            void queryClient.invalidateQueries({ queryKey: ['field-visit-date-stats'] });
+            void queryClient.invalidateQueries({ queryKey: ['field-visit-month-summary'] });
+            void queryClient.invalidateQueries({ queryKey: ['field-ops-activity-logs'] });
             toast.success('Follow-up Saved', 'The follow-up schedule has been updated.');
           }}
         />
