@@ -262,7 +262,7 @@ describe('AI Business Intelligence HTTP Endpoints', () => {
 
     // Fetch authenticated user ID to attach lead
     const meRes = await agent.get('/api/v1/auth/me').expect(200);
-    const userId = (meRes.body as any).user.id;
+    const userId = (meRes.body).user.id;
     leadService.addLead(userId, sampleLead);
 
     const csrfToken = await csrf(agent);
@@ -360,7 +360,7 @@ describe('AI Business Intelligence HTTP Endpoints', () => {
     await registerUser(agent, 'alias-user@leadsphere.app');
 
     const meRes = await agent.get('/api/v1/auth/me').expect(200);
-    const userId = (meRes.body as any).user.id;
+    const userId = (meRes.body).user.id;
     leadService.addLead(userId, sampleLead);
 
     const csrfToken = await csrf(agent);
@@ -513,7 +513,7 @@ describe('AI Business Intelligence HTTP Endpoints', () => {
     await registerUser(agent, 'noweb-user@leadsphere.app');
 
     const meRes = await agent.get('/api/v1/auth/me').expect(200);
-    const userId = (meRes.body as any).user.id;
+    const userId = (meRes.body).user.id;
     leadService.addLead(userId, noWebLead);
 
     const csrfToken = await csrf(agent);

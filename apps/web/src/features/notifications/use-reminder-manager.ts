@@ -37,10 +37,14 @@ function saveAlertedId(id: string): void {
     const serialized = JSON.stringify(Array.from(set).slice(-100));
     try {
       localStorage.setItem(ALERTED_STORAGE_KEY, serialized);
-    } catch {}
+    } catch {
+      // Ignored: storage quota or private mode restriction
+    }
     try {
       sessionStorage.setItem(ALERTED_STORAGE_KEY, serialized);
-    } catch {}
+    } catch {
+      // Ignored: storage quota or private mode restriction
+    }
   } catch {
     // Non-blocking
   }

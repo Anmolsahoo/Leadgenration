@@ -276,7 +276,7 @@ describe('AI Strategic Growth Intelligence HTTP Endpoints (Day 4)', () => {
     await registerUser(agent, 'director@omnitech.com');
 
     const meRes = await agent.get('/api/v1/auth/me').expect(200);
-    const userId = (meRes.body as any).user.id;
+    const userId = (meRes.body).user.id;
     leadService.addLead(userId, sampleLead);
 
     const csrfToken = await csrf(agent);
@@ -338,7 +338,7 @@ describe('AI Strategic Growth Intelligence HTTP Endpoints (Day 4)', () => {
     await registerUser(agent, 'viewer@omnitech.com');
 
     const meRes = await agent.get('/api/v1/auth/me').expect(200);
-    const userId = (meRes.body as any).user.id;
+    const userId = (meRes.body).user.id;
     leadService.addLead(userId, sampleLead);
 
     const res = await agent.get(`/api/v1/leads/${sampleLead.id}/ai-strategy`);

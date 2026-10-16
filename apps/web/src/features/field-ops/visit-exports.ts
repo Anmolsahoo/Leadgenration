@@ -382,7 +382,7 @@ export async function exportSingleVisitToPdf(visit: FieldVisit): Promise<void> {
   });
 
   // Load Requirements (if any)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+   
   let lastY = (doc as any).lastAutoTable?.finalY || 140;
   if (visit.loadRequirements && visit.loadRequirements.length > 0) {
     if (lastY > 220) {
@@ -414,7 +414,7 @@ export async function exportSingleVisitToPdf(visit: FieldVisit): Promise<void> {
       styles: { fontSize: 8, cellPadding: 2.5 },
       headStyles: { fillColor: [16, 185, 129], textColor: [255, 255, 255], fontStyle: 'bold' },
     });
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+     
     lastY = (doc as any).lastAutoTable?.finalY || lastY + 30;
   }
 

@@ -501,12 +501,12 @@ export class FieldOpsService {
           const existingScore = statusScore[matchedExisting.status] ?? 0;
 
           if (currentScore > existingScore) {
-            idsToRemove.push(matchedExisting._id as Types.ObjectId);
+            idsToRemove.push(matchedExisting._id);
             for (const k of keys) {
               seenMap.set(k, v);
             }
           } else {
-            idsToRemove.push(v._id as Types.ObjectId);
+            idsToRemove.push(v._id);
           }
         }
       }
@@ -1538,7 +1538,7 @@ export class FieldOpsService {
       completionNotes: input.summary,
       outcome: input.outcome,
       clientFeedback: input.clientFeedback ?? doc.clientFeedback ?? '',
-      nextAction: input.nextAction ?? (initialActionPlan ? (initialActionPlan.title as string) : ''),
+      nextAction: input.nextAction ?? (initialActionPlan ? (initialActionPlan.title) : ''),
       followUpDate: input.followUpDate ?? (actionDue ?? null),
       ...(input.notes ? { notes: input.notes } : {}),
     };
@@ -1861,7 +1861,7 @@ export class FieldOpsService {
       createdAt: new Date(),
     };
 
-    doc.actionPlans.push(newAction as any);
+    doc.actionPlans.push(newAction);
     doc.nextActionType = newAction.actionType;
     doc.nextActionDueAt = new Date(newAction.dueAt);
     doc.nextActionPriority = newAction.priority;
@@ -2031,7 +2031,7 @@ export class FieldOpsService {
       createdAt: new Date(),
     };
 
-    doc.actionPlans.push(newAction as any);
+    doc.actionPlans.push(newAction);
     doc.nextActionType = newAction.actionType;
     doc.nextActionDueAt = new Date(newAction.dueAt);
     doc.nextActionPriority = newAction.priority;
@@ -2243,7 +2243,7 @@ export class FieldOpsService {
         const exists = await FieldVisitModel.exists({ visitId });
         if (!exists) {
           const user = await UserModel.findById(att.userId).lean();
-          await this.syncAttendanceToFieldVisit(att as unknown as AttendanceDoc, user);
+          await this.syncAttendanceToFieldVisit(att, user);
         }
       }
     } catch {
@@ -3038,7 +3038,7 @@ export class FieldOpsService {
     if (!doc) {
       return null;
     }
-    return serializeAttendance(doc as unknown as AttendanceDoc);
+    return serializeAttendance(doc);
   }
 
   private async syncAttendanceToFieldVisit(
@@ -3117,7 +3117,7 @@ export class FieldOpsService {
       status: 'CHECKED_IN',
     });
     if (existing) {
-      return serializeAttendance(existing as unknown as AttendanceDoc);
+      return serializeAttendance(existing);
     }
 
     const now = new Date();
@@ -3133,12 +3133,12 @@ export class FieldOpsService {
     });
 
     try {
-      await this.syncAttendanceToFieldVisit(created as unknown as AttendanceDoc, user);
+      await this.syncAttendanceToFieldVisit(created, user);
     } catch {
       // Non-blocking sync
     }
 
-    return serializeAttendance(created as unknown as AttendanceDoc);
+    return serializeAttendance(created);
   }
 
   public async checkOutAttendance(userId: string, notes?: string): Promise<AttendanceRecord> {
@@ -3167,12 +3167,12 @@ export class FieldOpsService {
 
     try {
       const user = await UserModel.findById(userId).lean();
-      await this.syncAttendanceToFieldVisit(existing as unknown as AttendanceDoc, user);
+      await this.syncAttendanceToFieldVisit(existing, user);
     } catch {
       // Non-blocking sync
     }
 
-    return serializeAttendance(existing as unknown as AttendanceDoc);
+    return serializeAttendance(existing);
   }
 
   public async getAttendanceHistory(

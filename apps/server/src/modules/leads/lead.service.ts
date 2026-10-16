@@ -976,7 +976,7 @@ export class LeadService {
       userId,
       userName: user?.displayName ?? 'User',
       userEmail: user?.email ?? '',
-      activityType: activity.activityType as LeadActivity['activityType'],
+      activityType: activity.activityType,
       title: activity.title,
       description: activity.description,
       outcome: activity.outcome ?? null,
@@ -1722,7 +1722,7 @@ export class LeadService {
     const teamId = execUser?.teamId ? new Types.ObjectId(execUser.teamId.toString()) : null;
     const managerId = execUser?.managerId ? new Types.ObjectId(execUser.managerId.toString()) : null;
 
-    const snapshot = ((lead as any).businessSnapshot || (lead as any).business || {}) as Record<string, any>;
+    const snapshot = ((lead).businessSnapshot || (lead).business || {}) as Record<string, any>;
     const clientName = snapshot.name || 'Client';
     const clientCompany = snapshot.name || 'Company';
     const clientPhone = snapshot.phone || null;
@@ -1890,7 +1890,7 @@ export class LeadService {
     const teamId = execUser?.teamId ? new Types.ObjectId(execUser.teamId.toString()) : null;
     const managerId = execUser?.managerId ? new Types.ObjectId(execUser.managerId.toString()) : null;
 
-    const snapshot = ((lead as any).businessSnapshot || (lead as any).business || {}) as Record<string, any>;
+    const snapshot = ((lead).businessSnapshot || (lead).business || {}) as Record<string, any>;
     const clientName = snapshot.name || 'Client';
     const clientCompany = snapshot.name || 'Company';
     const clientPhone = snapshot.phone || null;

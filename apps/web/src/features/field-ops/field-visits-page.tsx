@@ -374,7 +374,7 @@ export function FieldVisitsPage() {
   // Action Plan Summary Metrics
   const actionPlanMetrics = useMemo(() => {
     const todayStr = new Date().toISOString().slice(0, 10);
-    let total = allActionPlans.length;
+    const total = allActionPlans.length;
     let pending = 0;
     let todayCount = 0;
     let completed = 0;
@@ -814,7 +814,7 @@ export function FieldVisitsPage() {
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              setSelectedLeadIdForDrawer(v.leadId!);
+                              setSelectedLeadIdForDrawer(v.leadId);
                             }}
                             className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-sky-300 border border-sky-500/30 hover:bg-sky-500/25"
                           >
@@ -992,7 +992,7 @@ export function FieldVisitsPage() {
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                setSelectedLeadIdForDrawer(v.leadId!);
+                                setSelectedLeadIdForDrawer(v.leadId);
                               }}
                               className="inline-flex items-center gap-1 rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-sky-300 border border-sky-500/30 hover:bg-sky-500/25 hover:text-white transition cursor-pointer"
                               title="Open full Saved Lead profile in CRM"
@@ -1290,7 +1290,7 @@ export function FieldVisitsPage() {
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                setSelectedLeadIdForDrawer(visit.leadId!);
+                                setSelectedLeadIdForDrawer(visit.leadId);
                               }}
                               className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-sky-300 border border-sky-500/30 hover:bg-sky-500/25"
                             >
@@ -1442,7 +1442,7 @@ export function FieldVisitsPage() {
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  setSelectedLeadIdForDrawer(visit.leadId!);
+                                  setSelectedLeadIdForDrawer(visit.leadId);
                                 }}
                                 className="inline-flex items-center gap-1 rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-sky-300 border border-sky-500/30 hover:bg-sky-500/25 hover:text-white transition"
                                 title="Open CRM Lead"

@@ -525,7 +525,7 @@ export async function exportAuditPdf({
   doc.text(posLines, margin + 2, 57);
 
   // 12-Week Phased Implementation Roadmap
-  let roadmapY = 57 + posLines.length * 4.5 + 4;
+  const roadmapY = 57 + posLines.length * 4.5 + 4;
 
   const rawPhases = strategyRecord?.implementationRoadmap || [];
   const phase1 = rawPhases[0] || {

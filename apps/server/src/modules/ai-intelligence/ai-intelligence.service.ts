@@ -175,7 +175,7 @@ export class AiIntelligenceService {
       businessInformation: auditDoc.businessInformation as AiAuditBusinessInfo,
       websiteResearch: auditDoc.websiteResearch as WebsiteResearchResult,
       auditResult: auditDoc.auditResult ? (auditDoc.auditResult as AiAuditAnalysisResult) : undefined,
-      status: auditDoc.status as any,
+      status: auditDoc.status,
       createdAt: (auditDoc as any).createdAt ? (auditDoc as any).createdAt.toISOString() : new Date().toISOString(),
       updatedAt: (auditDoc as any).updatedAt ? (auditDoc as any).updatedAt.toISOString() : undefined,
     };
@@ -213,7 +213,7 @@ export class AiIntelligenceService {
       businessInformation: auditDoc.businessInformation as AiAuditBusinessInfo,
       websiteResearch: auditDoc.websiteResearch as WebsiteResearchResult,
       auditResult: auditDoc.auditResult ? (auditDoc.auditResult as AiAuditAnalysisResult) : undefined,
-      status: auditDoc.status as any,
+      status: auditDoc.status,
       createdAt: (auditDoc as any).createdAt ? (auditDoc as any).createdAt.toISOString() : new Date().toISOString(),
       updatedAt: (auditDoc as any).updatedAt ? (auditDoc as any).updatedAt.toISOString() : undefined,
     };

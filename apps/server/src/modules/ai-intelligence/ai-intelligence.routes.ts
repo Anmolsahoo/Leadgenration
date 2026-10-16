@@ -11,7 +11,7 @@ import { requireCsrf } from '../auth/csrf.middleware.js';
 import type { LeadOperations } from '../leads/lead.routes.js';
 import { AiIntelligenceService } from './ai-intelligence.service.js';
 import type { AiProvider } from './providers/ai-provider.interface.js';
-import { WebsiteResearchService } from './research/website-research.service.js';
+import type { WebsiteResearchService } from './research/website-research.service.js';
 
 const leadIdParamSchema = z.string().min(1).max(100);
 

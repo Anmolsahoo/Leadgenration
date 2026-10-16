@@ -126,9 +126,9 @@ export function NotificationBell() {
     void markReadMutation.mutateAsync(item.id);
     setIsOpen(false);
     if (item.type.startsWith('VISIT_')) {
-      navigate('/field-ops');
+      void navigate('/field-ops');
     } else {
-      navigate('/leads');
+      void navigate('/leads');
     }
   };
 

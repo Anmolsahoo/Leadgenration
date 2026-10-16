@@ -457,7 +457,7 @@ export function VisitDetailsPage({ visitIdOverride, isDrawer, onClose }: VisitDe
     if (onClose) {
       onClose();
     } else {
-      navigate('/field-ops/visits');
+      void navigate('/field-ops/visits');
     }
   };
 
@@ -642,7 +642,7 @@ export function VisitDetailsPage({ visitIdOverride, isDrawer, onClose }: VisitDe
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => setSelectedLeadIdForDrawer(visit.leadId!)}
+                onClick={() => setSelectedLeadIdForDrawer(visit.leadId)}
                 className="h-7 text-xs border-sky-500/40 bg-sky-500/10 text-sky-300 hover:bg-sky-500/25 hover:text-sky-100 gap-1.5 rounded-lg shadow-sm"
               >
                 <ExternalLink className="h-3 w-3" />

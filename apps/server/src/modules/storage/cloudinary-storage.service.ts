@@ -138,7 +138,7 @@ export class CloudinaryStorageService {
           },
           (error, result: UploadApiResponse | undefined) => {
             if (error || !result) {
-              reject(error ?? new Error('Cloudinary upload stream failed'));
+              reject(error instanceof Error ? error : new Error(error?.message || 'Cloudinary upload stream failed'));
             } else {
               resolve({
                 storageKey: result.public_id,

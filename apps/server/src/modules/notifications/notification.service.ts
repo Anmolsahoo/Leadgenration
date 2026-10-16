@@ -139,7 +139,7 @@ export class NotificationService {
     const notifications: NotificationItem[] = docs.map((doc) => ({
       id: doc._id.toString(),
       userId: doc.userId.toString(),
-      type: doc.type as NotificationType,
+      type: doc.type,
       title: doc.title,
       body: doc.body,
       clientName: doc.clientName ?? null,
