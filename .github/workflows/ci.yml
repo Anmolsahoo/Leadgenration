@@ -13,6 +13,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
+    env:
+      NODE_ENV: test
+      BUSINESS_DATA_PROVIDER: osm
+      GOOGLE_MAPS_SERVER_API_KEY: test-google-maps-api-key
+      JWT_ACCESS_SECRET: test-access-secret-that-is-longer-than-32-characters
+      JWT_REFRESH_SECRET: test-refresh-secret-that-is-longer-than-32-characters
+      MONGODB_URI: mongodb://localhost:27017/leadsphere_test
+      REDIS_URL: redis://localhost:6379
+
     steps:
       - name: Check out repository
         uses: actions/checkout@v4

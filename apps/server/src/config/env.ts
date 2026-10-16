@@ -31,7 +31,7 @@ const environmentSchema = z
       .min(32, 'JWT_REFRESH_SECRET must contain at least 32 characters'),
     JWT_ACCESS_TTL: z.string().default('15m'),
     JWT_REFRESH_TTL_DAYS: z.coerce.number().int().positive().default(30),
-    BUSINESS_DATA_PROVIDER: z.enum(['osm', 'google']).default('google'),
+    BUSINESS_DATA_PROVIDER: z.enum(['osm', 'google']).default('osm'),
     NOMINATIM_BASE_URL: z.string().url().default('https://nominatim.openstreetmap.org'),
     OVERPASS_API_URL: z.string().url().default('https://overpass.openstreetmap.fr/api/interpreter'),
     OVERPASS_API_URLS: z
@@ -122,6 +122,7 @@ const environmentSchema = z
       });
     }
     if (
+      configuration.NODE_ENV !== 'test' &&
       configuration.BUSINESS_DATA_PROVIDER === 'google' &&
       !configuration.GOOGLE_MAPS_SERVER_API_KEY
     ) {
