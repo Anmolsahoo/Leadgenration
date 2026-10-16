@@ -6,6 +6,8 @@ LeadSphere is a MERN modular-monolith SaaS for finding and qualifying local B2B 
 
 The existing application now includes secure authentication, backend-controlled OSM location search, Leaflet maps, provider-based background business discovery, normalized results, distance and lead scoring, saved-lead CRM fields, and XLSX export. See [DEVELOPMENT_PLAN.md](./DEVELOPMENT_PLAN.md) for the longer product roadmap.
 
+📘 **Comprehensive Master Documentation**: Read [docs/PROJECT_DOCUMENTATION.md](./docs/PROJECT_DOCUMENTATION.md) for the complete end-to-end architecture, domain models, REST API reference, field operations, and production runbook.
+
 Authentication endpoint details are documented in [docs/API.md](./docs/API.md).
 
 For a beginner-friendly explanation of every account, credential, and connection, read [TOTAL_SETUP_GUIDE.md](./TOTAL_SETUP_GUIDE.md).

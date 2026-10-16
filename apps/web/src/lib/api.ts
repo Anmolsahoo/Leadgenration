@@ -79,6 +79,9 @@ import {
   type RescheduleActionPlanRequest,
   type UploadAttachmentRequest,
   type VisitAttachment,
+  type VisitAttachmentCategory,
+  type PresignAttachmentUploadRequest,
+  type PresignAttachmentUploadResponse,
   type CreateWorkAssignmentRequest,
   type UpdateWorkAssignmentRequest,
   type WorkAssignment,
@@ -87,6 +90,12 @@ import {
   attendanceRecordSchema,
   type CheckInRequest,
   type CheckOutRequest,
+  type StartAiAuditRequest,
+  type AiAuditRecord,
+  aiAuditRecordSchema,
+  type StartAiStrategyRequest,
+  type AiStrategyRecord,
+  aiStrategyRecordSchema,
 } from '@leadsphere/contracts';
 
 const apiOrigin = import.meta.env.VITE_API_URL ?? 'http://localhost:4100/api/v1';
@@ -141,10 +150,25 @@ export async function getCsrfToken(forceFresh = false): Promise<string> {
     if (csrfToken) return csrfToken;
   }
 
-  const response = await fetch(`${apiOrigin}/auth/csrf`, {
-    credentials: 'include',
-    cache: 'no-store',
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${apiOrigin}/auth/csrf`, {
+      credentials: 'include',
+      cache: 'no-store',
+    });
+  } catch {
+    const cookieToken = readCookieValue('ls_csrf');
+    if (cookieToken) {
+      csrfToken = cookieToken;
+      return csrfToken;
+    }
+    throw new ApiClientError(
+      503,
+      'SERVER_UNAVAILABLE',
+      'LeadSphere API server is currently starting up. Please wait 3-5 seconds and retry.',
+    );
+  }
+
   if (!response.ok) throw await parseError(response);
   const payload = csrfResponseSchema.parse(await response.json());
   csrfToken = payload.csrfToken;
@@ -162,7 +186,17 @@ async function refreshSession(): Promise<AuthResponse> {
     });
     csrfToken = undefined;
     if (!response.ok) throw await parseError(response);
-    return authResponseSchema.parse(await response.json());
+    const json: unknown = await response.json();
+    if (
+      typeof json === 'object' &&
+      json !== null &&
+      'token' in json &&
+      typeof (json as { token?: unknown }).token === 'string' &&
+      typeof localStorage !== 'undefined'
+    ) {
+      localStorage.setItem('leadsphere:access-token', (json as { token: string }).token);
+    }
+    return authResponseSchema.parse(json);
   })().finally(() => {
     refreshPromise = undefined;
   });
@@ -192,12 +226,22 @@ async function request(
   }
   if (init.body !== undefined) headers.set('content-type', 'application/json');
 
-  const response = await fetch(`${apiOrigin}${path}`, {
-    ...init,
-    headers,
-    credentials: 'include',
-    cache: 'no-store',
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${apiOrigin}${path}`, {
+      ...init,
+      headers,
+      credentials: 'include',
+      cache: 'no-store',
+    });
+  } catch (err: unknown) {
+    if (err instanceof ApiClientError) throw err;
+    throw new ApiClientError(
+      503,
+      'SERVER_UNAVAILABLE',
+      'LeadSphere API server is currently initializing or unreachable. Please wait a few seconds and try again.',
+    );
+  }
 
   if (response.status === 401 && options.refreshOnUnauthorized) {
     await refreshSession();
@@ -223,14 +267,18 @@ async function request(
   return response;
 }
 
-async function authMutation(path: string, body?: unknown): Promise<AuthResponse> {
+async function authMutation(
+  path: string,
+  body?: unknown,
+  options: { csrf?: boolean } = {},
+): Promise<AuthResponse> {
   const response = await request(
     path,
     {
       method: 'POST',
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     },
-    { csrf: false },
+    { csrf: options.csrf ?? false },
   );
   csrfToken = undefined;
   if (!response.ok) throw await parseError(response);
@@ -259,7 +307,7 @@ export async function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
 }
 
 export function register(input: RegisterRequest): Promise<AuthResponse> {
-  return authMutation('/auth/register', input);
+  return authMutation('/auth/register', input, { csrf: true });
 }
 
 export function login(input: LoginRequest): Promise<AuthResponse> {
@@ -267,22 +315,27 @@ export function login(input: LoginRequest): Promise<AuthResponse> {
 }
 
 export async function getAuthProviders(signal?: AbortSignal): Promise<{ google: boolean }> {
-  const response = await fetch(`${apiOrigin}/auth/providers`, {
-    credentials: 'include',
-    cache: 'no-store',
-    ...(signal ? { signal } : {}),
-  });
-  if (!response.ok) throw await parseError(response);
-  const payload: unknown = await response.json();
-  if (
-    typeof payload !== 'object' ||
-    payload === null ||
-    !('google' in payload) ||
-    typeof payload.google !== 'boolean'
-  ) {
-    throw new ApiClientError(500, 'INVALID_RESPONSE', 'Authentication configuration is invalid.');
+  try {
+    const response = await fetch(`${apiOrigin}/auth/providers`, {
+      credentials: 'include',
+      cache: 'no-store',
+      ...(signal ? { signal } : {}),
+    });
+    if (!response.ok) return { google: false };
+    const payload: unknown = await response.json().catch(() => null);
+    if (
+      typeof payload === 'object' &&
+      payload !== null &&
+      'google' in payload &&
+      typeof (payload as { google?: unknown }).google === 'boolean'
+    ) {
+      return { google: (payload as { google: boolean }).google };
+    }
+    return { google: false };
+  } catch {
+    // If backend is still starting up or offline, smoothly fallback without crashing UI
+    return { google: false };
   }
-  return { google: payload.google };
 }
 
 export function startGoogleOAuth(): void {
@@ -1242,6 +1295,111 @@ export async function listVisitAttachments(visitId: string): Promise<VisitAttach
   return data.attachments;
 }
 
+export async function getPresignedAttachmentUploadUrl(
+  visitId: string,
+  input: PresignAttachmentUploadRequest,
+): Promise<PresignAttachmentUploadResponse> {
+  const response = await request(
+    `/field-ops/field-visits/${encodeURIComponent(visitId)}/attachments/presign-upload`,
+    { method: 'POST', body: JSON.stringify(input) },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  return (await response.json()) as PresignAttachmentUploadResponse;
+}
+
+export async function uploadVisitFileToStorage(
+  visitId: string,
+  file: File,
+  category: VisitAttachmentCategory,
+): Promise<VisitAttachment> {
+  // Step 1: Request presigned upload URL from backend
+  const presign = await getPresignedAttachmentUploadUrl(visitId, {
+    name: file.name,
+    category,
+    mimeType: file.type || 'application/octet-stream',
+    size: file.size,
+  });
+
+  // Step 2: Directly upload binary to Cloudinary / storage endpoint
+  let uploadDirectlySucceeded = false;
+  let resolvedStorageKey = presign.storageKey;
+  let resolvedUrl = presign.publicUrl;
+
+  try {
+    if (presign.storageProvider === 'CLOUDINARY') {
+      const formData = new FormData();
+      formData.append('file', file);
+      if (presign.apiKey) formData.append('api_key', presign.apiKey);
+      if (presign.timestamp) formData.append('timestamp', String(presign.timestamp));
+      if (presign.signature) formData.append('signature', presign.signature);
+      if (presign.folder) formData.append('folder', presign.folder);
+      if (presign.storageKey) formData.append('public_id', presign.storageKey);
+      if (presign.uploadPreset) formData.append('upload_preset', presign.uploadPreset);
+
+      const uploadRes = await fetch(presign.uploadUrl, {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (uploadRes.ok) {
+        const data = (await uploadRes.json()) as {
+          public_id?: string;
+          secure_url?: string;
+          url?: string;
+        };
+        if (data.public_id) resolvedStorageKey = data.public_id;
+        if (data.secure_url || data.url) resolvedUrl = data.secure_url || data.url;
+        uploadDirectlySucceeded = true;
+      }
+    } else {
+      const uploadRes = await fetch(presign.uploadUrl, {
+        method: 'PUT',
+        body: file,
+        headers: {
+          'Content-Type': file.type || 'application/octet-stream',
+        },
+      });
+      if (uploadRes.ok) {
+        uploadDirectlySucceeded = true;
+      }
+    }
+  } catch (err) {
+    console.warn('[Storage] Direct cloud upload failed, falling back to server stream:', err);
+  }
+
+  // Step 3: If direct upload succeeded, confirm with backend to save metadata to MongoDB (no base64!)
+  if (uploadDirectlySucceeded) {
+    return await addVisitAttachment(visitId, {
+      name: file.name,
+      category,
+      mimeType: file.type || 'application/octet-stream',
+      size: file.size,
+      storageKey: resolvedStorageKey,
+      url: resolvedUrl,
+      storageProvider: presign.storageProvider,
+    });
+  }
+
+  // Fallback: Read as dataUrl and let server stream it to Cloudinary / storage
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+
+  return await addVisitAttachment(visitId, {
+    name: file.name,
+    category,
+    mimeType: file.type || 'application/octet-stream',
+    size: file.size,
+    dataUrl,
+    storageKey: presign.storageKey,
+    storageProvider: presign.storageProvider,
+  });
+}
+
 export async function addVisitAttachment(
   visitId: string,
   input: UploadAttachmentRequest,
@@ -1358,6 +1516,18 @@ export async function cancelFieldVisit(id: string): Promise<FieldVisit> {
   if (!response.ok) throw await parseError(response);
   const data = (await response.json()) as { visit: FieldVisit };
   return data.visit;
+}
+
+export async function deleteFieldVisit(
+  id: string,
+): Promise<{ success: boolean; message: string; visitId?: string }> {
+  const response = await request(
+    `/field-ops/field-visits/${encodeURIComponent(id)}`,
+    { method: 'DELETE' },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  return (await response.json()) as { success: boolean; message: string; visitId?: string };
 }
 
 export async function getFieldVisitStats(): Promise<FieldVisitStats> {
@@ -1510,6 +1680,8 @@ export interface AppNotification {
   title: string;
   body: string;
   clientName?: string | null;
+  clientPhone?: string | null;
+  visitAddress?: string | null;
   visitId?: string | null;
   leadId?: string | null;
   followUpId?: string | null;
@@ -1576,5 +1748,141 @@ export async function sendTestReminder(type: '1H' | '30M' = '1H'): Promise<void>
   );
   if (!response.ok) throw await parseError(response);
 }
+
+export async function getVapidPublicKey(): Promise<string> {
+  const response = await request('/notifications/vapid-public-key', {}, { refreshOnUnauthorized: true });
+  if (!response.ok) throw await parseError(response);
+  const data = (await response.json()) as { publicKey: string };
+  return data.publicKey;
+}
+
+export async function subscribeToPush(
+  subscription: PushSubscriptionJSON,
+  deviceType?: 'desktop' | 'mobile' | 'tablet',
+): Promise<boolean> {
+  const response = await request(
+    '/notifications/push-subscribe',
+    {
+      method: 'POST',
+      body: JSON.stringify({ subscription, deviceType }),
+    },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  const data = (await response.json()) as { success: boolean };
+  return data.success;
+}
+
+export async function unsubscribeFromPush(endpoint: string): Promise<boolean> {
+  const response = await request(
+    '/notifications/push-unsubscribe',
+    {
+      method: 'POST',
+      body: JSON.stringify({ endpoint }),
+    },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  const data = (await response.json()) as { success: boolean };
+  return data.success;
+}
+
+export async function sendTestPush(type: '1H' | '30M' = '1H'): Promise<{ success: boolean; sentCount: number }> {
+  const response = await request(
+    '/notifications/test-push',
+    {
+      method: 'POST',
+      body: JSON.stringify({ type }),
+    },
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  return (await response.json()) as { success: boolean; sentCount: number };
+}
+
+// ============================================================================
+// AI Business Audit & Strategy Intelligence API Client (Day 2)
+// ============================================================================
+
+export async function startAiAudit(
+  leadId: string,
+  input: StartAiAuditRequest,
+  signal?: AbortSignal,
+): Promise<AiAuditRecord> {
+  const init: RequestInit = {
+    method: 'POST',
+    body: JSON.stringify(input),
+    ...(signal ? { signal } : {}),
+  };
+  const response = await request(
+    `/leads/${encodeURIComponent(leadId)}/ai-audit`,
+    init,
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  const data = (await response.json()) as { success: boolean; audit: AiAuditRecord };
+  return aiAuditRecordSchema.parse(data.audit);
+}
+
+export async function getLatestAiAudit(
+  leadId: string,
+  signal?: AbortSignal,
+): Promise<AiAuditRecord | null> {
+  const init: RequestInit = {
+    method: 'GET',
+    ...(signal ? { signal } : {}),
+  };
+  const response = await request(
+    `/leads/${encodeURIComponent(leadId)}/ai-audit`,
+    init,
+    { refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  const data = (await response.json()) as { audit: AiAuditRecord | null };
+  return data.audit ? aiAuditRecordSchema.parse(data.audit) : null;
+}
+
+// ============================================================================
+// AI Opportunity Analysis & Strategic Growth Intelligence API Client (Day 4)
+// ============================================================================
+
+export async function startAiStrategy(
+  leadId: string,
+  input?: StartAiStrategyRequest,
+  signal?: AbortSignal,
+): Promise<AiStrategyRecord> {
+  const init: RequestInit = {
+    method: 'POST',
+    body: JSON.stringify(input || {}),
+    ...(signal ? { signal } : {}),
+  };
+  const response = await request(
+    `/leads/${encodeURIComponent(leadId)}/ai-strategy`,
+    init,
+    { csrf: true, refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  const data = (await response.json()) as { success: boolean; strategy: AiStrategyRecord };
+  return aiStrategyRecordSchema.parse(data.strategy);
+}
+
+export async function getLatestAiStrategy(
+  leadId: string,
+  signal?: AbortSignal,
+): Promise<AiStrategyRecord | null> {
+  const init: RequestInit = {
+    method: 'GET',
+    ...(signal ? { signal } : {}),
+  };
+  const response = await request(
+    `/leads/${encodeURIComponent(leadId)}/ai-strategy`,
+    init,
+    { refreshOnUnauthorized: true },
+  );
+  if (!response.ok) throw await parseError(response);
+  const data = (await response.json()) as { strategy: AiStrategyRecord | null };
+  return data.strategy ? aiStrategyRecordSchema.parse(data.strategy) : null;
+}
+
 
 

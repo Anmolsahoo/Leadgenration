@@ -17,6 +17,8 @@ const notificationSchema = new Schema(
     title: { type: String, required: true, trim: true },
     body: { type: String, required: true, trim: true },
     clientName: { type: String, trim: true, default: null },
+    clientPhone: { type: String, trim: true, default: null },
+    visitAddress: { type: String, trim: true, default: null },
     visitId: { type: Schema.Types.ObjectId, ref: 'FieldVisit', default: null },
     leadId: { type: Schema.Types.ObjectId, ref: 'SavedLead', default: null },
     followUpId: { type: Schema.Types.ObjectId, ref: 'LeadFollowUp', default: null },

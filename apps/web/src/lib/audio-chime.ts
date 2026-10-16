@@ -1,29 +1,54 @@
 // Synthesized audio chime & mobile haptics for visit & follow-up reminders
 
 let audioCtx: AudioContext | null = null;
+let hasUserInteracted = false;
+
+if (typeof window !== 'undefined') {
+  const unlockAudio = () => {
+    hasUserInteracted = true;
+    if (audioCtx && audioCtx.state === 'suspended') {
+      void audioCtx.resume().catch(() => {});
+    }
+    window.removeEventListener('pointerdown', unlockAudio);
+    window.removeEventListener('keydown', unlockAudio);
+    window.removeEventListener('touchstart', unlockAudio);
+    window.removeEventListener('click', unlockAudio);
+  };
+  window.addEventListener('pointerdown', unlockAudio, { passive: true });
+  window.addEventListener('keydown', unlockAudio, { passive: true });
+  window.addEventListener('touchstart', unlockAudio, { passive: true });
+  window.addEventListener('click', unlockAudio, { passive: true });
+}
 
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   try {
     if (!audioCtx) {
-      const AudioCtxClass = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtxClass =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (AudioCtxClass) {
         audioCtx = new AudioCtxClass();
       }
     }
-    if (audioCtx && audioCtx.state === 'suspended') {
-      void audioCtx.resume();
+    const isAllowed = hasUserInteracted || Boolean((navigator as any)?.userActivation?.hasBeenActive);
+    if (audioCtx && audioCtx.state === 'suspended' && isAllowed) {
+      void audioCtx.resume().catch(() => {});
     }
     return audioCtx;
-  } catch (err) {
-    console.warn('[AudioChime] AudioContext initialization skipped:', err);
+  } catch {
     return null;
   }
 }
 
 export function playReminderChime(type: '1H' | '30M' = '1H'): void {
-  // 1. Mobile Vibration
-  if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+  const isGestureActive =
+    hasUserInteracted ||
+    Boolean((navigator as any)?.userActivation?.hasBeenActive) ||
+    Boolean(typeof document !== 'undefined' && document.hasFocus());
+
+  // 1. Mobile Vibration (only when user has interacted to prevent browser intervention warning)
+  if (isGestureActive && typeof navigator !== 'undefined' && 'vibrate' in navigator) {
     try {
       if (type === '30M') {
         navigator.vibrate([250, 100, 250, 100, 300]);
@@ -35,9 +60,13 @@ export function playReminderChime(type: '1H' | '30M' = '1H'): void {
     }
   }
 
-  // 2. Synthesized Web Audio Chime
+  // 2. Synthesized Web Audio Chime (only when audio context is active or user has interacted)
+  if (!isGestureActive) {
+    return;
+  }
+
   const ctx = getAudioContext();
-  if (!ctx) return;
+  if (!ctx || ctx.state === 'suspended') return;
 
   try {
     const now = ctx.currentTime;

@@ -48,6 +48,7 @@ function createAuthRateLimit(limit: number, message: string) {
     limit,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
+    skipSuccessfulRequests: true,
     handler(request, response) {
       response.status(429).json({
         error: {
@@ -134,7 +135,7 @@ export function createAuthRouter(
       const result = await authService.register(input, sessionMetadata(request));
       setAuthCookies(response, result.tokens);
       issueCsrfToken(response);
-      response.status(201).json({ user: result.user });
+      response.status(201).json({ user: result.user, token: result.tokens.accessToken });
     },
   );
 

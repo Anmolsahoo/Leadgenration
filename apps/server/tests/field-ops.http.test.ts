@@ -139,5 +139,47 @@ describe('Field Ops Endpoints & Security Scoping', () => {
       .set('x-csrf-token', authCsrf)
       .send({ category: 'INVALID_CATEGORY', name: 'test.jpg' });
     expect(invalidAttachmentRes.status).toBe(400);
+
+    // Presign upload requires name, category, mimeType, size
+    const invalidPresignRes = await agent
+      .post('/api/v1/field-ops/field-visits/000000000000000000000000/attachments/presign-upload')
+      .set('x-csrf-token', authCsrf)
+      .send({ category: 'PHOTO' }); // missing name, mimeType, size
+    expect(invalidPresignRes.status).toBe(400);
+    expect(invalidPresignRes.body.error.code).toBe('VALIDATION_ERROR');
+
+    // Reject unauthenticated presign upload
+    await request(app)
+      .post('/api/v1/field-ops/field-visits/000000000000000000000000/attachments/presign-upload')
+      .send({ name: 'photo.jpg', category: 'PHOTO', mimeType: 'image/jpeg', size: 1024 })
+      .expect(403);
+  });
+
+  it('validates DELETE /field-visits/:id security and permissions', async () => {
+    const userRepo = new InMemoryUserRepository();
+    const sessionRepo = new InMemoryRefreshSessionRepository();
+    const passwordService = new FastPasswordService();
+    const tokenService = new TokenService();
+
+    const authService = new AuthService(userRepo, sessionRepo, passwordService, tokenService, {
+      refreshTtlDays: 30,
+      metadataHashSecret: 'test-metadata-secret',
+    });
+
+    const app = createApp({ authService });
+
+    // 1. Reject unauthenticated DELETE without CSRF
+    await request(app)
+      .delete('/api/v1/field-ops/field-visits/6a8eb211dd1863b728cd3cbd')
+      .expect(403);
+
+    // 2. Reject unauthenticated DELETE even with CSRF
+    const agent = request.agent(app);
+    const csrfToken = await getCsrf(agent);
+
+    await agent
+      .delete('/api/v1/field-ops/field-visits/6a8eb211dd1863b728cd3cbd')
+      .set('x-csrf-token', csrfToken)
+      .expect(401);
   });
 });

@@ -17,6 +17,7 @@ import {
   Search,
   Target,
   Timer,
+  Trash2,
   TrendingUp,
   Users2,
   X,
@@ -31,6 +32,7 @@ import { toast } from '../../components/ui/toast';
 import {
   cancelFieldVisit,
   completeVisitActionPlan,
+  deleteFieldVisit,
   getSavedLeads,
   listExecutives,
   listFieldVisits,
@@ -255,6 +257,18 @@ export function FieldVisitsPage() {
     },
   });
 
+  // Delete / hide visit mutation (removes from visits list page, preserves in Field Ops)
+  const deleteVisitMutation = useMutation({
+    mutationFn: (id: string) => deleteFieldVisit(id),
+    onSuccess: () => {
+      toast.success('Visit Removed', 'Visit removed from visits page.');
+      void queryClient.invalidateQueries({ queryKey: ['field-visits'] });
+    },
+    onError: (err) => {
+      toast.error('Removal Failed', err instanceof Error ? err.message : 'Could not remove visit.');
+    },
+  });
+
   // Phase 2: Action Plan Complete Mutation
   const completeActionMutation = useMutation({
     mutationFn: () =>
@@ -422,14 +436,14 @@ export function FieldVisitsPage() {
   }, [visits]);
 
   // Export handlers
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
     try {
       if (!filteredVisits.length) {
         toast.error('No Data to Export', 'There are no visits matching the selected filters.');
         return;
       }
       const suffix = statusFilter !== 'all' ? statusFilter.toLowerCase() : 'all';
-      exportVisitsToExcel(filteredVisits, suffix);
+      await exportVisitsToExcel(filteredVisits, suffix);
       toast.success(
         'Excel Export Complete',
         `Exported ${filteredVisits.length} visit record(s) to Excel.`,
@@ -900,6 +914,25 @@ export function FieldVisitsPage() {
                       >
                         Details
                       </Button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (
+                            window.confirm(
+                              'Remove this visit from the visits list? (Historical records and analytics remain saved in Field Ops)',
+                            )
+                          ) {
+                            deleteVisitMutation.mutate(v.id);
+                          }
+                        }}
+                        className="p-1.5 text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 rounded-md transition"
+                        title="Remove from visits list"
+                        aria-label="Remove from visits list"
+                        disabled={deleteVisitMutation.isPending}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
                     </div>
                   </div>
                 );
@@ -1115,6 +1148,25 @@ export function FieldVisitsPage() {
                               <XCircle className="h-4 w-4" />
                             </button>
                           )}
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (
+                                window.confirm(
+                                  'Remove this visit from the visits list? (Historical records and analytics remain saved in Field Ops)',
+                                )
+                              ) {
+                                deleteVisitMutation.mutate(v.id);
+                              }
+                            }}
+                            className="p-1 text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 rounded transition ml-0.5"
+                            title="Remove from visits list"
+                            aria-label="Remove from visits list"
+                            disabled={deleteVisitMutation.isPending}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
                         </div>
                       </td>
                     </tr>

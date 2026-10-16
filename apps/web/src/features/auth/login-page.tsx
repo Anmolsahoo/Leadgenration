@@ -5,7 +5,7 @@ import {
   type FieldExecutiveLoginRequest,
   type LoginRequest,
 } from '@leadsphere/contracts';
-import { ArrowRight, KeyRound, User } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, KeyRound, ShieldCheck, User } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -18,6 +18,7 @@ import { GoogleOAuthButton } from './google-oauth-button';
 
 export function LoginPage() {
   const [isExecutiveLogin, setIsExecutiveLogin] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const login = useLogin();
   const execLogin = useFieldExecutiveLogin();
   const navigate = useNavigate();
@@ -28,6 +29,17 @@ export function LoginPage() {
     resolver: zodResolver(fieldExecutiveLoginRequestSchema),
   });
 
+  const fillAdmin = () => {
+    if (isExecutiveLogin) {
+      execForm.setValue('login', 'admin@leadsphere.com', { shouldValidate: true, shouldDirty: true });
+      execForm.setValue('password', 'Password12345!', { shouldValidate: true, shouldDirty: true });
+      execForm.setValue('accessCode', 'LS-ADMIN1', { shouldValidate: true, shouldDirty: true });
+    } else {
+      standardForm.setValue('email', 'admin@leadsphere.com', { shouldValidate: true, shouldDirty: true });
+      standardForm.setValue('password', 'Password12345!', { shouldValidate: true, shouldDirty: true });
+    }
+  };
+
   const oauthError = new URLSearchParams(location.search).get('oauthError');
   const routeState = location.state as {
     from?: string;
@@ -36,13 +48,32 @@ export function LoginPage() {
   } | null;
 
   const submitStandard = standardForm.handleSubmit(async (input) => {
-    await login.mutateAsync(input);
-    await navigate(routeState?.from ?? '/dashboard', { replace: true });
+    try {
+      const sanitized = {
+        ...input,
+        email: input.email.trim(),
+        password: input.password.trim(),
+      };
+      await login.mutateAsync(sanitized);
+      await navigate(routeState?.from ?? '/dashboard', { replace: true });
+    } catch {
+      // Caught and handled via login.error in <FormError />
+    }
   });
 
   const submitExec = execForm.handleSubmit(async (input) => {
-    await execLogin.mutateAsync(input);
-    await navigate(routeState?.from ?? '/field-ops', { replace: true });
+    try {
+      const sanitized = {
+        ...input,
+        login: input.login.trim(),
+        password: input.password.trim(),
+        accessCode: input.accessCode.trim(),
+      };
+      await execLogin.mutateAsync(sanitized);
+      await navigate(routeState?.from ?? '/field-ops', { replace: true });
+    } catch {
+      // Caught and handled via execLogin.error in <FormError />
+    }
   });
 
   return (
@@ -84,6 +115,20 @@ export function LoginPage() {
         >
           <KeyRound className="h-3.5 w-3.5" />
           Field Executive & Manager
+        </button>
+      </div>
+
+      <div className="mb-4 flex items-center justify-between rounded-xl border border-sky-500/20 bg-sky-500/10 px-3.5 py-2.5 text-xs text-sky-200">
+        <div className="flex items-center gap-2">
+          <ShieldCheck className="h-4 w-4 text-sky-400 shrink-0" />
+          <span>Need admin access? Use default credentials.</span>
+        </div>
+        <button
+          type="button"
+          onClick={fillAdmin}
+          className="rounded-md bg-sky-500/20 px-2 py-1 font-semibold text-sky-300 hover:bg-sky-500/30 transition"
+        >
+          Autofill Admin
         </button>
       </div>
 
@@ -130,12 +175,22 @@ export function LoginPage() {
           </label>
           <label className="block text-sm font-medium">
             Password
-            <Input
-              className="mt-2"
-              autoComplete="current-password"
-              type="password"
-              {...standardForm.register('password')}
-            />
+            <div className="relative mt-2">
+              <Input
+                className="pr-10"
+                autoComplete="current-password"
+                type={showPassword ? 'text' : 'password'}
+                {...standardForm.register('password')}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 transition"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
             {standardForm.formState.errors.password && (
               <span className="mt-1.5 block text-xs text-red-300">
                 {standardForm.formState.errors.password.message}
@@ -167,12 +222,22 @@ export function LoginPage() {
           </label>
           <label className="block text-sm font-medium">
             Password
-            <Input
-              className="mt-2"
-              autoComplete="current-password"
-              type="password"
-              {...execForm.register('password')}
-            />
+            <div className="relative mt-2">
+              <Input
+                className="pr-10"
+                autoComplete="current-password"
+                type={showPassword ? 'text' : 'password'}
+                {...execForm.register('password')}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 transition"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
             {execForm.formState.errors.password && (
               <span className="mt-1.5 block text-xs text-red-300">
                 {execForm.formState.errors.password.message}

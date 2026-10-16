@@ -1,29 +1,91 @@
+import { lazy, Suspense, type ReactNode } from 'react';
 import { createBrowserRouter } from 'react-router-dom';
 import { GuestRoute, ProtectedRoute } from '../features/auth/auth-route';
-import { LoginPage } from '../features/auth/login-page';
-import { RegisterPage } from '../features/auth/register-page';
-import { DashboardPage } from '../features/dashboard/dashboard-page';
-import { LandingPage } from '../features/landing/landing-page';
-import { NotFoundPage } from '../features/system/not-found-page';
-import { SearchPage } from '../features/search/search-page';
-import { SearchResultsPage } from '../features/search/search-results-page';
-import { SavedLeadsPage } from '../features/leads/saved-leads-page';
-import { HistoryPage } from '../features/history/history-page';
-import { ExportsPage } from '../features/exports/exports-page';
-import { FieldOpsOverviewPage } from '../features/field-ops/field-ops-overview-page';
-import { FieldVisitsPage } from '../features/field-ops/field-visits-page';
-import { VisitDetailsPage } from '../features/field-ops/visit-details-page';
-import { TeamsPage } from '../features/field-ops/teams-page';
-import { ManagersPage } from '../features/field-ops/managers-page';
-import { AccessCodesPage } from '../features/field-ops/access-codes-page';
+
+const LandingPage = lazy(() =>
+  import('../features/landing/landing-page').then((m) => ({ default: m.LandingPage })),
+);
+const LoginPage = lazy(() =>
+  import('../features/auth/login-page').then((m) => ({ default: m.LoginPage })),
+);
+const RegisterPage = lazy(() =>
+  import('../features/auth/register-page').then((m) => ({ default: m.RegisterPage })),
+);
+const DashboardPage = lazy(() =>
+  import('../features/dashboard/dashboard-page').then((m) => ({ default: m.DashboardPage })),
+);
+const SearchPage = lazy(() =>
+  import('../features/search/search-page').then((m) => ({ default: m.SearchPage })),
+);
+const SearchResultsPage = lazy(() =>
+  import('../features/search/search-results-page').then((m) => ({ default: m.SearchResultsPage })),
+);
+const SavedLeadsPage = lazy(() =>
+  import('../features/leads/saved-leads-page').then((m) => ({ default: m.SavedLeadsPage })),
+);
+const HistoryPage = lazy(() =>
+  import('../features/history/history-page').then((m) => ({ default: m.HistoryPage })),
+);
+const ExportsPage = lazy(() =>
+  import('../features/exports/exports-page').then((m) => ({ default: m.ExportsPage })),
+);
+const FieldOpsOverviewPage = lazy(() =>
+  import('../features/field-ops/field-ops-overview-page').then((m) => ({
+    default: m.FieldOpsOverviewPage,
+  })),
+);
+const FieldVisitsPage = lazy(() =>
+  import('../features/field-ops/field-visits-page').then((m) => ({ default: m.FieldVisitsPage })),
+);
+const VisitDetailsPage = lazy(() =>
+  import('../features/field-ops/visit-details-page').then((m) => ({ default: m.VisitDetailsPage })),
+);
+const TeamsPage = lazy(() =>
+  import('../features/field-ops/teams-page').then((m) => ({ default: m.TeamsPage })),
+);
+const ManagersPage = lazy(() =>
+  import('../features/field-ops/managers-page').then((m) => ({ default: m.ManagersPage })),
+);
+const AccessCodesPage = lazy(() =>
+  import('../features/field-ops/access-codes-page').then((m) => ({ default: m.AccessCodesPage })),
+);
+const NotFoundPage = lazy(() =>
+  import('../features/system/not-found-page').then((m) => ({ default: m.NotFoundPage })),
+);
+
+function PageSuspense({ children }: { children: ReactNode }) {
+  return (
+    <Suspense
+      fallback={
+        <div className="grid min-h-screen place-items-center bg-slate-950 text-slate-400">
+          <div className="flex items-center gap-3 text-sm">
+            <span className="h-5 w-5 animate-spin rounded-full border-2 border-sky-400 border-t-transparent" />
+            <span>Loading LeadSphere…</span>
+          </div>
+        </div>
+      }
+    >
+      {children}
+    </Suspense>
+  );
+}
 
 export const router = createBrowserRouter([
-  { path: '/', element: <LandingPage /> },
+  {
+    path: '/',
+    element: (
+      <PageSuspense>
+        <LandingPage />
+      </PageSuspense>
+    ),
+  },
   {
     path: '/login',
     element: (
       <GuestRoute>
-        <LoginPage />
+        <PageSuspense>
+          <LoginPage />
+        </PageSuspense>
       </GuestRoute>
     ),
   },
@@ -31,7 +93,9 @@ export const router = createBrowserRouter([
     path: '/register',
     element: (
       <GuestRoute>
-        <RegisterPage />
+        <PageSuspense>
+          <RegisterPage />
+        </PageSuspense>
       </GuestRoute>
     ),
   },
@@ -39,7 +103,9 @@ export const router = createBrowserRouter([
     path: '/dashboard',
     element: (
       <ProtectedRoute>
-        <DashboardPage />
+        <PageSuspense>
+          <DashboardPage />
+        </PageSuspense>
       </ProtectedRoute>
     ),
   },
@@ -47,7 +113,9 @@ export const router = createBrowserRouter([
     path: '/search',
     element: (
       <ProtectedRoute>
-        <SearchPage />
+        <PageSuspense>
+          <SearchPage />
+        </PageSuspense>
       </ProtectedRoute>
     ),
   },
@@ -55,7 +123,9 @@ export const router = createBrowserRouter([
     path: '/search/:searchId',
     element: (
       <ProtectedRoute>
-        <SearchResultsPage />
+        <PageSuspense>
+          <SearchResultsPage />
+        </PageSuspense>
       </ProtectedRoute>
     ),
   },
@@ -63,7 +133,9 @@ export const router = createBrowserRouter([
     path: '/leads',
     element: (
       <ProtectedRoute>
-        <SavedLeadsPage />
+        <PageSuspense>
+          <SavedLeadsPage />
+        </PageSuspense>
       </ProtectedRoute>
     ),
   },
@@ -71,7 +143,9 @@ export const router = createBrowserRouter([
     path: '/history',
     element: (
       <ProtectedRoute>
-        <HistoryPage />
+        <PageSuspense>
+          <HistoryPage />
+        </PageSuspense>
       </ProtectedRoute>
     ),
   },
@@ -79,7 +153,9 @@ export const router = createBrowserRouter([
     path: '/exports',
     element: (
       <ProtectedRoute>
-        <ExportsPage />
+        <PageSuspense>
+          <ExportsPage />
+        </PageSuspense>
       </ProtectedRoute>
     ),
   },
@@ -87,7 +163,9 @@ export const router = createBrowserRouter([
     path: '/field-ops',
     element: (
       <ProtectedRoute>
-        <FieldOpsOverviewPage />
+        <PageSuspense>
+          <FieldOpsOverviewPage />
+        </PageSuspense>
       </ProtectedRoute>
     ),
   },
@@ -95,7 +173,9 @@ export const router = createBrowserRouter([
     path: '/field-ops/visits',
     element: (
       <ProtectedRoute>
-        <FieldVisitsPage />
+        <PageSuspense>
+          <FieldVisitsPage />
+        </PageSuspense>
       </ProtectedRoute>
     ),
   },
@@ -103,7 +183,9 @@ export const router = createBrowserRouter([
     path: '/field-ops/visits/:visitId',
     element: (
       <ProtectedRoute>
-        <VisitDetailsPage />
+        <PageSuspense>
+          <VisitDetailsPage />
+        </PageSuspense>
       </ProtectedRoute>
     ),
   },
@@ -111,7 +193,9 @@ export const router = createBrowserRouter([
     path: '/field-ops/teams',
     element: (
       <ProtectedRoute>
-        <TeamsPage />
+        <PageSuspense>
+          <TeamsPage />
+        </PageSuspense>
       </ProtectedRoute>
     ),
   },
@@ -119,7 +203,9 @@ export const router = createBrowserRouter([
     path: '/field-ops/managers',
     element: (
       <ProtectedRoute>
-        <ManagersPage />
+        <PageSuspense>
+          <ManagersPage />
+        </PageSuspense>
       </ProtectedRoute>
     ),
   },
@@ -127,9 +213,18 @@ export const router = createBrowserRouter([
     path: '/field-ops/access-codes',
     element: (
       <ProtectedRoute>
-        <AccessCodesPage />
+        <PageSuspense>
+          <AccessCodesPage />
+        </PageSuspense>
       </ProtectedRoute>
     ),
   },
-  { path: '*', element: <NotFoundPage /> },
+  {
+    path: '*',
+    element: (
+      <PageSuspense>
+        <NotFoundPage />
+      </PageSuspense>
+    ),
+  },
 ]);

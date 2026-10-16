@@ -24,8 +24,6 @@ function business(
     id: 'openstreetmap:node:1',
     provider: 'OPENSTREETMAP',
     providerId: 'node/1',
-    osmType: 'node',
-    osmId: 1,
     name: 'Test Restaurant',
     category: 'Restaurant',
     type: 'Restaurant',

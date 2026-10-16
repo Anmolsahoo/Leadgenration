@@ -158,8 +158,6 @@ describe('OSM HTTP workflow', () => {
       id: 'openstreetmap:node:1',
       provider: 'OPENSTREETMAP' as const,
       providerId: 'node/1',
-      osmType: 'node' as const,
-      osmId: 1,
       name: 'OSM Restaurant',
       category: 'Restaurant',
       phone: '+91 123',

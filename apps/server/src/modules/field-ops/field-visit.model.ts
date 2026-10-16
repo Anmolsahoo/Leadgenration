@@ -105,6 +105,7 @@ const fieldVisitSchema = new Schema(
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     reminder1hSent: { type: Boolean, default: false },
     reminder30mSent: { type: Boolean, default: false },
+    hiddenFromVisitsList: { type: Boolean, default: false, index: true },
   },
   { timestamps: true, versionKey: false },
 );

@@ -7,7 +7,7 @@ const searchPlaceSchema = new Schema(
       type: String,
       required: true,
       enum: ['GOOGLE', 'OPENSTREETMAP'],
-      default: 'OPENSTREETMAP',
+      default: 'GOOGLE',
     },
     providerPlaceId: { type: String, required: true, trim: true },
     distanceMeters: { type: Number, required: true, min: 0 },

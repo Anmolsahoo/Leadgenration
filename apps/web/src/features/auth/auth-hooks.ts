@@ -32,7 +32,11 @@ export function useRegister() {
   return useMutation({
     mutationFn: async (input: RegisterRequest) => {
       const result = await api.register(input);
-      await api.logout();
+      try {
+        await api.logout();
+      } catch {
+        // Silently catch logout errors so registration success is never masked by cleanup failure
+      }
       return result;
     },
   });

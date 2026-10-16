@@ -18,6 +18,9 @@ export const leadActivityTypes = [
   'WON',
   'LOST',
   'ADMIN_NOTE',
+  'SUBMITTED_FOR_REVIEW',
+  'APPROVED_BY_MANAGER',
+  'REJECTED_BY_MANAGER',
 ] as const;
 
 const leadActivitySchema = new Schema(

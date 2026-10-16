@@ -18,6 +18,7 @@ import {
   PhoneCall,
   RefreshCw,
   Search,
+  Sparkles,
   Trash2,
   TrendingUp,
   User,
@@ -58,6 +59,7 @@ import { LeadFollowUpModal } from './lead-followup-modal';
 import { LeadReviewModal } from './lead-review-modal';
 import { LeadVisitModal } from './lead-visit-modal';
 import { ManualLeadModal } from './manual-lead-modal';
+import { AiBusinessIntelligenceModal } from '../ai-intelligence/ai-business-intelligence-modal';
 
 const stages: LeadStage[] = [
   'NEW',
@@ -266,6 +268,7 @@ export function SavedLeadsPage() {
   const [editingFollowUp, setEditingFollowUp] = useState<LeadFollowUp | null>(null);
   const [isSchedulingFollowUp, setIsSchedulingFollowUp] = useState<boolean>(false);
   const [isAddingManualLead, setIsAddingManualLead] = useState<boolean>(false);
+  const [aiModalLead, setAiModalLead] = useState<SavedLead | null>(null);
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
 
   // Queries
@@ -1075,6 +1078,14 @@ export function SavedLeadsPage() {
                           <CalendarPlus className="mr-1 h-3 w-3" />
                           Follow-up
                         </Button>
+                        <Button
+                          variant="outline"
+                          className="h-8 text-xs border-indigo-500/40 bg-indigo-500/10 text-indigo-300 hover:bg-indigo-500/20 px-2.5"
+                          onClick={() => setAiModalLead(lead)}
+                        >
+                          <Sparkles className="mr-1 h-3 w-3 text-sky-400" />
+                          AI Audit
+                        </Button>
                       </div>
 
                       <Button
@@ -1863,6 +1874,15 @@ export function SavedLeadsPage() {
             void overviewQuery.refetch();
             toast.success('Lead Captured', 'The lead has been saved to your pipeline.');
           }}
+        />
+      )}
+
+      {/* AI Business Intelligence Modal */}
+      {aiModalLead && (
+        <AiBusinessIntelligenceModal
+          lead={aiModalLead}
+          isOpen={Boolean(aiModalLead)}
+          onClose={() => setAiModalLead(null)}
         />
       )}
     </main>

@@ -29,9 +29,14 @@ import {
   type UpdateTeamRequest,
   type UploadAttachmentRequest,
   type VisitAttachment,
+  type VisitAttachmentCategory,
+  type VisitAttachmentStorageProvider,
+  type PresignAttachmentUploadRequest,
+  type PresignAttachmentUploadResponse,
 } from '@leadsphere/contracts';
 import mongoose, { Types, isValidObjectId } from 'mongoose';
 import { AppError } from '../../shared/errors/app-error.js';
+import { env } from '../../config/env.js';
 import { UserModel } from '../users/user.model.js';
 import { AccessCodeModel } from './access-code.model.js';
 import { FieldVisitModel } from './field-visit.model.js';
@@ -40,6 +45,8 @@ import { FieldOpsTeamModel } from './team.model.js';
 import { ActivityLogModel } from './activity-log.model.js';
 import { VisitAttachmentModel } from './visit-attachment.model.js';
 import { SavedLeadModel } from '../leads/saved-lead.model.js';
+import { createStorageService, type AttachmentStorageService } from '../storage/index.js';
+
 
 async function hashCode(code: string): Promise<string> {
   const { default: argon2 } = await import('argon2');
@@ -131,6 +138,7 @@ interface VisitDoc {
   completionNotes?: string;
   approvedAt?: Date | string | null;
   approvedBy?: Types.ObjectId | string | null;
+  hiddenFromVisitsList?: boolean;
   createdBy: Types.ObjectId | string;
   createdAt: Date | string;
 }
@@ -139,9 +147,12 @@ interface VisitAttachmentDoc {
   _id: Types.ObjectId | string;
   visitId: Types.ObjectId | string;
   name: string;
-  category: 'PHOTO' | 'DOCUMENT';
+  category: VisitAttachmentCategory;
   mimeType: string;
   size: number;
+  storageProvider?: VisitAttachmentStorageProvider;
+  storageKey?: string;
+  url?: string;
   dataUrl?: string;
   uploadedBy: Types.ObjectId | string;
   uploadedByName?: string;
@@ -230,7 +241,7 @@ function serializeAttendance(doc: AttendanceDoc): AttendanceRecord {
   };
 }
 
-function serializeAttachment(doc: VisitAttachmentDoc): VisitAttachment {
+function serializeAttachment(doc: VisitAttachmentDoc, resolvedUrl?: string): VisitAttachment {
   return {
     id: doc._id.toString(),
     visitId: doc.visitId.toString(),
@@ -238,6 +249,9 @@ function serializeAttachment(doc: VisitAttachmentDoc): VisitAttachment {
     category: doc.category,
     mimeType: doc.mimeType,
     size: doc.size,
+    url: resolvedUrl || doc.url || undefined,
+    storageKey: doc.storageKey || undefined,
+    storageProvider: doc.storageProvider || (doc.dataUrl ? 'DATA_URL' : 'CLOUDFLARE_R2'),
     dataUrl: doc.dataUrl,
     uploadedBy: doc.uploadedBy.toString(),
     uploadedByName: doc.uploadedByName ?? '',
@@ -328,6 +342,7 @@ function serializeVisit(
     nextActionDueAt: doc.nextActionDueAt ? new Date(doc.nextActionDueAt).toISOString() : null,
     nextActionPriority: (doc.nextActionPriority as ActionPlanItem['priority']) || undefined,
     nextActionStatus: (doc.nextActionStatus as ActionPlanItem['status']) || undefined,
+    hiddenFromVisitsList: doc.hiddenFromVisitsList ?? false,
     createdBy: doc.createdBy.toString(),
     createdAt: new Date(doc.createdAt).toISOString(),
   };
@@ -408,7 +423,24 @@ function escapeRegex(text: string): string {
 }
 
 export class FieldOpsService {
-  constructor() {
+  private readonly storage: AttachmentStorageService;
+
+  constructor(storageService?: AttachmentStorageService) {
+    this.storage =
+      storageService ??
+      createStorageService({
+        CLOUDINARY_CLOUD_NAME: env.CLOUDINARY_CLOUD_NAME,
+        CLOUDINARY_API_KEY: env.CLOUDINARY_API_KEY,
+        CLOUDINARY_API_SECRET: env.CLOUDINARY_API_SECRET,
+        CLOUDINARY_UPLOAD_PRESET: env.CLOUDINARY_UPLOAD_PRESET,
+        CLOUDFLARE_R2_ACCOUNT_ID: env.CLOUDFLARE_R2_ACCOUNT_ID,
+        CLOUDFLARE_R2_ACCESS_KEY_ID: env.CLOUDFLARE_R2_ACCESS_KEY_ID,
+        CLOUDFLARE_R2_SECRET_ACCESS_KEY: env.CLOUDFLARE_R2_SECRET_ACCESS_KEY,
+        CLOUDFLARE_R2_BUCKET_NAME: env.CLOUDFLARE_R2_BUCKET_NAME,
+        CLOUDFLARE_R2_PUBLIC_URL: env.CLOUDFLARE_R2_PUBLIC_URL,
+        API_URL: env.API_URL,
+      });
+
     void this.cleanupDuplicateVisits().catch((err) =>
       console.warn('[FieldOpsService] Background cleanupDuplicateVisits error:', err),
     );
@@ -549,7 +581,7 @@ export class FieldOpsService {
   }
 
   public async listManagers(): Promise<FieldOpManager[]> {
-    const managers = (await UserModel.find({ role: { $in: ['MANAGER', 'LEAD_EXECUTIVE_MANAGER'] } })
+    const managers = (await UserModel.find({ role: mongoose.trusted({ $in: ['MANAGER', 'LEAD_EXECUTIVE_MANAGER'] }) })
       .sort({ displayName: 1 })
       .lean()
       .exec()) as unknown as ManagerUserDoc[];
@@ -559,7 +591,7 @@ export class FieldOpsService {
           FieldOpsTeamModel.countDocuments({ managerId: m._id, status: 'ACTIVE' }),
           UserModel.countDocuments({
             managerId: m._id,
-            role: { $in: ['MEMBER', 'FIELD_EXECUTIVE'] },
+            role: mongoose.trusted({ $in: ['MEMBER', 'FIELD_EXECUTIVE'] }),
             status: 'ACTIVE',
           }),
         ]);
@@ -573,7 +605,7 @@ export class FieldOpsService {
       throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Manager not found.');
     const m = (await UserModel.findOne({
       _id: managerId,
-      role: { $in: ['MANAGER', 'LEAD_EXECUTIVE_MANAGER'] },
+      role: mongoose.trusted({ $in: ['MANAGER', 'LEAD_EXECUTIVE_MANAGER'] }),
     })
       .lean()
       .exec()) as unknown as ManagerUserDoc | null;
@@ -582,7 +614,7 @@ export class FieldOpsService {
       FieldOpsTeamModel.countDocuments({ managerId: m._id, status: 'ACTIVE' }),
       UserModel.countDocuments({
         managerId: m._id,
-        role: { $in: ['MEMBER', 'FIELD_EXECUTIVE'] },
+        role: mongoose.trusted({ $in: ['MEMBER', 'FIELD_EXECUTIVE'] }),
         status: 'ACTIVE',
       }),
     ]);
@@ -604,7 +636,7 @@ export class FieldOpsService {
     let updated: ManagerUserDoc | null;
     try {
       updated = await UserModel.findOneAndUpdate(
-        { _id: managerId, role: { $in: ['MANAGER', 'LEAD_EXECUTIVE_MANAGER'] } },
+        { _id: managerId, role: mongoose.trusted({ $in: ['MANAGER', 'LEAD_EXECUTIVE_MANAGER'] }) },
         { $set: updates },
         { new: true },
       )
@@ -628,7 +660,7 @@ export class FieldOpsService {
       FieldOpsTeamModel.countDocuments({ managerId: updated._id, status: 'ACTIVE' }),
       UserModel.countDocuments({
         managerId: updated._id,
-        role: { $in: ['MEMBER', 'FIELD_EXECUTIVE'] },
+        role: mongoose.trusted({ $in: ['MEMBER', 'FIELD_EXECUTIVE'] }),
         status: 'ACTIVE',
       }),
     ]);
@@ -692,7 +724,7 @@ export class FieldOpsService {
     }
     const manager = (await UserModel.findOne({
       _id: input.managerId,
-      role: { $in: ['MANAGER', 'LEAD_EXECUTIVE_MANAGER'] },
+      role: mongoose.trusted({ $in: ['MANAGER', 'LEAD_EXECUTIVE_MANAGER'] }),
       status: 'ACTIVE',
     })
       .lean()
@@ -737,7 +769,7 @@ export class FieldOpsService {
           UserModel.findById(t.managerId).lean().exec(),
           UserModel.countDocuments({
             teamId: t._id,
-            role: { $in: ['MEMBER', 'FIELD_EXECUTIVE'] },
+            role: mongoose.trusted({ $in: ['MEMBER', 'FIELD_EXECUTIVE'] }),
             status: 'ACTIVE',
           }),
         ]);
@@ -773,7 +805,7 @@ export class FieldOpsService {
       UserModel.findById(updated.managerId).lean().exec(),
       UserModel.countDocuments({
         teamId: updated._id,
-        role: { $in: ['MEMBER', 'FIELD_EXECUTIVE'] },
+        role: mongoose.trusted({ $in: ['MEMBER', 'FIELD_EXECUTIVE'] }),
         status: 'ACTIVE',
       }),
     ]);
@@ -881,7 +913,7 @@ export class FieldOpsService {
       {
         _id: executiveUserId,
         teamId: new Types.ObjectId(teamId),
-        role: { $in: ['MEMBER', 'FIELD_EXECUTIVE'] },
+        role: mongoose.trusted({ $in: ['MEMBER', 'FIELD_EXECUTIVE'] }),
       },
       { $set: { teamId: null } },
     );
@@ -904,7 +936,7 @@ export class FieldOpsService {
     }>
   > {
     const query: Record<string, unknown> = {
-      role: { $in: ['MEMBER', 'FIELD_EXECUTIVE', 'EXECUTIVE'] },
+      role: mongoose.trusted({ $in: ['MEMBER', 'FIELD_EXECUTIVE', 'EXECUTIVE'] }),
       status: 'ACTIVE',
     };
     const normRole = normalizeUserRole(actorRole);
@@ -1269,7 +1301,7 @@ export class FieldOpsService {
       const orConditions: any[] = [];
       if (trimmedClientName) {
         orConditions.push({
-          clientName: { $regex: new RegExp(`^${escapeRegex(trimmedClientName)}$`, 'i') },
+          clientName: mongoose.trusted({ $regex: new RegExp(`^${escapeRegex(trimmedClientName)}$`, 'i') }),
         });
       }
       if (leadObjId) {
@@ -1429,7 +1461,7 @@ export class FieldOpsService {
       teamName: team?.name,
       managerName: mgr?.displayName,
       attachmentCount,
-      attachments: attachments.map(serializeAttachment),
+      attachments: attachments.map((att) => serializeAttachment(att)),
     });
   }
 
@@ -1608,11 +1640,30 @@ export class FieldOpsService {
       teamName: team?.name,
       managerName: mgr?.displayName,
       attachmentCount,
-      attachments: attachments.map(serializeAttachment),
+      attachments: attachments.map((att) => serializeAttachment(att)),
     });
   }
 
   // ─── Attachments ────────────────────────────────────────────────────────────
+
+  public async presignAttachmentUpload(
+    visitId: string,
+    input: PresignAttachmentUploadRequest,
+    actorId: string,
+    actorRole: string,
+  ): Promise<PresignAttachmentUploadResponse> {
+    if (!isValidObjectId(visitId))
+      throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Field visit not found.');
+    const doc = (await FieldVisitModel.findById(visitId).lean().exec()) as unknown as VisitDoc | null;
+    if (!doc) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Field visit not found.');
+
+    if (actorRole === 'FIELD_EXECUTIVE' && doc.executiveId.toString() !== actorId) {
+      throw new AppError(403, 'INSUFFICIENT_PERMISSIONS', 'You can only upload attachments to your own visits.');
+    }
+
+    const storageKey = this.storage.generateStorageKey(visitId, input.category, input.name);
+    return await this.storage.generatePresignedUploadUrl(storageKey, input.mimeType, 900);
+  }
 
   public async addVisitAttachment(
     visitId: string,
@@ -1631,18 +1682,43 @@ export class FieldOpsService {
 
     const user = (await UserModel.findById(actorId).lean().exec()) as unknown as ManagerUserDoc | null;
 
+    let storageKey = input.storageKey?.trim();
+    let url = input.url?.trim() || '';
+    let storageProvider = input.storageProvider || this.storage.getStorageProvider();
+
+    // If client supplied dataUrl (direct stream / fallback), upload to Cloudflare R2 / storage
+    // and DO NOT store dataUrl in MongoDB!
+    if (!storageKey && input.dataUrl) {
+      const match = input.dataUrl.match(/^data:([^;]+);base64,(.+)$/);
+      if (match && match[1] && match[2]) {
+        const mime = match[1];
+        const buffer = Buffer.from(match[2], 'base64');
+        storageKey = this.storage.generateStorageKey(visitId, input.category, input.name);
+        const uploadResult = await this.storage.uploadBuffer(storageKey, buffer, mime);
+        url = uploadResult.url;
+        storageProvider = uploadResult.storageProvider;
+      }
+    }
+
+    if (storageKey && !url) {
+      url = await this.storage.resolveAttachmentUrl(storageKey);
+    }
+
     const attachment = (await VisitAttachmentModel.create({
       visitId: new Types.ObjectId(visitId),
       name: input.name,
       category: input.category,
       mimeType: input.mimeType,
       size: input.size,
-      dataUrl: input.dataUrl,
+      storageProvider,
+      storageKey: storageKey || '',
+      url,
+      // dataUrl is purposely omitted from MongoDB so heavy binary strings are NOT saved to DB
       uploadedBy: new Types.ObjectId(actorId),
       uploadedByName: user?.displayName ?? 'User',
     })) as unknown as VisitAttachmentDoc;
 
-    return serializeAttachment(attachment);
+    return serializeAttachment(attachment, url);
   }
 
   public async listVisitAttachments(
@@ -1664,7 +1740,12 @@ export class FieldOpsService {
       .lean()
       .exec()) as unknown as VisitAttachmentDoc[];
 
-    return docs.map(serializeAttachment);
+    return await Promise.all(
+      docs.map(async (d) => {
+        const resolvedUrl = await this.storage.resolveAttachmentUrl(d.storageKey, d.url);
+        return serializeAttachment(d, resolvedUrl);
+      }),
+    );
   }
 
   public async getVisitAttachment(
@@ -1689,7 +1770,8 @@ export class FieldOpsService {
 
     if (!attachment) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Attachment not found.');
 
-    return serializeAttachment(attachment);
+    const resolvedUrl = await this.storage.resolveAttachmentUrl(attachment.storageKey, attachment.url);
+    return serializeAttachment(attachment, resolvedUrl);
   }
 
   public async deleteVisitAttachment(
@@ -1707,10 +1789,33 @@ export class FieldOpsService {
       throw new AppError(403, 'INSUFFICIENT_PERMISSIONS', 'You can only delete attachments of your own visits.');
     }
 
+    const attachment = (await VisitAttachmentModel.findOne({
+      _id: new Types.ObjectId(attachmentId),
+      visitId: new Types.ObjectId(visitId),
+    }).lean().exec()) as unknown as VisitAttachmentDoc | null;
+
+    if (!attachment) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Attachment not found.');
+
+    if (attachment.storageKey) {
+      await this.storage.deleteObject(attachment.storageKey);
+    }
+
     await VisitAttachmentModel.findOneAndDelete({
       _id: new Types.ObjectId(attachmentId),
       visitId: new Types.ObjectId(visitId),
     }).exec();
+  }
+
+  public async getStorageFile(storageKey: string): Promise<Buffer | null> {
+    return this.storage.getLocalFile(storageKey);
+  }
+
+  public async uploadStorageBuffer(
+    storageKey: string,
+    buffer: Buffer,
+    mimeType: string,
+  ): Promise<{ storageKey: string; url: string; storageProvider: VisitAttachmentStorageProvider }> {
+    return this.storage.uploadBuffer(storageKey, buffer, mimeType);
   }
 
   // ─── Action Plans & Follow-ups ─────────────────────────────────────────────
@@ -2080,6 +2185,8 @@ export class FieldOpsService {
       longitude: input.longitude ?? null,
       createdBy: createdByObjectId,
       status: 'SCHEDULED',
+      reminder1hSent: false,
+      reminder30mSent: false,
     })) as unknown as VisitDoc;
 
     try {
@@ -2095,6 +2202,14 @@ export class FieldOpsService {
       });
     } catch (logErr) {
       console.warn('Failed to log activity for createFieldVisit:', logErr);
+    }
+
+    try {
+      const { NotificationService } = await import('../notifications/notification.service.js');
+      const notifService = new NotificationService();
+      void notifService.processReminders();
+    } catch {
+      // non-blocking
     }
 
     return serializeVisit(doc, {
@@ -2136,7 +2251,9 @@ export class FieldOpsService {
     }
 
     const normRole = normalizeUserRole(actorRole);
-    const query: Record<string, unknown> = {};
+    const query: Record<string, unknown> = {
+      hiddenFromVisitsList: mongoose.trusted({ $ne: true }),
+    };
     if (normRole === 'MEMBER') {
       query.executiveId = new Types.ObjectId(actorId);
     } else if (normRole === 'MANAGER') {
@@ -2302,7 +2419,7 @@ export class FieldOpsService {
       teamName: team?.name,
       managerName: mgr?.displayName,
       attachmentCount,
-      attachments: attachments.map(serializeAttachment),
+      attachments: attachments.map((att) => serializeAttachment(att)),
     });
   }
 
@@ -2617,6 +2734,61 @@ export class FieldOpsService {
     });
   }
 
+  public async hideVisitFromVisitsList(
+    visitId: string,
+    actorId: string,
+    actorRole: string,
+  ): Promise<{ success: boolean; message: string; visitId: string }> {
+    if (!isValidObjectId(visitId))
+      throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Field visit not found.');
+    const doc = (await FieldVisitModel.findById(visitId)
+      .lean()
+      .exec()) as unknown as VisitDoc | null;
+    if (!doc) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Field visit not found.');
+
+    const normRole = normalizeUserRole(actorRole);
+    if (
+      normRole === 'MANAGER' &&
+      doc.managerId &&
+      doc.managerId.toString() !== actorId
+    ) {
+      throw new AppError(
+        403,
+        'INSUFFICIENT_PERMISSIONS',
+        'You can only manage visits from your teams.',
+      );
+    }
+    if (
+      normRole === 'MEMBER' &&
+      doc.executiveId.toString() !== actorId &&
+      doc.createdBy.toString() !== actorId
+    ) {
+      throw new AppError(
+        403,
+        'INSUFFICIENT_PERMISSIONS',
+        'You can only remove visits assigned to you.',
+      );
+    }
+
+    await FieldVisitModel.findByIdAndUpdate(visitId, {
+      $set: { hiddenFromVisitsList: true },
+    }).exec();
+
+    await this.logActivity({
+      visitId: doc._id,
+      action: 'REMOVED_FROM_VISITS_LIST',
+      performedBy: actorId,
+      performedByRole: actorRole,
+      targetUserId: doc.executiveId,
+      previousValue: doc.hiddenFromVisitsList ? 'true' : 'false',
+      newValue: 'true',
+      notes: 'Visit removed/hidden from visits list page.',
+      visitDate: doc.scheduledDate,
+    });
+
+    return { success: true, message: 'Visit removed from visits view.', visitId };
+  }
+
   public async getDateStats(
     date: string,
     actorId: string,
@@ -2713,8 +2885,11 @@ export class FieldOpsService {
         ),
       ),
     ];
-    const users = userIds.length
-      ? await UserModel.find({ _id: { $in: userIds } })
+    const validUserObjectIds = userIds
+      .filter((id) => isValidObjectId(id))
+      .map((id) => new Types.ObjectId(id));
+    const users = validUserObjectIds.length
+      ? await UserModel.find({ _id: mongoose.trusted({ $in: validUserObjectIds }) })
           .lean()
           .exec()
       : [];

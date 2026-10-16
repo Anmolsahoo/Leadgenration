@@ -18,6 +18,7 @@ import {
   updateManagerRequestSchema,
   updateTeamRequestSchema,
   uploadAttachmentRequestSchema,
+  presignAttachmentUploadRequestSchema,
 } from '@leadsphere/contracts';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -459,6 +460,23 @@ export function createFieldOpsRouter(authService: AuthService): Router {
   );
 
   router.post(
+    '/field-visits/:id/attachments/presign-upload',
+    requireCsrf,
+    requireAuth,
+    requireRole('USER', 'ADMIN', 'EXECUTIVE', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE'),
+    validateBody(presignAttachmentUploadRequestSchema),
+    async (request, response) => {
+      const result = await service.presignAttachmentUpload(
+        String(request.params.id),
+        presignAttachmentUploadRequestSchema.parse(request.body),
+        request.authUser!.id,
+        request.authUser!.role,
+      );
+      response.json(result);
+    },
+  );
+
+  router.post(
     '/field-visits/:id/attachments',
     requireCsrf,
     requireAuth,
@@ -505,6 +523,38 @@ export function createFieldOpsRouter(authService: AuthService): Router {
       response.json({ success: true, message: 'Attachment deleted.' });
     },
   );
+
+  router.get('/storage/file/*key', async (request, response) => {
+    const rawKey = request.params.key;
+    const key = Array.isArray(rawKey) ? rawKey.join('/') : String(rawKey || '');
+    const file = await service.getStorageFile(key);
+    if (!file) {
+      response.status(404).send('File not found');
+      return;
+    }
+    response.setHeader('Cache-Control', 'public, max-age=86400');
+    response.send(file);
+  });
+
+  router.put('/storage/upload', async (request, response) => {
+    const key = String(request.query.key || '');
+    if (!key) {
+      response.status(400).send('Missing key');
+      return;
+    }
+    const chunks: Buffer[] = [];
+    request.on('data', (chunk) => chunks.push(Buffer.from(chunk)));
+    request.on('end', async () => {
+      try {
+        const buffer = Buffer.concat(chunks);
+        const mimeType = request.headers['content-type'] || 'application/octet-stream';
+        const res = await service.uploadStorageBuffer(key, buffer, mimeType);
+        response.json({ success: true, ...res });
+      } catch (err) {
+        response.status(500).send(err instanceof Error ? err.message : 'Upload failed');
+      }
+    });
+  });
 
   // ─── Action Plans & Follow-ups ─────────────────────────────────────────────
 
@@ -650,6 +700,21 @@ export function createFieldOpsRouter(authService: AuthService): Router {
         request.authUser!.role,
       );
       response.json({ visit });
+    },
+  );
+
+  router.delete(
+    '/field-visits/:id',
+    requireCsrf,
+    requireAuth,
+    requireRole('ADMIN', 'MANAGER', 'MEMBER', 'USER', 'LEAD_EXECUTIVE_MANAGER', 'FIELD_EXECUTIVE', 'EXECUTIVE'),
+    async (request, response) => {
+      const result = await service.hideVisitFromVisitsList(
+        String(request.params.id),
+        request.authUser!.id,
+        request.authUser!.role,
+      );
+      response.json(result);
     },
   );
 

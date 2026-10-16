@@ -156,7 +156,7 @@ export function Toaster() {
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none fixed bottom-4 right-4 z-[99999] flex flex-col gap-2.5 max-w-md w-full px-4 sm:px-0"
+      className="pointer-events-none fixed bottom-4 sm:bottom-6 inset-x-3 sm:inset-x-auto sm:right-6 z-[99999] flex flex-col gap-2.5 sm:max-w-md pb-[max(0px,env(safe-area-inset-bottom))]"
     >
       {toasts.map((t) => (
         <ToastCard key={t.id} item={t} onDismiss={() => removeToast(t.id)} />

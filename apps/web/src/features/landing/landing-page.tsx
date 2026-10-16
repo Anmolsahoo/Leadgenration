@@ -116,7 +116,7 @@ const workflowSteps = [
 ];
 
 const highlights = [
-  { label: 'Verified Global Data', value: '100% OSM Ground Truth' },
+  { label: 'Verified Global Data', value: '100% Verified B2B Data' },
   { label: 'Search Speed', value: '< 1.2s Average Query' },
   { label: 'Field CRM Support', value: 'Live Visits & Check-ins' },
   { label: 'Data Ownership', value: 'Zero Scraping Bans' },
@@ -340,7 +340,7 @@ export function LandingPage() {
                     <p className="text-xs font-semibold text-slate-400 uppercase">
                       Geocoding Engine
                     </p>
-                    <p className="text-lg font-bold text-sky-300">OSM Nominatim</p>
+                    <p className="text-lg font-bold text-sky-300">Google Places & Geocoding</p>
                     <p className="text-xs text-slate-400">{currentStep.previewContent.speed}</p>
                   </div>
                 </div>

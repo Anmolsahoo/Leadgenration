@@ -39,7 +39,7 @@ import { SelectDropdown } from '../../components/ui/select-dropdown';
 import { toast } from '../../components/ui/toast';
 import {
   addVisitActionPlan,
-  addVisitAttachment,
+  uploadVisitFileToStorage,
   completeVisitActionPlan,
   convertVisitToSavedLead,
   deleteVisitAttachment,
@@ -237,10 +237,10 @@ export function VisitDetailsPage({ visitIdOverride, isDrawer, onClose }: VisitDe
   });
 
   const uploadMutation = useMutation({
-    mutationFn: (payload: { name: string; category: VisitAttachmentCategory; mimeType: string; size: number; dataUrl: string }) =>
-      addVisitAttachment(visitId!, payload),
+    mutationFn: (payload: { file: File; category: VisitAttachmentCategory }) =>
+      uploadVisitFileToStorage(visitId!, payload.file, payload.category),
     onSuccess: (newAtt) => {
-      toast.success('File Uploaded', `${newAtt.name} added to visit.`);
+      toast.success('File Uploaded', `${newAtt.name} saved to cloud storage.`);
       void queryClient.invalidateQueries({ queryKey: ['field-visit-attachments', visitId] });
       void queryClient.invalidateQueries({ queryKey: ['field-visit', visitId] });
     },
@@ -338,18 +338,10 @@ export function VisitDetailsPage({ visitIdOverride, isDrawer, onClose }: VisitDe
       toast.error('Invalid File Type', `${file.name} is not an image file (JPG, PNG, WebP).`);
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = reader.result as string;
-      uploadMutation.mutate({
-        name: file.name,
-        category: 'PHOTO',
-        mimeType: file.type || 'image/jpeg',
-        size: file.size,
-        dataUrl,
-      });
-    };
-    reader.readAsDataURL(file);
+    uploadMutation.mutate({
+      file,
+      category: 'PHOTO',
+    });
   };
 
   const handleMultiplePhotos = (files: FileList | File[]) => {
@@ -361,11 +353,14 @@ export function VisitDetailsPage({ visitIdOverride, isDrawer, onClose }: VisitDe
   const handleDownloadAllPhotos = () => {
     if (photos.length === 0) return;
     photos.forEach((photo, idx) => {
-      if (!photo.dataUrl) return;
+      const targetUrl = photo.url || photo.dataUrl;
+      if (!targetUrl) return;
       setTimeout(() => {
         const a = document.createElement('a');
-        a.href = photo.dataUrl!;
+        a.href = targetUrl;
         a.download = photo.name || `visit-photo-${idx + 1}.jpg`;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -379,18 +374,10 @@ export function VisitDetailsPage({ visitIdOverride, isDrawer, onClose }: VisitDe
       toast.error('File Too Large', `${file.name} exceeds maximum size of 50MB.`);
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = reader.result as string;
-      uploadMutation.mutate({
-        name: file.name,
-        category,
-        mimeType: file.type || 'application/octet-stream',
-        size: file.size,
-        dataUrl,
-      });
-    };
-    reader.readAsDataURL(file);
+    uploadMutation.mutate({
+      file,
+      category,
+    });
   };
 
   const handleMultipleDocuments = (files: FileList | File[], category: 'AUDIT' | 'STRATEGY_PLAN') => {
@@ -402,11 +389,14 @@ export function VisitDetailsPage({ visitIdOverride, isDrawer, onClose }: VisitDe
   const handleDownloadAllDocuments = (docs: VisitAttachment[], label: string) => {
     if (docs.length === 0) return;
     docs.forEach((doc, idx) => {
-      if (!doc.dataUrl) return;
+      const targetUrl = doc.url || doc.dataUrl;
+      if (!targetUrl) return;
       setTimeout(() => {
         const a = document.createElement('a');
-        a.href = doc.dataUrl!;
+        a.href = targetUrl;
         a.download = doc.name || `${label.toLowerCase()}-doc-${idx + 1}`;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -523,9 +513,13 @@ export function VisitDetailsPage({ visitIdOverride, isDrawer, onClose }: VisitDe
             <Button
               size="sm"
               variant="outline"
-              onClick={() => {
-                exportVisitsToExcel([visit], (visit.visitId || visit.id).toLowerCase());
-                toast.success('Excel Downloaded', 'Exported visit details to Excel.');
+              onClick={async () => {
+                try {
+                  await exportVisitsToExcel([visit], (visit.visitId || visit.id).toLowerCase());
+                  toast.success('Excel Downloaded', 'Exported visit details to Excel.');
+                } catch (err) {
+                  toast.error('Export Failed', err instanceof Error ? err.message : 'Error generating Excel file');
+                }
               }}
               className="text-xs border-white/10 text-slate-300 hover:bg-white/5 hover:text-emerald-300 gap-1.5 h-8 rounded-lg"
               title="Export this visit to Excel (.xlsx)"
@@ -1041,7 +1035,9 @@ export function VisitDetailsPage({ visitIdOverride, isDrawer, onClose }: VisitDe
               </div>
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                {photos.map((photo) => (
+                {photos.map((photo) => {
+                  const photoUrl = photo.url || photo.dataUrl;
+                  return (
                   <div
                     key={photo.id}
                     className="group relative rounded-xl border border-white/10 bg-slate-900/60 overflow-hidden hover:border-sky-500/40 transition shadow-sm"
@@ -1050,9 +1046,9 @@ export function VisitDetailsPage({ visitIdOverride, isDrawer, onClose }: VisitDe
                       onClick={() => setPreviewAttachment(photo)}
                       className="aspect-square w-full bg-slate-950 flex items-center justify-center cursor-pointer overflow-hidden relative"
                     >
-                      {photo.dataUrl ? (
+                      {photoUrl ? (
                         <img
-                          src={photo.dataUrl}
+                          src={photoUrl}
                           alt={photo.name}
                           className="h-full w-full object-cover group-hover:scale-105 transition duration-200"
                         />
@@ -1071,10 +1067,12 @@ export function VisitDetailsPage({ visitIdOverride, isDrawer, onClose }: VisitDe
                         >
                           <Eye className="h-4 w-4" />
                         </button>
-                        {photo.dataUrl && (
+                        {photoUrl && (
                           <a
-                            href={photo.dataUrl}
+                            href={photoUrl}
                             download={photo.name || 'field-visit-photo.jpg'}
+                            target="_blank"
+                            rel="noopener noreferrer"
                             onClick={(e) => e.stopPropagation()}
                             className="rounded-lg bg-sky-600/80 hover:bg-sky-500 p-2 text-white backdrop-blur-sm transition"
                             title="Extract / Download to local system"
@@ -1089,10 +1087,12 @@ export function VisitDetailsPage({ visitIdOverride, isDrawer, onClose }: VisitDe
                         {photo.name}
                       </span>
                       <div className="flex items-center gap-0.5 shrink-0">
-                        {photo.dataUrl && (
+                        {photoUrl && (
                           <a
-                            href={photo.dataUrl}
+                            href={photoUrl}
                             download={photo.name || 'field-visit-photo.jpg'}
+                            target="_blank"
+                            rel="noopener noreferrer"
                             className="text-slate-400 hover:text-sky-400 p-1 rounded transition"
                             title="Extract to local device"
                           >
@@ -1113,7 +1113,8 @@ export function VisitDetailsPage({ visitIdOverride, isDrawer, onClose }: VisitDe
                       <span>{photo.uploadedByName || 'User'}</span>
                     </div>
                   </div>
-                ))}
+                );
+              })}
               </div>
             )}
           </div>
@@ -1273,10 +1274,12 @@ export function VisitDetailsPage({ visitIdOverride, isDrawer, onClose }: VisitDe
                           >
                             <Eye className="h-3.5 w-3.5" />
                           </button>
-                          {doc.dataUrl && (
+                          {(doc.url || doc.dataUrl) && (
                             <a
-                              href={doc.dataUrl}
+                              href={doc.url || doc.dataUrl}
                               download={doc.name}
+                              target="_blank"
+                              rel="noopener noreferrer"
                               className="rounded p-1 text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10 transition"
                               title="Extract / Download to local system"
                             >
@@ -1455,10 +1458,12 @@ export function VisitDetailsPage({ visitIdOverride, isDrawer, onClose }: VisitDe
                           >
                             <Eye className="h-3.5 w-3.5" />
                           </button>
-                          {doc.dataUrl && (
+                          {(doc.url || doc.dataUrl) && (
                             <a
-                              href={doc.dataUrl}
+                              href={doc.url || doc.dataUrl}
                               download={doc.name}
+                              target="_blank"
+                              rel="noopener noreferrer"
                               className="rounded p-1 text-indigo-400 hover:text-indigo-300 hover:bg-indigo-500/10 transition"
                               title="Extract / Download to local system"
                             >
@@ -1815,54 +1820,63 @@ export function VisitDetailsPage({ visitIdOverride, isDrawer, onClose }: VisitDe
             >
               <X className="h-6 w-6" />
             </button>
-            {previewAttachment.dataUrl &&
-            (previewAttachment.category === 'PHOTO' || previewAttachment.mimeType.startsWith('image/')) ? (
-              <img
-                src={previewAttachment.dataUrl}
-                alt={previewAttachment.name}
-                className="max-h-[80vh] max-w-full rounded-xl object-contain shadow-2xl border border-white/10"
-              />
-            ) : previewAttachment.dataUrl && previewAttachment.mimeType === 'application/pdf' ? (
-              <div className="w-full h-[70vh] rounded-xl overflow-hidden border border-white/10 bg-slate-900 shadow-2xl">
-                <iframe
-                  src={previewAttachment.dataUrl}
-                  title={previewAttachment.name}
-                  className="w-full h-full border-0"
-                />
-              </div>
-            ) : (
-              <div className="p-8 text-center text-slate-300 rounded-2xl border border-white/10 bg-slate-900 shadow-2xl max-w-md w-full space-y-3">
-                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-sky-500/10 text-sky-400 border border-sky-500/20 mx-auto">
-                  <FileText className="h-7 w-7" />
-                </div>
-                <p className="text-sm font-semibold text-white truncate">{previewAttachment.name}</p>
-                <p className="text-xs text-slate-400">
-                  {previewAttachment.size >= 1024 * 1024
-                    ? (previewAttachment.size / (1024 * 1024)).toFixed(1) + ' MB'
-                    : Math.round(previewAttachment.size / 1024) + ' KB'}{' '}
-                  • Document ready for extraction to local system.
-                </p>
-              </div>
-            )}
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 w-full px-2">
-              <div className="text-left min-w-0">
-                <p className="text-xs font-semibold text-white truncate">{previewAttachment.name}</p>
-                <p className="text-[11px] text-slate-400">
-                  Uploaded by {previewAttachment.uploadedByName || 'User'} on{' '}
-                  {new Date(previewAttachment.createdAt).toLocaleString()}
-                </p>
-              </div>
-              {previewAttachment.dataUrl && (
-                <a
-                  href={previewAttachment.dataUrl}
-                  download={previewAttachment.name || 'document'}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-medium transition shadow-sm"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  <span>Extract / Download</span>
-                </a>
-              )}
-            </div>
+            {(() => {
+              const previewUrl = previewAttachment.url || previewAttachment.dataUrl;
+              return (
+                <>
+                  {previewUrl &&
+                  (previewAttachment.category === 'PHOTO' || previewAttachment.mimeType.startsWith('image/')) ? (
+                    <img
+                      src={previewUrl}
+                      alt={previewAttachment.name}
+                      className="max-h-[80vh] max-w-full rounded-xl object-contain shadow-2xl border border-white/10"
+                    />
+                  ) : previewUrl && previewAttachment.mimeType === 'application/pdf' ? (
+                    <div className="w-full h-[70vh] rounded-xl overflow-hidden border border-white/10 bg-slate-900 shadow-2xl">
+                      <iframe
+                        src={previewUrl}
+                        title={previewAttachment.name}
+                        className="w-full h-full border-0"
+                      />
+                    </div>
+                  ) : (
+                    <div className="p-8 text-center text-slate-300 rounded-2xl border border-white/10 bg-slate-900 shadow-2xl max-w-md w-full space-y-3">
+                      <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-sky-500/10 text-sky-400 border border-sky-500/20 mx-auto">
+                        <FileText className="h-7 w-7" />
+                      </div>
+                      <p className="text-sm font-semibold text-white truncate">{previewAttachment.name}</p>
+                      <p className="text-xs text-slate-400">
+                        {previewAttachment.size >= 1024 * 1024
+                          ? (previewAttachment.size / (1024 * 1024)).toFixed(1) + ' MB'
+                          : Math.round(previewAttachment.size / 1024) + ' KB'}{' '}
+                        • Document ready for extraction to local system.
+                      </p>
+                    </div>
+                  )}
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-3 w-full px-2">
+                    <div className="text-left min-w-0">
+                      <p className="text-xs font-semibold text-white truncate">{previewAttachment.name}</p>
+                      <p className="text-[11px] text-slate-400">
+                        Uploaded by {previewAttachment.uploadedByName || 'User'} on{' '}
+                        {new Date(previewAttachment.createdAt).toLocaleString()}
+                      </p>
+                    </div>
+                    {previewUrl && (
+                      <a
+                        href={previewUrl}
+                        download={previewAttachment.name || 'document'}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-medium transition shadow-sm"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        <span>Extract / Download</span>
+                      </a>
+                    )}
+                  </div>
+                </>
+              );
+            })()}
           </div>
         </div>
       )}

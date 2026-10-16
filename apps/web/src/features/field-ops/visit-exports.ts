@@ -1,6 +1,3 @@
-import { jsPDF } from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import * as XLSX from 'xlsx';
 import type { FieldVisit } from '@leadsphere/contracts';
 
 /**
@@ -53,10 +50,12 @@ function formatLoadRequirements(visit: FieldVisit): string {
 /**
  * Export all visits to Excel (.xlsx) file
  */
-export function exportVisitsToExcel(visits: FieldVisit[], filenameSuffix = 'all'): void {
+export async function exportVisitsToExcel(visits: FieldVisit[], filenameSuffix = 'all'): Promise<void> {
   if (!visits.length) {
     throw new Error('No visit records available to export.');
   }
+
+  const XLSX = await import('xlsx');
 
   // Map every single visit field into a comprehensive, readable row
   const rows = visits.map((v, index) => {
@@ -147,14 +146,19 @@ export function exportVisitsToExcel(visits: FieldVisit[], filenameSuffix = 'all'
 /**
  * Export visits to a beautifully formatted PDF report
  */
-export function exportVisitsToPdf(
+export async function exportVisitsToPdf(
   visits: FieldVisit[],
   title = 'Field Visits Report',
   filenameSuffix = 'all',
-): void {
+): Promise<void> {
   if (!visits.length) {
     throw new Error('No visit records available to export.');
   }
+
+  const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable'),
+  ]);
 
   // Create landscape A4 document
   const doc = new jsPDF({
@@ -312,7 +316,12 @@ export function exportVisitsToPdf(
 /**
  * Export a single visit dossier as a clean PDF
  */
-export function exportSingleVisitToPdf(visit: FieldVisit): void {
+export async function exportSingleVisitToPdf(visit: FieldVisit): Promise<void> {
+  const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable'),
+  ]);
+
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',

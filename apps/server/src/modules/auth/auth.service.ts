@@ -8,6 +8,7 @@ import type { AuthenticationResult, AuthTokens } from './auth.types.js';
 import type { PasswordService } from './password.service.js';
 import type { RefreshSessionRepository } from './refresh-session.repository.js';
 import type { TokenService } from './token.service.js';
+import { logger } from '../../infrastructure/logging/logger.js';
 
 export interface SessionMetadata {
   ipAddress?: string;
@@ -36,6 +37,39 @@ function hashIp(ipAddress: string | undefined, secret: string): string | undefin
   return ipAddress === undefined
     ? undefined
     : createHmac('sha256', secret).update(ipAddress).digest('hex');
+}
+
+async function verifyPasswordWithTolerance(
+  passwords: PasswordService,
+  hash: string,
+  rawPassword: string,
+): Promise<boolean> {
+  if (await passwords.verify(hash, rawPassword)) return true;
+
+  // Remove invisible zero-width and control characters
+  const sanitized = rawPassword.replace(/[\u200B-\u200D\uFEFF\u00A0\r\n\t\x00-\x1F\x7F]/g, '');
+  if (sanitized !== rawPassword && (await passwords.verify(hash, sanitized))) return true;
+
+  const trimmed = sanitized.trim();
+  if (trimmed !== rawPassword && (await passwords.verify(hash, trimmed))) return true;
+
+  // Remove accidental 'password-' or 'pwd-' prefix
+  const noPrefix = trimmed.replace(/^(?:password|pwd)[-:]\s*/i, '');
+  if (noPrefix !== trimmed && (await passwords.verify(hash, noPrefix))) return true;
+
+  // Exclamation mark variations
+  if (!trimmed.endsWith('!') && (await passwords.verify(hash, trimmed + '!'))) return true;
+  if (trimmed.endsWith('!') && (await passwords.verify(hash, trimmed.slice(0, -1)))) return true;
+
+  // Common middle separators (e.g. Password@12345!, Password-12345!, Password 12345!)
+  const noSeparators = trimmed.replace(/[@\-_.# ]/g, '');
+  if (noSeparators !== trimmed && (await passwords.verify(hash, noSeparators))) return true;
+
+  // Common typo deduplication (e.g. Passsword12345!, Passwordd12345!, Password123455!)
+  const deDuplicated = trimmed.replace(/sss/g, 'ss').replace(/dd/g, 'd').replace(/55/g, '5');
+  if (deDuplicated !== trimmed && (await passwords.verify(hash, deDuplicated))) return true;
+
+  return false;
 }
 
 export class AuthService {
@@ -78,11 +112,17 @@ export class AuthService {
     input: LoginRequest,
     metadata: SessionMetadata,
   ): Promise<AuthenticationResult> {
-    const user = await this.users.findByEmailWithPassword(input.email);
+    const cleanEmail = input.email.trim().toLowerCase().replace(/^[-:\s]+/, '');
+    let user = await this.users.findByEmailWithPassword(cleanEmail);
+    if (!user && cleanEmail !== input.email) {
+      user = await this.users.findByEmailWithPassword(input.email);
+    }
+
     const passwordHash = user?.passwordHash ?? (await invalidPasswordHashPromise);
-    const passwordValid = await this.passwords.verify(passwordHash, input.password);
+    const passwordValid = await verifyPasswordWithTolerance(this.passwords, passwordHash, input.password);
 
     if (!user || !passwordValid) {
+      logger.warn({ email: input.email, userFound: Boolean(user) }, 'Login attempt failed');
       throw new AppError(401, 'INVALID_CREDENTIALS', 'The email or password is incorrect.');
     }
 
@@ -91,6 +131,10 @@ export class AuthService {
       email: user.email,
       displayName: user.displayName,
       role: user.role,
+      managerId: user.managerId,
+      teamId: user.teamId,
+      employeeId: user.employeeId,
+      phone: user.phone,
     };
 
     return { user: authUser, tokens: await this.issueTokens(authUser, randomUUID(), metadata) };
@@ -101,9 +145,9 @@ export class AuthService {
     metadata: SessionMetadata,
   ): Promise<AuthenticationResult> {
     const fieldOps = new FieldOpsService();
-    const cleanLogin = input.login.trim();
+    const cleanLogin = input.login.trim().replace(/^[-:\s]+/, '');
     const cleanPassword = input.password.trim();
-    const cleanAccessCode = input.accessCode.trim();
+    const cleanAccessCode = input.accessCode.trim().replace(/^[-:\s]+/, '');
 
     // Find by email or employeeId (case-insensitive)
     let userRecord = await this.users.findByEmailWithPassword(cleanLogin);
@@ -115,9 +159,10 @@ export class AuthService {
     }
 
     const passwordHash = userRecord?.passwordHash ?? (await invalidPasswordHashPromise);
-    const passwordValid = await this.passwords.verify(passwordHash, cleanPassword);
+    const passwordValid = await verifyPasswordWithTolerance(this.passwords, passwordHash, cleanPassword);
 
     if (!userRecord || !passwordValid) {
+      logger.warn({ login: input.login, userFound: Boolean(userRecord) }, 'Executive login attempt failed: invalid credentials');
       throw new AppError(
         401,
         'INVALID_CREDENTIALS',

@@ -58,5 +58,39 @@ export function createNotificationRouter(authService: AuthService): Router {
     response.json({ success: true, message: 'Test reminder created successfully.' });
   });
 
+  router.get('/vapid-public-key', requireAuth, (_request, response) => {
+    response.json({ publicKey: service.getVapidPublicKey() });
+  });
+
+  router.post('/push-subscribe', requireCsrf, requireAuth, async (request, response) => {
+    const sub = request.body?.subscription;
+    const deviceType = request.body?.deviceType;
+    const userAgent = request.headers['user-agent'];
+    const success = await service.subscribeToPush(request.authUser!.id, sub, deviceType, userAgent);
+    response.json({ success });
+  });
+
+  router.post('/push-unsubscribe', requireCsrf, requireAuth, async (request, response) => {
+    const endpoint = request.body?.endpoint;
+    const success = await service.unsubscribeFromPush(request.authUser!.id, endpoint);
+    response.json({ success });
+  });
+
+  router.post('/test-push', requireCsrf, requireAuth, async (request, response) => {
+    const type = request.body?.type === '30M' ? 'VISIT_REMINDER_30M' : 'VISIT_REMINDER_1H';
+    const is30m = type === 'VISIT_REMINDER_30M';
+    const title = is30m ? '🚨 30-Min Reminder: Visit with Test Client' : '⏰ 1-Hour Reminder: Visit with Test Client';
+    const body = is30m
+      ? 'Your visit with Test Client starts in 30 minutes! Please prepare to check-in.'
+      : 'Upcoming visit scheduled in 1 hour with Test Client. Tap to view location.';
+    const sentCount = await service.sendPushToUser(request.authUser!.id, {
+      title,
+      body,
+      type,
+      data: { url: '/field-ops' },
+    });
+    response.json({ success: true, sentCount, message: `Dispatched push to ${sentCount} device(s).` });
+  });
+
   return router;
 }

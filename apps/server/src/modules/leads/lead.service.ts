@@ -1450,6 +1450,8 @@ export class LeadService {
       priority: input.priority || lead.priority || 'MEDIUM',
       reason: input.reason,
       status: 'PENDING',
+      reminder1hSent: false,
+      reminder30mSent: false,
     });
 
     await LeadActivityModel.create({
@@ -1474,6 +1476,14 @@ export class LeadService {
       await this.syncLeadFollowUpToFieldVisit(userId, role, lead, followUp, input);
     } catch (syncErr) {
       console.warn('Failed to sync LeadFollowUp to FieldVisit:', syncErr);
+    }
+
+    try {
+      const { NotificationService } = await import('../notifications/notification.service.js');
+      const notifService = new NotificationService();
+      void notifService.processReminders();
+    } catch {
+      // non-blocking
     }
 
     const assignedUser = await UserModel.findById(assignedToUserId).lean().exec();
@@ -1508,7 +1518,11 @@ export class LeadService {
     if (normRole === 'MEMBER') query.assignedToUserId = new Types.ObjectId(userId);
 
     const updateSet: Record<string, unknown> = {};
-    if (input.dueAt) updateSet.dueAt = new Date(input.dueAt);
+    if (input.dueAt) {
+      updateSet.dueAt = new Date(input.dueAt);
+      updateSet.reminder1hSent = false;
+      updateSet.reminder30mSent = false;
+    }
     if (input.priority) updateSet.priority = input.priority;
     if (input.reason) updateSet.reason = input.reason;
     if (input.status) {
@@ -1537,6 +1551,14 @@ export class LeadService {
       await this.syncUpdateFollowUpToFieldVisit(followUp, input);
     } catch (syncErr) {
       console.warn('Failed to sync update to FieldVisit:', syncErr);
+    }
+
+    try {
+      const { NotificationService } = await import('../notifications/notification.service.js');
+      const notifService = new NotificationService();
+      void notifService.processReminders();
+    } catch {
+      // non-blocking
     }
 
     await LeadActivityModel.create({
@@ -2005,9 +2027,14 @@ export class LeadService {
     if (input.dueAt) {
       const dueDate = new Date(input.dueAt);
       if (!isNaN(dueDate.getTime())) {
-        updateSet.scheduledDate = dueDate.toISOString().slice(0, 10);
+        const year = dueDate.getFullYear();
+        const month = String(dueDate.getMonth() + 1).padStart(2, '0');
+        const day = String(dueDate.getDate()).padStart(2, '0');
+        updateSet.scheduledDate = `${year}-${month}-${day}`;
         updateSet.scheduledTime = `${String(dueDate.getHours()).padStart(2, '0')}:${String(dueDate.getMinutes()).padStart(2, '0')}`;
         updateSet.nextActionDueAt = dueDate;
+        updateSet.reminder1hSent = false;
+        updateSet.reminder30mSent = false;
       }
     }
     if (input.reason) {
@@ -2218,7 +2245,7 @@ export class LeadService {
     const lead = await this.findLeadWithAuth(userId, role, input.leadId);
     const target = await UserModel.findOne({
       _id: new Types.ObjectId(input.assignedToUserId),
-      role: { $in: ['FIELD_EXECUTIVE', 'EXECUTIVE', 'MEMBER', 'USER'] },
+      role: mongoose.trusted({ $in: ['FIELD_EXECUTIVE', 'EXECUTIVE', 'MEMBER', 'USER'] }),
       status: 'ACTIVE',
     })
       .lean()
@@ -2264,7 +2291,7 @@ export class LeadService {
     });
     const [leadDoc, users] = await Promise.all([
       SavedLeadModel.findById(input.leadId).select('businessSnapshot').lean().exec(),
-      UserModel.find({ _id: { $in: [managerId, target._id, new Types.ObjectId(userId)] } })
+      UserModel.find({ _id: mongoose.trusted({ $in: [managerId, target._id, new Types.ObjectId(userId)] }) })
         .select('displayName email')
         .lean()
         .exec(),
@@ -2308,7 +2335,7 @@ export class LeadService {
       this.assertValidId(input.assignedToUserId);
       const target = await UserModel.findOne({
         _id: input.assignedToUserId,
-        role: { $in: ['FIELD_EXECUTIVE', 'EXECUTIVE', 'MEMBER', 'USER'] },
+        role: mongoose.trusted({ $in: ['FIELD_EXECUTIVE', 'EXECUTIVE', 'MEMBER', 'USER'] }),
         status: 'ACTIVE',
         managerId: doc.managerId,
       })

@@ -14,6 +14,7 @@ import {
   Navigation,
   PhoneCall,
   Plus,
+  Sparkles,
   Timer,
   UserCheck,
   X,
@@ -47,6 +48,7 @@ import { PhoneActionDropdown } from '../search/phone-action-dropdown';
 import { useCurrentUser } from '../auth/auth-hooks';
 import { StartVisitModal } from '../field-ops/start-visit-modal';
 import { VisitDetailsPage } from '../field-ops/visit-details-page';
+import { AiBusinessIntelligenceModal } from '../ai-intelligence/ai-business-intelligence-modal';
 
 const statuses: LeadStatus[] = [
   'NEW',
@@ -88,6 +90,7 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
   const [showWorkAssignmentModal, setShowWorkAssignmentModal] = useState<boolean>(false);
   const [editingWork, setEditingWork] = useState<WorkAssignment | null>(null);
   const [editingFollowUp, setEditingFollowUp] = useState<LeadFollowUp | null>(null);
+  const [showAiModal, setShowAiModal] = useState<boolean>(false);
   const [newNote, setNewNote] = useState<string>('');
 
   const leadQuery = useQuery({
@@ -328,12 +331,52 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
             </Section>
           )}
 
+          {/* AI Business Intelligence Section */}
+          <div className="rounded-xl border border-indigo-500/30 bg-gradient-to-r from-indigo-500/10 via-sky-500/10 to-slate-900/40 p-4 space-y-3 shadow-inner">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 shrink-0">
+                  <Sparkles className="h-4 w-4 text-sky-400" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <h4 className="text-xs font-bold text-white tracking-wide">
+                      AI Business Intelligence
+                    </h4>
+                    <span className="rounded bg-sky-500/20 px-1.5 py-0.5 text-[9px] font-semibold text-sky-300 border border-sky-500/30 uppercase">
+                      New
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-400">
+                    Automated website research, signal discovery & audit
+                  </p>
+                </div>
+              </div>
+              <Button
+                size="sm"
+                onClick={() => setShowAiModal(true)}
+                className="bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-semibold shadow-md shadow-sky-500/20 text-xs gap-1.5 h-8"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>AI Business Intelligence</span>
+              </Button>
+            </div>
+          </div>
+
           {/* Quick Actions Grid matching BusinessDetailsDrawer & Screenshot */}
           <div className="pt-2 border-t border-white/10 space-y-3">
             <h3 className="text-xs font-bold uppercase tracking-[.16em] text-sky-300">
               Quick Actions
             </h3>
             <div className="grid gap-2 sm:grid-cols-2">
+              <Button
+                variant="outline"
+                className="border-indigo-500/40 bg-indigo-500/10 text-indigo-300 hover:bg-indigo-500/20 hover:text-white"
+                onClick={() => setShowAiModal(true)}
+              >
+                <Sparkles className="mr-1.5 h-4 w-4 text-sky-400" />
+                AI Business Intelligence
+              </Button>
               <PhoneActionDropdown
                 businessName={lead?.business.name}
                 phone={lead?.business.phone || lead?.business.mobile}
@@ -1132,6 +1175,14 @@ export function LeadDetailDrawer({ leadId, userRole, onClose }: LeadDetailDrawer
             void activitiesQuery.refetch();
             void leadQuery.refetch();
           }}
+        />
+      )}
+      {/* AI Business Intelligence Modal */}
+      {showAiModal && lead && (
+        <AiBusinessIntelligenceModal
+          lead={lead}
+          isOpen={showAiModal}
+          onClose={() => setShowAiModal(false)}
         />
       )}
       </aside>

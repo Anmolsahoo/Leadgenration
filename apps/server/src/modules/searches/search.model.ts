@@ -38,7 +38,7 @@ const searchSchema = new Schema(
       type: String,
       required: true,
       enum: ['GOOGLE', 'OPENSTREETMAP'],
-      default: 'OPENSTREETMAP',
+      default: 'GOOGLE',
     },
     center: { type: pointSchema, required: true },
     radiusMeters: { type: Number, required: true, min: 100, max: 10_000 },

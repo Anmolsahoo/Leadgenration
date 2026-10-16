@@ -105,8 +105,6 @@ export function normalizeOverpassElement(
     id: `openstreetmap:${element.type}:${element.id}`,
     provider: 'OPENSTREETMAP' as const,
     providerId,
-    osmType: element.type,
-    osmId: element.id,
     name: firstTag(tags, ['name', 'brand', 'operator']) ?? `Unnamed ${type}`,
     category: getLeadSphereCategory(typeKey),
     type,

@@ -37,14 +37,14 @@ async function bootstrapWorker(): Promise<void> {
   await fieldVisitWorker.waitUntilReady();
   logger.info('Field visit status worker ready');
 
-  // Appointment 1h & 30m reminders: schedule repeatable job every 60 seconds
+  // Appointment 1h & 30m reminders: schedule repeatable job every 30 seconds
   const reminderQueue = new Queue(REMINDER_QUEUE, {
     connection: { url: env.REDIS_URL },
   });
   await reminderQueue.add(
     'process-reminders',
     {},
-    { repeat: { every: 60_000 }, jobId: 'appointment-reminders-recurring' },
+    { repeat: { every: 30_000 }, jobId: 'appointment-reminders-recurring' },
   );
   // Also immediately queue a one-shot run on startup
   await reminderQueue.add('process-reminders-startup', {});

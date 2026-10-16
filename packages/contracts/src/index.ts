@@ -158,24 +158,6 @@ export const businessResultSchema = z.object({
   id: z.string(),
   provider: businessProviderSchema,
   providerId: z.string(),
-  osmType: z.preprocess(
-    (val) =>
-      val === null || val === undefined || val === ''
-        ? undefined
-        : typeof val === 'string'
-          ? val.toLowerCase()
-          : val,
-    z.enum(['node', 'way', 'relation']).optional(),
-  ),
-  osmId: z.preprocess(
-    (val) =>
-      val === null || val === undefined || val === ''
-        ? undefined
-        : typeof val === 'number'
-          ? Math.round(val)
-          : Number(val) || undefined,
-    z.number().int().positive().optional(),
-  ),
   name: z.string(),
   category: z.string().default('Other'),
   type: z.string().default('Business'),
@@ -966,7 +948,10 @@ export const loginRequestSchema = z.object({
 });
 export type LoginRequest = z.infer<typeof loginRequestSchema>;
 
-export const authResponseSchema = z.object({ user: authUserSchema });
+export const authResponseSchema = z.object({
+  user: authUserSchema,
+  token: z.string().optional(),
+});
 export type AuthResponse = z.infer<typeof authResponseSchema>;
 
 export const csrfResponseSchema = z.object({ csrfToken: z.string().min(32) });
@@ -1130,6 +1115,14 @@ export const visitAttachmentCategorySchema = z.enum([
 ]);
 export type VisitAttachmentCategory = z.infer<typeof visitAttachmentCategorySchema>;
 
+export const visitAttachmentStorageProviderSchema = z.enum([
+  'CLOUDINARY',
+  'CLOUDFLARE_R2',
+  'LOCAL',
+  'DATA_URL',
+]);
+export type VisitAttachmentStorageProvider = z.infer<typeof visitAttachmentStorageProviderSchema>;
+
 export const visitAttachmentSchema = z.object({
   id: z.string(),
   visitId: z.string(),
@@ -1137,6 +1130,9 @@ export const visitAttachmentSchema = z.object({
   category: visitAttachmentCategorySchema,
   mimeType: z.string(),
   size: z.number().int().nonnegative(),
+  url: z.string().optional(),
+  storageKey: z.string().optional(),
+  storageProvider: visitAttachmentStorageProviderSchema.optional(),
   dataUrl: z.string().optional(),
   uploadedBy: z.string(),
   uploadedByName: z.string().optional(),
@@ -1241,6 +1237,7 @@ export const fieldVisitSchema = z.object({
   nextActionDueAt: z.string().nullable().optional(),
   nextActionPriority: followUpPrioritySchema.optional(),
   nextActionStatus: followUpStatusSchema.optional(),
+  hiddenFromVisitsList: z.boolean().optional().default(false),
   createdBy: z.string(),
   createdAt: z.string().datetime(),
 });
@@ -1302,12 +1299,40 @@ export const rescheduleActionPlanRequestSchema = z.object({
 });
 export type RescheduleActionPlanRequest = z.infer<typeof rescheduleActionPlanRequestSchema>;
 
+export const presignAttachmentUploadRequestSchema = z.object({
+  name: z.string().trim().min(1, 'File name is required'),
+  category: visitAttachmentCategorySchema,
+  mimeType: z.string().trim().min(1, 'MIME type is required'),
+  size: z.number().int().nonnegative(),
+});
+export type PresignAttachmentUploadRequest = z.infer<
+  typeof presignAttachmentUploadRequestSchema
+>;
+
+export const presignAttachmentUploadResponseSchema = z.object({
+  uploadUrl: z.string(),
+  storageKey: z.string(),
+  publicUrl: z.string().optional(),
+  storageProvider: visitAttachmentStorageProviderSchema,
+  apiKey: z.string().optional(),
+  timestamp: z.number().optional(),
+  signature: z.string().optional(),
+  folder: z.string().optional(),
+  uploadPreset: z.string().optional(),
+});
+export type PresignAttachmentUploadResponse = z.infer<
+  typeof presignAttachmentUploadResponseSchema
+>;
+
 export const uploadAttachmentRequestSchema = z.object({
   name: z.string().trim().min(1, 'File name is required'),
   category: visitAttachmentCategorySchema,
   mimeType: z.string().trim().min(1, 'MIME type is required'),
   size: z.number().int().nonnegative(),
-  dataUrl: z.string().min(10, 'Data URL is required'),
+  dataUrl: z.string().min(10, 'Data URL must be at least 10 characters').optional(),
+  storageKey: z.string().trim().optional(),
+  url: z.string().trim().optional(),
+  storageProvider: visitAttachmentStorageProviderSchema.optional(),
 });
 export type UploadAttachmentRequest = z.infer<typeof uploadAttachmentRequestSchema>;
 
@@ -1381,6 +1406,7 @@ export const activityLogActionSchema = z.enum([
   'APPROVED',
   'CANCELLED',
   'NOTES_ADDED',
+  'REMOVED_FROM_VISITS_LIST',
 ]);
 export const activityLogSchema = z.object({
   id: z.string(),
@@ -1429,4 +1455,274 @@ export const checkOutRequestSchema = z.object({
   notes: z.string().trim().max(1000).optional(),
 });
 export type CheckOutRequest = z.infer<typeof checkOutRequestSchema>;
+
+// ============================================================================
+// AI Business Audit & Strategy Intelligence Contracts (Day 2)
+// ============================================================================
+
+export const aiAuditBusinessInfoSchema = z.object({
+  name: z.string().trim().min(1, 'Business name is required'),
+  websiteUrl: z.string().trim().optional().default(''),
+  industry: z.string().trim().optional().default(''),
+  location: z.string().trim().optional().default(''),
+  businessType: z.string().trim().optional().default(''),
+  contactPerson: z.string().trim().optional().default(''),
+  existingRequirements: z.string().trim().optional().default(''),
+  additionalNotes: z.string().trim().optional().default(''),
+});
+export type AiAuditBusinessInfo = z.infer<typeof aiAuditBusinessInfoSchema>;
+
+export const startAiAuditRequestSchema = z.object({
+  websiteUrl: z.string().trim().optional().default(''),
+  businessInformation: aiAuditBusinessInfoSchema.optional(),
+  name: z.string().trim().optional(),
+  industry: z.string().trim().optional(),
+  location: z.string().trim().optional(),
+  businessType: z.string().trim().optional(),
+  contactPerson: z.string().trim().optional(),
+  existingRequirements: z.string().trim().optional(),
+  additionalNotes: z.string().trim().optional(),
+});
+export type StartAiAuditRequest = z.infer<typeof startAiAuditRequestSchema>;
+
+export const websitePageTypeSchema = z.enum([
+  'HOMEPAGE',
+  'ABOUT',
+  'SERVICES',
+  'PRODUCTS',
+  'CONTACT',
+  'OTHER',
+]);
+export type WebsitePageType = z.infer<typeof websitePageTypeSchema>;
+
+export const websitePageScannedSchema = z.object({
+  url: z.string(),
+  pageType: websitePageTypeSchema,
+  title: z.string().optional().default(''),
+  statusCode: z.number().default(200),
+  contentSnippet: z.string().optional().default(''),
+});
+export type WebsitePageScanned = z.infer<typeof websitePageScannedSchema>;
+
+export const websiteContactInfoSchema = z.object({
+  emails: z.array(z.string()).default([]),
+  phones: z.array(z.string()).default([]),
+  addresses: z.array(z.string()).default([]),
+  socialLinks: z
+    .array(
+      z.object({
+        platform: z.string(),
+        url: z.string(),
+      }),
+    )
+    .default([]),
+});
+export type WebsiteContactInfo = z.infer<typeof websiteContactInfoSchema>;
+
+export const websiteTechnicalObservationsSchema = z.object({
+  cms: z.string().optional(),
+  technologies: z.array(z.string()).default([]),
+  sslValid: z.boolean().default(false),
+  responseTimeMs: z.number().default(0),
+  serverHeader: z.string().optional(),
+});
+export type WebsiteTechnicalObservations = z.infer<typeof websiteTechnicalObservationsSchema>;
+
+export const websiteResearchResultSchema = z.object({
+  isReachable: z.boolean().default(false),
+  statusCode: z.number().optional(),
+  responseTimeMs: z.number().default(0),
+  title: z.string().optional().default(''),
+  metaDescription: z.string().optional().default(''),
+  headline: z.string().optional().default(''),
+  detectedTech: z.array(z.string()).default([]),
+  pagesScanned: z.number().default(1),
+  pages: z.array(websitePageScannedSchema).default([]),
+  services: z.array(z.string()).default([]),
+  products: z.array(z.string()).default([]),
+  contactInfo: websiteContactInfoSchema.default({
+    emails: [],
+    phones: [],
+    addresses: [],
+    socialLinks: [],
+  }),
+  navigation: z
+    .array(
+      z.object({
+        label: z.string(),
+        url: z.string(),
+      }),
+    )
+    .default([]),
+  technicalObservations: websiteTechnicalObservationsSchema.default({
+    technologies: [],
+    sslValid: false,
+    responseTimeMs: 0,
+  }),
+  extractedHighlights: z.array(z.string()).default([]),
+  rawSummary: z.string().default(''),
+  error: z
+    .object({
+      code: z.string(),
+      message: z.string(),
+    })
+    .optional(),
+});
+export type WebsiteResearchResult = z.infer<typeof websiteResearchResultSchema>;
+
+// Day 3: AI Business Audit Engine Contracts
+export const aiAuditOpportunityImpactSchema = z.enum(['HIGH', 'MEDIUM', 'LOW']);
+export type AiAuditOpportunityImpact = z.infer<typeof aiAuditOpportunityImpactSchema>;
+
+export const aiAuditRiskSeveritySchema = z.enum(['HIGH', 'MEDIUM', 'LOW']);
+export type AiAuditRiskSeverity = z.infer<typeof aiAuditRiskSeveritySchema>;
+
+export const aiAuditTimeframeSchema = z.enum(['IMMEDIATE', 'SHORT_TERM', 'LONG_TERM']);
+export type AiAuditTimeframe = z.infer<typeof aiAuditTimeframeSchema>;
+
+export const aiAuditFindingsSchema = z.object({
+  overallScore: z.number().min(0).max(100).default(0),
+  seoScore: z.number().min(0).max(100).default(0),
+  uiUxScore: z.number().min(0).max(100).default(0),
+  contentScore: z.number().min(0).max(100).default(0),
+  strengths: z.array(z.string()).default([]),
+  weaknesses: z.array(z.string()).default([]),
+  seoObservations: z.array(z.string()).default([]),
+  uiUxObservations: z.array(z.string()).default([]),
+  contentObservations: z.array(z.string()).default([]),
+});
+export type AiAuditFindings = z.infer<typeof aiAuditFindingsSchema>;
+
+export const aiAuditOpportunitySchema = z.object({
+  title: z.string().trim().min(1),
+  description: z.string().trim().min(1),
+  impact: aiAuditOpportunityImpactSchema.default('MEDIUM'),
+  category: z.string().trim().default('Growth'),
+});
+export type AiAuditOpportunity = z.infer<typeof aiAuditOpportunitySchema>;
+
+export const aiAuditRiskSchema = z.object({
+  title: z.string().trim().min(1),
+  severity: aiAuditRiskSeveritySchema.default('MEDIUM'),
+  mitigation: z.string().trim().min(1),
+});
+export type AiAuditRisk = z.infer<typeof aiAuditRiskSchema>;
+
+export const aiAuditRecommendationSchema = z.object({
+  priority: z.number().int().min(1).default(1),
+  action: z.string().trim().min(1),
+  expectedOutcome: z.string().trim().min(1),
+  timeframe: aiAuditTimeframeSchema.default('SHORT_TERM'),
+});
+export type AiAuditRecommendation = z.infer<typeof aiAuditRecommendationSchema>;
+
+export const aiAuditAnalysisResultSchema = z.object({
+  executiveSummary: z.string().default(''),
+  findings: aiAuditFindingsSchema,
+  opportunities: z.array(aiAuditOpportunitySchema).default([]),
+  risks: z.array(aiAuditRiskSchema).default([]),
+  recommendations: z.array(aiAuditRecommendationSchema).default([]),
+  analyzedAt: z.string().optional(),
+});
+export type AiAuditAnalysisResult = z.infer<typeof aiAuditAnalysisResultSchema>;
+
+export const aiAuditRecordSchema = z.object({
+  id: z.string(),
+  leadId: z.string(),
+  userId: z.string(),
+  websiteUrl: z.string(),
+  businessInformation: aiAuditBusinessInfoSchema,
+  websiteResearch: websiteResearchResultSchema,
+  auditResult: aiAuditAnalysisResultSchema.optional(),
+  status: z
+    .enum([
+      'PENDING',
+      'RESEARCH_COMPLETED',
+      'RESEARCH_FAILED',
+      'AUDIT_COMPLETED',
+      'AUDIT_FAILED',
+      'FAILED',
+    ])
+    .default('RESEARCH_COMPLETED'),
+  createdAt: z.string(),
+  updatedAt: z.string().optional(),
+});
+export type AiAuditRecord = z.infer<typeof aiAuditRecordSchema>;
+
+// ============================================================================
+// Day 4: AI Opportunity Analysis & Strategic Growth Intelligence Contracts
+// ============================================================================
+
+export const aiStrategyPrioritySchema = z.enum(['HIGH', 'MEDIUM', 'LOW']);
+export type AiStrategyPriority = z.infer<typeof aiStrategyPrioritySchema>;
+
+export const aiStrategyComplexitySchema = z.enum(['LOW', 'MEDIUM', 'HIGH']);
+export type AiStrategyComplexity = z.infer<typeof aiStrategyComplexitySchema>;
+
+export const aiStrategyOpportunitySchema = z.object({
+  title: z.string().trim().min(1),
+  marketPotential: z.string().trim().min(1),
+  priority: aiStrategyPrioritySchema.default('HIGH'),
+  estimatedRevenueImpact: z.string().trim().optional(),
+});
+export type AiStrategyOpportunity = z.infer<typeof aiStrategyOpportunitySchema>;
+
+export const aiDigitalStrategySchema = z.object({
+  corePillars: z.array(z.string()).default([]),
+  targetAudience: z.string().trim().default(''),
+  positioningStatement: z.string().trim().default(''),
+  channelsToLeverage: z.array(z.string()).default([]),
+});
+export type AiDigitalStrategy = z.infer<typeof aiDigitalStrategySchema>;
+
+export const aiRecommendedSolutionSchema = z.object({
+  solutionName: z.string().trim().min(1),
+  description: z.string().trim().min(1),
+  businessBenefit: z.string().trim().min(1),
+  estimatedRoi: z.string().trim().default(''),
+  complexity: aiStrategyComplexitySchema.default('MEDIUM'),
+});
+export type AiRecommendedSolution = z.infer<typeof aiRecommendedSolutionSchema>;
+
+export const aiRoadmapPhaseSchema = z.object({
+  phase: z.string().trim().min(1),
+  timeframe: z.string().trim().min(1),
+  deliverables: z.array(z.string()).default([]),
+  milestones: z.array(z.string()).default([]),
+});
+export type AiRoadmapPhase = z.infer<typeof aiRoadmapPhaseSchema>;
+
+export const aiStrategyResultSchema = z.object({
+  businessOverview: z.string().trim().default(''),
+  businessOpportunities: z.array(aiStrategyOpportunitySchema).default([]),
+  digitalStrategy: aiDigitalStrategySchema,
+  recommendedSolutions: z.array(aiRecommendedSolutionSchema).default([]),
+  implementationRoadmap: z.array(aiRoadmapPhaseSchema).default([]),
+  generatedAt: z.string().optional(),
+});
+export type AiStrategyResult = z.infer<typeof aiStrategyResultSchema>;
+
+export const aiStrategyRecordSchema = z.object({
+  id: z.string(),
+  leadId: z.string(),
+  auditId: z.string(),
+  userId: z.string(),
+  businessOverview: z.string().trim().default(''),
+  businessOpportunities: z.array(aiStrategyOpportunitySchema).default([]),
+  digitalStrategy: aiDigitalStrategySchema,
+  recommendedSolutions: z.array(aiRecommendedSolutionSchema).default([]),
+  implementationRoadmap: z.array(aiRoadmapPhaseSchema).default([]),
+  generatedAt: z.string(),
+  createdAt: z.string(),
+  updatedAt: z.string().optional(),
+});
+export type AiStrategyRecord = z.infer<typeof aiStrategyRecordSchema>;
+
+export const startAiStrategyRequestSchema = z.object({
+  focusArea: z.string().trim().optional(),
+  targetBudget: z.string().trim().optional(),
+  timelinePreference: z.string().trim().optional(),
+  customGoals: z.string().trim().optional(),
+});
+export type StartAiStrategyRequest = z.infer<typeof startAiStrategyRequestSchema>;
 

@@ -30,6 +30,9 @@ import type { LeadOperations } from './modules/leads/lead.routes.js';
 import type { GoogleOAuthOperations } from './modules/auth/google-oauth.service.js';
 import { createFieldOpsRouter } from './modules/field-ops/field-ops.routes.js';
 import { createNotificationRouter } from './modules/notifications/notification.routes.js';
+import { createAiIntelligenceRouter } from './modules/ai-intelligence/ai-intelligence.routes.js';
+import type { WebsiteResearchService } from './modules/ai-intelligence/research/website-research.service.js';
+import type { AiProvider } from './modules/ai-intelligence/providers/ai-provider.interface.js';
 
 export interface AppDependencies {
   healthService?: HealthService;
@@ -41,6 +44,8 @@ export interface AppDependencies {
   exportService?: ExportOperations;
   dashboardService?: DashboardOperations;
   googleOAuth?: GoogleOAuthOperations;
+  researchService?: WebsiteResearchService;
+  aiProvider?: AiProvider;
 }
 
 export function createApp(dependencies: AppDependencies = {}): Express {
@@ -100,6 +105,10 @@ export function createApp(dependencies: AppDependencies = {}): Express {
     });
   });
 
+  app.get('/favicon.ico', (_req, res) => {
+    res.status(204).end();
+  });
+
   app.use(['/api/v1', '/health'], (_req, res, next) => {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     res.setHeader('Pragma', 'no-cache');
@@ -133,6 +142,14 @@ export function createApp(dependencies: AppDependencies = {}): Express {
     createSearchRouter(authModule.authService, dependencies.searchService ?? new SearchService()),
   );
   app.use('/api/v1/leads', createLeadRouter(authModule.authService, dependencies.leadService));
+  const aiIntelligenceRouter = createAiIntelligenceRouter(
+    authModule.authService,
+    dependencies.leadService,
+    dependencies.researchService,
+    dependencies.aiProvider,
+  );
+  app.use('/api/v1/leads', aiIntelligenceRouter);
+  app.use('/api/leads', aiIntelligenceRouter);
   app.use(
     '/api/v1/exports',
     createExportRouter(authModule.authService, dependencies.exportService),

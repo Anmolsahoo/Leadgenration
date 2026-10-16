@@ -11,7 +11,7 @@ export function AppSplash({ children }: PropsWithChildren) {
     const timeout = window.setTimeout(() => {
       sessionStorage.setItem(splashSessionKey, 'true');
       setVisible(false);
-    }, 1100);
+    }, 300);
     return () => window.clearTimeout(timeout);
   }, [visible]);
 

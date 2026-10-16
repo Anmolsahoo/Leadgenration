@@ -31,7 +31,7 @@ const environmentSchema = z
       .min(32, 'JWT_REFRESH_SECRET must contain at least 32 characters'),
     JWT_ACCESS_TTL: z.string().default('15m'),
     JWT_REFRESH_TTL_DAYS: z.coerce.number().int().positive().default(30),
-    BUSINESS_DATA_PROVIDER: z.enum(['osm', 'google']).default('osm'),
+    BUSINESS_DATA_PROVIDER: z.enum(['osm', 'google']).default('google'),
     NOMINATIM_BASE_URL: z.string().url().default('https://nominatim.openstreetmap.org'),
     OVERPASS_API_URL: z.string().url().default('https://overpass.openstreetmap.fr/api/interpreter'),
     OVERPASS_API_URLS: z
@@ -60,8 +60,8 @@ const environmentSchema = z
     COOKIE_SECURE: booleanFromString.default('false'),
     COOKIE_SAME_SITE: z.enum(['strict', 'lax', 'none']).default('lax'),
     COOKIE_DOMAIN: optionalNonEmptyString,
-    LOGIN_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().max(100).default(5),
-    REGISTER_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().max(100).default(5),
+    LOGIN_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().max(500).default(30),
+    REGISTER_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().max(500).default(30),
     EXPORT_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().max(100).default(10),
     SEARCH_CELL_RADIUS_METERS: z.coerce.number().int().min(100).max(5_000).default(800),
     MAX_SEARCH_CELLS_PER_SEARCH: z.coerce.number().int().min(1).max(100).default(30),
@@ -82,6 +82,29 @@ const environmentSchema = z
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),
+    VAPID_PUBLIC_KEY: z
+      .string()
+      .default('BMi_iHO5mse3BHbVFshvLgg95jxY6QrZPDutiks2IV4FrrqYQUcCqyoExAYByzv2isV24hBrWq8-zzezncD_CC4'),
+    VAPID_PRIVATE_KEY: z
+      .string()
+      .default('jPFluCEnCpJic_9EsS41J4XVoHD3-Qa8SHmawCT9tJA'),
+    VAPID_SUBJECT: z.string().default('mailto:admin@leadsphere.com'),
+    CLOUDFLARE_R2_ACCOUNT_ID: optionalNonEmptyString,
+    CLOUDFLARE_R2_ACCESS_KEY_ID: optionalNonEmptyString,
+    CLOUDFLARE_R2_SECRET_ACCESS_KEY: optionalNonEmptyString,
+    CLOUDFLARE_R2_BUCKET_NAME: optionalNonEmptyString,
+    CLOUDFLARE_R2_PUBLIC_URL: optionalNonEmptyString,
+    CLOUDINARY_CLOUD_NAME: optionalNonEmptyString,
+    CLOUDINARY_API_KEY: optionalNonEmptyString,
+    CLOUDINARY_API_SECRET: optionalNonEmptyString,
+    CLOUDINARY_UPLOAD_PRESET: optionalNonEmptyString,
+    AI_PROVIDER: z.enum(['gemini', 'openai', 'mock']).default('mock'),
+    AI_API_KEY: optionalNonEmptyString,
+    GEMINI_API_KEY: optionalNonEmptyString,
+    OPENAI_API_KEY: optionalNonEmptyString,
+    AI_MODEL: z.string().default('gemini-3.6-flash'),
+    AI_ENABLE_MOCK_FALLBACK: booleanFromString.default('true'),
+    MAX_AI_TOKENS: z.coerce.number().int().positive().default(4096),
   })
   .superRefine((configuration, context) => {
     if (configuration.JWT_ACCESS_SECRET === configuration.JWT_REFRESH_SECRET) {

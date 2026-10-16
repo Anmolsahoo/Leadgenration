@@ -17,3 +17,4 @@ import '../../modules/subscriptions/credit-transaction.model.js';
 import '../../modules/subscriptions/subscription.model.js';
 import '../../modules/usage/api-usage.model.js';
 import '../../modules/users/user.model.js';
+import '../../modules/ai-intelligence/models/ai-audit.model.js';

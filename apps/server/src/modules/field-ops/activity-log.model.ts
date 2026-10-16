@@ -9,6 +9,7 @@ export const activityLogActions = [
   'APPROVED',
   'CANCELLED',
   'NOTES_ADDED',
+  'REMOVED_FROM_VISITS_LIST',
 ] as const;
 
 const activityLogSchema = new Schema(
