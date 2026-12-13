@@ -80,7 +80,7 @@ export const searchDraftSchema = z.object({
   businessType: z.string().trim().min(1, 'Choose a supported business category.').max(120),
   scale: businessScaleSchema.default('Any Scale'),
   keyword: z.string().trim().max(120).default(''),
-  radiusMeters: z.number().int().min(100).max(10_000),
+  radiusMeters: z.number().int().min(100).max(40_000),
 });
 
 export type SearchDraft = z.infer<typeof searchDraftSchema>;
@@ -844,7 +844,7 @@ export const exportFilterSchema = z.object({
   district: z.string().trim().max(120).optional(),
   state: z.string().trim().max(120).optional(),
   pincode: z.string().trim().max(20).optional(),
-  maxDistanceMeters: z.number().int().min(100).max(10_000).optional(),
+  maxDistanceMeters: z.number().int().min(100).max(40_000).optional(),
   minLeadScore: z.number().int().min(0).max(100).optional(),
   minDataQuality: z.number().int().min(0).max(100).optional(),
   contact: z.enum(['all', 'phone', 'noPhone', 'email']).default('all'),

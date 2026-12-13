@@ -34,6 +34,8 @@ interface ManualLeadModalProps {
 }
 
 const CATEGORIES = [
+  'Solar & Energy',
+  'Industrial & Commercial',
   'Retail & Shopping',
   'Restaurant & Food',
   'Healthcare & Medical',

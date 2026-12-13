@@ -42,6 +42,51 @@ export const OSM_CATEGORY_MAPPING = {
   veterinary: { key: 'amenity', value: 'veterinary', label: 'Veterinary clinic' },
   childcare: { key: 'amenity', value: 'childcare', label: 'Childcare' },
   marketplace: { key: 'amenity', value: 'marketplace', label: 'Marketplace' },
+  solar_energy_company: {
+    key: 'office',
+    value: 'energy_supplier',
+    label: 'Solar energy company',
+  },
+  solar_panel_installer: {
+    key: 'craft',
+    value: 'solar_energy',
+    label: 'Solar panel installer',
+  },
+  solar_panel_dealer: { key: 'shop', value: 'energy', label: 'Solar panel dealer' },
+  solar_epc_contractor: { key: 'office', value: 'company', label: 'Solar EPC contractor' },
+  solar_equipment_supplier: {
+    key: 'shop',
+    value: 'electronics',
+    label: 'Solar equipment supplier',
+  },
+  solar_inverter_dealer: { key: 'shop', value: 'electronics', label: 'Solar inverter dealer' },
+  rooftop_solar_provider: { key: 'craft', value: 'solar_energy', label: 'Rooftop solar provider' },
+  solar_water_heater_dealer: {
+    key: 'shop',
+    value: 'hardware',
+    label: 'Solar water heater dealer',
+  },
+  solar_maintenance_service: {
+    key: 'craft',
+    value: 'electrician',
+    label: 'Solar maintenance service',
+  },
+  renewable_energy_company: {
+    key: 'office',
+    value: 'energy_supplier',
+    label: 'Renewable energy company',
+  },
+  factory: { key: 'man_made', value: 'works', label: 'Factory' },
+  warehouse: { key: 'building', value: 'warehouse', label: 'Warehouse' },
+  cold_storage: { key: 'industrial', value: 'cold_storage', label: 'Cold storage' },
+  manufacturing_company: {
+    key: 'office',
+    value: 'company',
+    label: 'Manufacturing company',
+  },
+  shopping_mall: { key: 'shop', value: 'mall', label: 'Shopping mall' },
+  resort: { key: 'tourism', value: 'resort', label: 'Resort' },
+  logistics_company: { key: 'office', value: 'logistics', label: 'Logistics company' },
 } as const satisfies Record<string, OsmTagFilter>;
 
 export type OsmCategory = keyof typeof OSM_CATEGORY_MAPPING;
@@ -51,6 +96,33 @@ export function getOsmCategory(category: string): OsmTagFilter | undefined {
 }
 
 export function getLeadSphereCategory(category: string): string {
+  if (
+    [
+      'solar_energy_company',
+      'solar_panel_installer',
+      'solar_panel_dealer',
+      'solar_epc_contractor',
+      'solar_equipment_supplier',
+      'solar_inverter_dealer',
+      'rooftop_solar_provider',
+      'solar_water_heater_dealer',
+      'solar_maintenance_service',
+      'renewable_energy_company',
+    ].includes(category)
+  )
+    return 'Solar & Energy';
+  if (
+    [
+      'factory',
+      'warehouse',
+      'cold_storage',
+      'manufacturing_company',
+      'shopping_mall',
+      'resort',
+      'logistics_company',
+    ].includes(category)
+  )
+    return 'Industrial & Commercial';
   if (['restaurant', 'cafe', 'fast_food', 'hotel', 'bakery', 'travel_agency'].includes(category))
     return 'Food & Hospitality';
   if (['hospital', 'clinic', 'pharmacy', 'dentist', 'doctor', 'veterinary'].includes(category))

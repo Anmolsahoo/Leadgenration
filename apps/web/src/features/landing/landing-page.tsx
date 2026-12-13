@@ -27,7 +27,7 @@ const workflowSteps = [
     badge: 'Google Maps Powered',
     badgeColor: 'text-sky-400 bg-sky-500/10 border-sky-500/20',
     description:
-      'Select exact geographic coordinates with radius-controlled geocoding from 500m up to 10km.',
+      'Select exact geographic coordinates with radius-controlled geocoding from 500m up to 40km.',
     previewTitle: 'Location Intelligence',
     previewBadge: 'Radius: 5.0 KM',
     previewContent: {

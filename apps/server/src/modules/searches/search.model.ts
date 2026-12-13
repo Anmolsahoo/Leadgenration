@@ -41,7 +41,7 @@ const searchSchema = new Schema(
       default: 'GOOGLE',
     },
     center: { type: pointSchema, required: true },
-    radiusMeters: { type: Number, required: true, min: 100, max: 10_000 },
+    radiusMeters: { type: Number, required: true, min: 100, max: 40_000 },
     businessType: { type: String, trim: true, maxlength: 120 },
     category: { type: String, trim: true, maxlength: 120, default: 'Other' },
     scale: {

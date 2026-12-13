@@ -22,7 +22,7 @@ const paginationSchema = z.object({
   district: z.string().trim().max(120).optional(),
   state: z.string().trim().max(120).optional(),
   pincode: z.string().trim().max(20).optional(),
-  maxDistanceMeters: z.coerce.number().int().min(100).max(10_000).optional(),
+  maxDistanceMeters: z.coerce.number().int().min(100).max(40_000).optional(),
   minLeadScore: z.coerce.number().int().min(0).max(100).optional(),
   minDataQuality: z.coerce.number().int().min(0).max(100).optional(),
   contact: z.enum(['all', 'phone', 'noPhone', 'email']).default('all'),

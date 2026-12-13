@@ -10,10 +10,16 @@ const location = {
 };
 
 describe('searchDraftSchema', () => {
-  it('accepts a provider-selected location and supported radius', () => {
+  it('accepts a provider-selected location and supported radius up to 40 km', () => {
     expect(
       searchDraftSchema.parse({ location, radiusMeters: 5000, businessType: 'restaurant' }),
     ).toMatchObject({ location, radiusMeters: 5000, businessType: 'restaurant' });
+    expect(
+      searchDraftSchema.parse({ location, radiusMeters: 30_000, businessType: 'restaurant' }),
+    ).toMatchObject({ location, radiusMeters: 30_000, businessType: 'restaurant' });
+    expect(
+      searchDraftSchema.parse({ location, radiusMeters: 40_000, businessType: 'restaurant' }),
+    ).toMatchObject({ location, radiusMeters: 40_000, businessType: 'restaurant' });
   });
 
   it('requires a category or keyword and rejects excessive radius', () => {
@@ -22,7 +28,7 @@ describe('searchDraftSchema', () => {
         .success,
     ).toBe(false);
     expect(
-      searchDraftSchema.safeParse({ location, radiusMeters: 10_001, keyword: 'dentist' }).success,
+      searchDraftSchema.safeParse({ location, radiusMeters: 40_001, keyword: 'dentist' }).success,
     ).toBe(false);
   });
 });

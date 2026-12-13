@@ -1,11 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { getOsmCategory } from '../src/modules/providers/osm/osm-category-mapping.js';
+import {
+  getLeadSphereCategory,
+  getOsmCategory,
+} from '../src/modules/providers/osm/osm-category-mapping.js';
 import { buildOverpassQuery } from '../src/modules/providers/osm/overpass-query.js';
 
 describe('OSM category mapping and query builder', () => {
   it('maps public category identifiers to server-controlled tags', () => {
     expect(getOsmCategory('restaurant')).toMatchObject({ key: 'amenity', value: 'restaurant' });
     expect(getOsmCategory('real_estate')).toMatchObject({ key: 'office', value: 'estate_agent' });
+    expect(getOsmCategory('solar_energy_company')).toMatchObject({
+      key: 'office',
+      value: 'energy_supplier',
+    });
+    expect(getLeadSphereCategory('solar_panel_installer')).toBe('Solar & Energy');
+    expect(getLeadSphereCategory('cold_storage')).toBe('Industrial & Commercial');
   });
 
   it('builds node, way, and relation clauses without interpolating arbitrary tags', () => {

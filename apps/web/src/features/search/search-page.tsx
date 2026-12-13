@@ -17,7 +17,7 @@ import { LocationSearch } from './location-search';
 
 const LeadMap = lazy(() => import('./lead-map').then((module) => ({ default: module.LeadMap })));
 
-const RADIUS_OPTIONS = [1000, 2000, 3000, 5000, 10_000] as const;
+const RADIUS_OPTIONS = [1000, 2000, 3000, 5000, 10_000, 20_000, 30_000, 40_000] as const;
 
 function useOptionalQueryClient(): QueryClient | null {
   try {
@@ -32,7 +32,7 @@ const searchFormSchema = z.object({
   businessType: z.string().trim().min(1, 'Choose a supported business category.').max(120),
   scale: z.enum(['Micro', 'Small', 'Medium', 'Large', 'Enterprise', 'Any Scale']),
   keyword: z.string().trim().max(120),
-  radiusMeters: z.number().int().min(100).max(10_000),
+  radiusMeters: z.number().int().min(100).max(40_000),
 });
 
 interface FormValues {
@@ -175,7 +175,7 @@ export function SearchPage() {
                 {selectedCategory === 'Other' ? (
                   <Input
                     id="businessType"
-                    placeholder="Type custom business (e.g. software company, boutique, gym equipment)"
+                    placeholder="Type custom business (e.g. solar panel dealer, cold storage, boutique)"
                     {...register('businessType')}
                   />
                 ) : (
@@ -224,7 +224,7 @@ export function SearchPage() {
                 </label>
                 <Input
                   id="keyword"
-                  placeholder="e.g. web development companies"
+                  placeholder="e.g. rooftop solar, solar EPC, commercial"
                   {...register('keyword')}
                 />
               </div>
@@ -260,14 +260,14 @@ export function SearchPage() {
                     </label>
                     <Input
                       id="customRadius"
-                      max={10}
+                      max={40}
                       min={0.1}
                       onChange={(event) =>
                         setValue('radiusMeters', Math.round(Number(event.target.value) * 1000), {
                           shouldValidate: true,
                         })
                       }
-                      placeholder="0.1–10 KM"
+                      placeholder="0.1–40 KM"
                       step={0.1}
                       type="number"
                     />
@@ -275,7 +275,7 @@ export function SearchPage() {
                 ) : null}
                 {errors.radiusMeters ? (
                   <p className="mt-2 text-sm text-rose-300">
-                    Radius must be between 0.1 and 10 KM.
+                    Radius must be between 0.1 and 40 KM.
                   </p>
                 ) : null}
               </fieldset>

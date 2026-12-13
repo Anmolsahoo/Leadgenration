@@ -61,4 +61,43 @@ describe('SearchPage', () => {
       radiusMeters: 5000,
     });
   });
+
+  it('allows selecting 30 KM and 40 KM radius presets', async () => {
+    render(
+      <MemoryRouter>
+        <SearchPage />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /select bhubaneswar/i }));
+    fireEvent.click(screen.getByRole('button', { name: '30 KM' }));
+    expect(screen.getByText('Map radius 30000')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '40 KM' }));
+    expect(screen.getByText('Map radius 40000')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /find leads/i }));
+    await waitFor(() => expect(createSearch).toHaveBeenCalledOnce());
+    expect(vi.mocked(createSearch).mock.calls[0]?.[0]).toMatchObject({
+      radiusMeters: 40_000,
+    });
+  });
+
+  it('supports selecting Solar & Energy category and solar business types', async () => {
+    render(
+      <MemoryRouter>
+        <SearchPage />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /select bhubaneswar/i }));
+    fireEvent.change(screen.getByLabelText(/category/i), {
+      target: { value: 'Solar & Energy' },
+    });
+    fireEvent.change(screen.getByLabelText(/business type/i), {
+      target: { value: 'solar_panel_installer' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /find leads/i }));
+    await waitFor(() => expect(createSearch).toHaveBeenCalledOnce());
+    expect(vi.mocked(createSearch).mock.calls[0]?.[0]).toMatchObject({
+      category: 'Solar & Energy',
+      businessType: 'solar_panel_installer',
+    });
+  });
 });

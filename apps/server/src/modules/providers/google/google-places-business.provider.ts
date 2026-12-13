@@ -31,8 +31,141 @@ interface GooglePlaceItem {
   userRatingCount?: number;
 }
 
+const MAX_GOOGLE_CIRCLE_RADIUS_METERS = 50_000;
+const METERS_PER_DEGREE_LAT = 111_320;
+const FIELD_MASK =
+  'places.id,places.displayName,places.primaryTypeDisplayName,places.primaryType,' +
+  'places.formattedAddress,places.shortFormattedAddress,places.addressComponents,' +
+  'places.location,places.nationalPhoneNumber,places.internationalPhoneNumber,' +
+  'places.websiteUri,places.regularOpeningHours,places.rating,places.userRatingCount,' +
+  'nextPageToken';
+
+export interface SearchCell {
+  latitude: number;
+  longitude: number;
+  radiusMeters: number;
+  maxPages: number;
+}
+
+function offsetCoordinates(
+  latitude: number,
+  longitude: number,
+  dxMeters: number,
+  dyMeters: number,
+): { latitude: number; longitude: number } {
+  const cosLat = Math.max(0.1, Math.cos((latitude * Math.PI) / 180));
+  const nextLat = Math.max(-90, Math.min(90, latitude + dyMeters / METERS_PER_DEGREE_LAT));
+  const nextLng = longitude + dxMeters / (METERS_PER_DEGREE_LAT * cosLat);
+  const wrappedLng = ((((nextLng + 180) % 360) + 360) % 360) - 180;
+  return { latitude: nextLat, longitude: wrappedLng };
+}
+
+/**
+ * Generates concentric search cells so Google Places Text Search (capped at 20 items/page)
+ * discovers leads distributed across the full requested radius rather than clustering only
+ * around the center point.
+ */
+export function generateSearchCells(
+  latitude: number,
+  longitude: number,
+  radiusMeters: number,
+  maxCells = env.MAX_SEARCH_CELLS_PER_SEARCH,
+): SearchCell[] {
+  const cappedMax = Math.max(1, maxCells);
+  if (radiusMeters <= 1_500 || cappedMax === 1) {
+    return [
+      {
+        latitude,
+        longitude,
+        radiusMeters: Math.min(radiusMeters, MAX_GOOGLE_CIRCLE_RADIUS_METERS),
+        maxPages: 3,
+      },
+    ];
+  }
+
+  const ringConfigs: Array<{ distanceRatio: number; count: number }> =
+    radiusMeters <= 5_000
+      ? [{ distanceRatio: 0.58, count: 6 }]
+      : radiusMeters <= 15_000
+        ? [
+            { distanceRatio: 0.38, count: 6 },
+            { distanceRatio: 0.76, count: 10 },
+          ]
+        : [
+            { distanceRatio: 0.3, count: 6 },
+            { distanceRatio: 0.58, count: 10 },
+            { distanceRatio: 0.84, count: 12 },
+          ];
+
+  const cellRadiusRatio =
+    radiusMeters <= 5_000 ? 0.45 : radiusMeters <= 15_000 ? 0.3 : 0.22;
+  const cellRadiusMeters = Math.min(
+    MAX_GOOGLE_CIRCLE_RADIUS_METERS,
+    Math.max(800, Math.round(radiusMeters * cellRadiusRatio)),
+  );
+
+  const cells: SearchCell[] = [
+    {
+      latitude,
+      longitude,
+      radiusMeters: cellRadiusMeters,
+      maxPages: 2,
+    },
+  ];
+
+  for (let ringIndex = 0; ringIndex < ringConfigs.length; ringIndex += 1) {
+    const ring = ringConfigs[ringIndex]!;
+    const ringDistance = radiusMeters * ring.distanceRatio;
+    const angleOffset = (ringIndex * Math.PI) / ring.count;
+
+    for (let i = 0; i < ring.count; i += 1) {
+      if (cells.length >= cappedMax) return cells;
+      const angle = angleOffset + (2 * Math.PI * i) / ring.count;
+      const dxMeters = Math.cos(angle) * ringDistance;
+      const dyMeters = Math.sin(angle) * ringDistance;
+      const point = offsetCoordinates(latitude, longitude, dxMeters, dyMeters);
+      cells.push({
+        latitude: point.latitude,
+        longitude: point.longitude,
+        radiusMeters: cellRadiusMeters,
+        maxPages: 1,
+      });
+    }
+  }
+
+  return cells;
+}
+
+async function mapWithConcurrency<T, R>(
+  items: readonly T[],
+  concurrency: number,
+  worker: (item: T) => Promise<R>,
+): Promise<PromiseSettledResult<R>[]> {
+  const results = new Array<PromiseSettledResult<R>>(items.length);
+  let nextIndex = 0;
+
+  async function runWorker(): Promise<void> {
+    while (nextIndex < items.length) {
+      const current = nextIndex;
+      nextIndex += 1;
+      try {
+        const value = await worker(items[current]!);
+        results[current] = { status: 'fulfilled', value };
+      } catch (reason) {
+        results[current] = { status: 'rejected', reason };
+      }
+    }
+  }
+
+  const workerCount = Math.min(Math.max(1, concurrency), Math.max(1, items.length));
+  await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
+  return results;
+}
+
 export class GooglePlacesBusinessProvider implements BusinessDataProvider {
   public readonly name = 'GOOGLE' as const;
+
+  public constructor(private readonly fetcher: typeof fetch = fetch) {}
 
   private get apiKey(): string {
     const key = env.GOOGLE_MAPS_SERVER_API_KEY || process.env.VITE_GOOGLE_MAPS_BROWSER_KEY;
@@ -47,84 +180,147 @@ export class GooglePlacesBusinessProvider implements BusinessDataProvider {
   }
 
   /**
-   * Uses Google Places Text Search API to find businesses matching the exact
-   * category and business type the user selected in the Find Leads form.
-   *
-   * e.g. category="Healthcare", businessType="dentist" → textQuery="dentist"
-   *      keyword="laser"           + businessType="dentist" → textQuery="laser dentist"
+   * Uses Google Places Text Search API across radial search cells to find businesses
+   * matching the exact category/business type throughout the requested radius.
    */
   public async searchNearby(parameters: BusinessSearchParameters): Promise<BusinessResult[]> {
-    // Use the specific business type the user chose (e.g. "dentist", "restaurant")
     const businessType = parameters.businessType || parameters.category;
     const humanType = businessType.replaceAll('_', ' ');
-
-    // If user also added a keyword, prepend it for more precision
     const textQuery = parameters.keyword ? `${parameters.keyword} ${humanType}` : humanType;
 
-    const url = 'https://places.googleapis.com/v1/places:searchText';
+    const cells = generateSearchCells(
+      parameters.latitude,
+      parameters.longitude,
+      parameters.radiusMeters,
+    );
 
-    const payload = {
-      textQuery,
-      maxResultCount: 20,
-      locationBias: {
-        circle: {
-          center: {
-            latitude: parameters.latitude,
-            longitude: parameters.longitude,
-          },
-          radius: parameters.radiusMeters,
-        },
-      },
-    };
+    const cellResults = await mapWithConcurrency(
+      cells,
+      env.GOOGLE_REQUEST_CONCURRENCY,
+      (cell) => this.fetchCellPlaces(textQuery, cell),
+    );
 
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
-      'X-Goog-Api-Key': this.apiKey,
-      'X-Goog-FieldMask':
-        'places.id,places.displayName,places.primaryTypeDisplayName,places.primaryType,' +
-        'places.formattedAddress,places.shortFormattedAddress,places.addressComponents,' +
-        'places.location,places.nationalPhoneNumber,places.internationalPhoneNumber,' +
-        'places.websiteUri,places.regularOpeningHours,places.rating,places.userRatingCount',
-    };
+    const uniquePlaces = new Map<string, GooglePlaceItem>();
+    let anySucceeded = false;
+    let firstError: unknown;
 
-    try {
-      const response = await fetch(url, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(payload),
-      });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new AppError(
-          502,
-          'GOOGLE_PLACES_ERROR',
-          `Google Places API request failed with status ${response.status}: ${errorText}`,
-        );
+    for (const outcome of cellResults) {
+      if (outcome.status === 'fulfilled') {
+        anySucceeded = true;
+        for (const place of outcome.value) {
+          const key = place.id || `${place.displayName?.text ?? ''}:${place.location?.latitude ?? ''}:${place.location?.longitude ?? ''}`;
+          if (!uniquePlaces.has(key)) {
+            uniquePlaces.set(key, place);
+          }
+        }
+      } else if (firstError === undefined) {
+        firstError = outcome.reason;
       }
+    }
 
-      const data = (await response.json()) as { places?: GooglePlaceItem[] };
-      const places = data.places || [];
-
-      // Normalize and filter to only businesses within the requested radius
-      return places
-        .map((place) =>
-          this.normalizeGooglePlace(
-            place,
-            parameters.latitude,
-            parameters.longitude,
-            parameters.category,
-          ),
-        )
-        .filter((result) => result.distanceMeters <= parameters.radiusMeters);
-    } catch (err: unknown) {
-      if (err instanceof AppError) throw err;
+    if (!anySucceeded && firstError !== undefined) {
+      if (firstError instanceof AppError) throw firstError;
       throw new AppError(
         502,
         'GOOGLE_PLACES_FETCH_FAILED',
-        `Failed to reach Google Places API: ${err instanceof Error ? err.message : String(err)}`,
+        `Failed to reach Google Places API: ${firstError instanceof Error ? firstError.message : String(firstError)}`,
       );
     }
+
+    return [...uniquePlaces.values()]
+      .map((place) =>
+        this.normalizeGooglePlace(
+          place,
+          parameters.latitude,
+          parameters.longitude,
+          parameters.category,
+        ),
+      )
+      .filter((result) => result.distanceMeters <= parameters.radiusMeters)
+      .sort((left, right) => left.distanceMeters - right.distanceMeters);
+  }
+
+  private async fetchCellPlaces(textQuery: string, cell: SearchCell): Promise<GooglePlaceItem[]> {
+    const collected: GooglePlaceItem[] = [];
+    let pageToken: string | undefined;
+
+    for (let page = 0; page < cell.maxPages; page += 1) {
+      const payload: Record<string, unknown> = {
+        textQuery,
+        pageSize: 20,
+        locationBias: {
+          circle: {
+            center: {
+              latitude: cell.latitude,
+              longitude: cell.longitude,
+            },
+            radius: cell.radiusMeters,
+          },
+        },
+        ...(pageToken ? { pageToken } : {}),
+      };
+
+      const data = await this.postSearchTextWithRetry(payload);
+      const places = data.places ?? [];
+      collected.push(...places);
+
+      if (!data.nextPageToken || places.length === 0) break;
+      pageToken = data.nextPageToken;
+    }
+
+    return collected;
+  }
+
+  private async postSearchTextWithRetry(
+    payload: Record<string, unknown>,
+  ): Promise<{ places?: GooglePlaceItem[]; nextPageToken?: string }> {
+    const url = 'https://places.googleapis.com/v1/places:searchText';
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'X-Goog-Api-Key': this.apiKey,
+      'X-Goog-FieldMask': FIELD_MASK,
+    };
+    const maxAttempts = Math.max(1, env.GOOGLE_MAX_RETRIES + 1);
+    let lastError: unknown;
+
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+      try {
+        const response = await this.fetcher(url, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(payload),
+        });
+
+        if (!response.ok) {
+          const errorText = await response.text();
+          const isTransient = response.status === 429 || response.status >= 500;
+          if (isTransient && attempt < maxAttempts - 1) {
+            await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
+            continue;
+          }
+          throw new AppError(
+            502,
+            'GOOGLE_PLACES_ERROR',
+            `Google Places API request failed with status ${response.status}: ${errorText}`,
+          );
+        }
+
+        return (await response.json()) as { places?: GooglePlaceItem[]; nextPageToken?: string };
+      } catch (err: unknown) {
+        lastError = err;
+        if (err instanceof AppError) throw err;
+        if (attempt < maxAttempts - 1) {
+          await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
+          continue;
+        }
+      }
+    }
+
+    throw new AppError(
+      502,
+      'GOOGLE_PLACES_FETCH_FAILED',
+      `Failed to reach Google Places API: ${lastError instanceof Error ? lastError.message : String(lastError)}`,
+    );
   }
 
   public async getBusinessDetails(providerId: string): Promise<BusinessResult | null> {
@@ -140,7 +336,7 @@ export class GooglePlacesBusinessProvider implements BusinessDataProvider {
     };
 
     try {
-      const response = await fetch(url, { method: 'GET', headers });
+      const response = await this.fetcher(url, { method: 'GET', headers });
       if (!response.ok) {
         if (response.status === 404) return null;
         const errorText = await response.text();

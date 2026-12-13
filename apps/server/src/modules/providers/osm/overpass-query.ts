@@ -25,7 +25,7 @@ export function buildOverpassQuery(input: {
     input.longitude > 180 ||
     !Number.isInteger(input.radiusMeters) ||
     input.radiusMeters < 100 ||
-    input.radiusMeters > 10_000
+    input.radiusMeters > 40_000
   ) {
     throw new AppError(400, 'INVALID_SEARCH_AREA', 'The search coordinates or radius are invalid.');
   }

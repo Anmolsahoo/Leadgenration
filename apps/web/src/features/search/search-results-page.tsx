@@ -530,6 +530,9 @@ export function SearchResultsPage() {
                 <option value="3000">Within 3 KM</option>
                 <option value="5000">Within 5 KM</option>
                 <option value="10000">Within 10 KM</option>
+                <option value="20000">Within 20 KM</option>
+                <option value="30000">Within 30 KM</option>
+                <option value="40000">Within 40 KM</option>
               </select>
               <select
                 aria-label="Minimum lead score"
