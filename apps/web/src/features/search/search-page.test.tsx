@@ -100,4 +100,36 @@ describe('SearchPage', () => {
       businessType: 'solar_panel_installer',
     });
   });
+
+  it('supports selecting clothing, footwear, electrical, and hardware stores under Retail & Shopping', async () => {
+    render(
+      <MemoryRouter>
+        <SearchPage />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /select bhubaneswar/i }));
+    fireEvent.change(screen.getByLabelText(/category/i), {
+      target: { value: 'Retail & Shopping' },
+    });
+
+    for (const businessType of [
+      'clothing_store',
+      'footwear_store',
+      'electrical_store',
+      'hardware_store',
+    ]) {
+      fireEvent.change(screen.getByLabelText(/business type/i), {
+        target: { value: businessType },
+      });
+      fireEvent.click(screen.getByRole('button', { name: /find leads/i }));
+    }
+
+    await waitFor(() => expect(createSearch).toHaveBeenCalledTimes(4));
+    expect(vi.mocked(createSearch).mock.calls.map((call) => call[0]?.businessType)).toEqual([
+      'clothing_store',
+      'footwear_store',
+      'electrical_store',
+      'hardware_store',
+    ]);
+  });
 });

@@ -275,11 +275,21 @@ export function ManualLeadModal({
                     Business Type
                   </label>
                   <Input
-                    placeholder="e.g. IT Solutions / Retail Store"
+                    list="manual-lead-business-types"
+                    placeholder="e.g. Clothing Store, Footwear Store, Electrical Store, Hardware Store"
                     value={type}
                     onChange={(e) => setType(e.target.value)}
                     className="bg-slate-950/60 border-white/10 text-white placeholder:text-slate-500"
                   />
+                  <datalist id="manual-lead-business-types">
+                    <option value="Clothing Store" />
+                    <option value="Footwear Store" />
+                    <option value="Electrical Store" />
+                    <option value="Hardware Store" />
+                    <option value="Supermarket" />
+                    <option value="Electronics Store" />
+                    <option value="Restaurant" />
+                  </datalist>
                 </div>
               </div>
             </div>

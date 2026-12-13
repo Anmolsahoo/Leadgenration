@@ -15,6 +15,14 @@ describe('OSM category mapping and query builder', () => {
     });
     expect(getLeadSphereCategory('solar_panel_installer')).toBe('Solar & Energy');
     expect(getLeadSphereCategory('cold_storage')).toBe('Industrial & Commercial');
+    expect(getOsmCategory('clothing_store')).toMatchObject({ key: 'shop', value: 'clothes' });
+    expect(getOsmCategory('footwear_store')).toMatchObject({ key: 'shop', value: 'shoes' });
+    expect(getOsmCategory('electrical_store')).toMatchObject({ key: 'shop', value: 'electrical' });
+    expect(getOsmCategory('hardware_store')).toMatchObject({ key: 'shop', value: 'hardware' });
+    expect(getLeadSphereCategory('clothing_store')).toBe('Retail & Shopping');
+    expect(getLeadSphereCategory('footwear_store')).toBe('Retail & Shopping');
+    expect(getLeadSphereCategory('electrical_store')).toBe('Retail & Shopping');
+    expect(getLeadSphereCategory('hardware_store')).toBe('Retail & Shopping');
   });
 
   it('builds node, way, and relation clauses without interpolating arbitrary tags', () => {

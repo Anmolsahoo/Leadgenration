@@ -1,3 +1,4 @@
+import dns from 'node:dns';
 import mongoose from 'mongoose';
 import dotenv from 'dotenv';
 import path from 'node:path';
@@ -75,8 +76,15 @@ const usersToSeed = [
 ];
 
 async function seed() {
-  const mongoUri = process.env.MONGODB_URI || 'mongodb://localhost:27018/leadsphere';
-  console.log(`Connecting to MongoDB at ${mongoUri}...`);
+  const mongoUri = process.env.MONGODB_URI || 'mongodb://localhost:27017/leadsphere';
+  if (mongoUri.startsWith('mongodb+srv://')) {
+    try {
+      dns.setServers(['8.8.8.8', '8.8.4.4', '1.1.1.1']);
+    } catch {
+      // Ignore if custom DNS servers cannot be configured
+    }
+  }
+  console.log('Connecting to MongoDB...');
   await mongoose.connect(mongoUri);
 
   // Clean up any legacy employeeId: null to avoid sparse index collisions
