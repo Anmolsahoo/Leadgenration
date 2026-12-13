@@ -16,7 +16,6 @@ export const dependencyStatusSchema = z.enum(['connected', 'disconnected']);
 export const healthResponseSchema = z.object({
   status: z.enum(['ok', 'degraded']),
   database: dependencyStatusSchema,
-  redis: dependencyStatusSchema,
   timestamp: z.string().datetime(),
 });
 

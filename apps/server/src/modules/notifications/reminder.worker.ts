@@ -1,28 +1,36 @@
-import { Worker } from 'bullmq';
-import { env } from '../../config/env.js';
 import { logger } from '../../infrastructure/logging/logger.js';
 import { NotificationService } from './notification.service.js';
 
-export const REMINDER_QUEUE = 'appointment-reminders';
+export interface SchedulerHandle {
+  stop: () => void;
+}
 
-export function createReminderWorker(): Worker {
-  const connection = { url: env.REDIS_URL };
+export function startReminderScheduler(intervalMs = 30_000): SchedulerHandle {
   const service = new NotificationService();
+  let running = false;
 
-  const worker = new Worker(
-    REMINDER_QUEUE,
-    async (_job) => {
+  const tick = async () => {
+    if (running) return;
+    running = true;
+    try {
       const result = await service.processReminders();
       if (result.visitsProcessed > 0 || result.followUpsProcessed > 0) {
         logger.info(result, 'Processed appointment reminders');
       }
-    },
-    { connection },
-  );
+    } catch (error: unknown) {
+      logger.error({ err: error }, 'Reminder scheduler tick failed');
+    } finally {
+      running = false;
+    }
+  };
 
-  worker.on('failed', (_job, error) => {
-    logger.error({ err: error }, 'Reminder worker job failed');
-  });
+  void tick();
+  const timer = setInterval(() => {
+    void tick();
+  }, intervalMs);
+  timer.unref?.();
 
-  return worker;
+  return {
+    stop: () => clearInterval(timer),
+  };
 }

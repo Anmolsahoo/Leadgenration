@@ -1,30 +1,35 @@
-﻿import { Worker } from 'bullmq';
-import { env } from '../../config/env.js';
-import { logger } from '../../infrastructure/logging/logger.js';
+﻿import { logger } from '../../infrastructure/logging/logger.js';
 import { FieldOpsService } from './field-ops.service.js';
 
-const FIELD_VISIT_STATUS_QUEUE = 'field-visit-status';
+export interface SchedulerHandle {
+  stop: () => void;
+}
 
-export function createFieldVisitStatusWorker(): Worker {
-  const connection = { url: env.REDIS_URL };
+export function startFieldVisitStatusScheduler(intervalMs = 5 * 60_000): SchedulerHandle {
   const service = new FieldOpsService();
+  let running = false;
 
-  const worker = new Worker(
-    FIELD_VISIT_STATUS_QUEUE,
-    async (_job) => {
+  const tick = async () => {
+    if (running) return;
+    running = true;
+    try {
       const count = await service.transitionOverdueVisitsToPending();
       if (count > 0) {
         logger.info({ count }, 'Transitioned overdue field visits to PENDING');
       }
-    },
-    { connection },
-  );
+    } catch (error: unknown) {
+      logger.error({ err: error }, 'Field visit status scheduler tick failed');
+    } finally {
+      running = false;
+    }
+  };
 
-  worker.on('failed', (_job, error) => {
-    logger.error({ err: error }, 'Field visit status worker job failed');
-  });
+  const timer = setInterval(() => {
+    void tick();
+  }, intervalMs);
+  timer.unref?.();
 
-  return worker;
+  return {
+    stop: () => clearInterval(timer),
+  };
 }
-
-export { FIELD_VISIT_STATUS_QUEUE };

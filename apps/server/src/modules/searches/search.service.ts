@@ -405,27 +405,19 @@ export class SearchService {
       { $set: { cancelRequestedAt: new Date(), progressMessage: 'Cancellation requested' } },
     ).exec();
     if (!search) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Active search not found.');
-    const job = await searchQueue.getJob(id);
-    if (!job) return;
-    const state = await job.getState();
-    if (state === 'waiting' || state === 'delayed') {
-      try {
-        await job.remove();
-        await SearchModel.findOneAndUpdate(
-          { _id: id, userId, status: 'QUEUED' },
-          {
-            $set: {
-              status: 'CANCELLED',
-              progressPercent: 100,
-              progressMessage: 'Search cancelled before processing started',
-              completedAt: new Date(),
-            },
+    const removed = searchQueue.cancelPending(id);
+    if (removed) {
+      await SearchModel.findOneAndUpdate(
+        { _id: id, userId, status: 'QUEUED' },
+        {
+          $set: {
+            status: 'CANCELLED',
+            progressPercent: 100,
+            progressMessage: 'Search cancelled before processing started',
+            completedAt: new Date(),
           },
-        ).exec();
-      } catch {
-        // The worker claimed the job between the state check and removal. It will observe
-        // cancelRequestedAt at its next cancellation checkpoint.
-      }
+        },
+      ).exec();
     }
   }
 }

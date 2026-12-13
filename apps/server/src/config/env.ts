@@ -24,7 +24,6 @@ const environmentSchema = z
     APP_URL: z.string().url().default('http://localhost:3000'),
     API_URL: z.string().url().default('http://localhost:4100'),
     MONGODB_URI: z.string().min(1, 'MONGODB_URI is required'),
-    REDIS_URL: z.string().min(1, 'REDIS_URL is required'),
     JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must contain at least 32 characters'),
     JWT_REFRESH_SECRET: z
       .string()

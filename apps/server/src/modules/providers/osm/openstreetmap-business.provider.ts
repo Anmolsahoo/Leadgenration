@@ -1,7 +1,6 @@
 import type { BusinessResult } from '@leadsphere/contracts';
-import type { Redis } from 'ioredis';
 import { env } from '../../../config/env.js';
-import { redis } from '../../../infrastructure/redis/redis.js';
+import { memoryCache, type CacheClient } from '../../../infrastructure/cache/memory-cache.js';
 import { AppError } from '../../../shared/errors/app-error.js';
 import type { BusinessDataProvider, BusinessSearchParameters } from '../business-data-provider.js';
 import { getOsmCategory } from './osm-category-mapping.js';
@@ -84,7 +83,7 @@ export class OpenStreetMapBusinessProvider implements BusinessDataProvider {
   public readonly name = 'OPENSTREETMAP' as const;
 
   public constructor(
-    private readonly cache: Pick<Redis, 'get' | 'set'> = redis,
+    private readonly cache: CacheClient = memoryCache,
     private readonly fetcher: Fetcher = fetch,
     private readonly configuration: ProviderConfiguration = {
       endpoints: env.overpassApiUrls.length > 0 ? env.overpassApiUrls : [env.OVERPASS_API_URL],

@@ -4,7 +4,9 @@ import { env } from './config/env.js';
 import { connectMongo, disconnectMongo } from './infrastructure/database/mongodb.js';
 import { logger } from './infrastructure/logging/logger.js';
 import { closeQueues } from './infrastructure/queues/queues.js';
-import { connectRedis, disconnectRedis } from './infrastructure/redis/redis.js';
+import { startFieldVisitStatusScheduler } from './modules/field-ops/field-visit-status.worker.js';
+import { startReminderScheduler } from './modules/notifications/reminder.worker.js';
+import { startSearchWorker } from './modules/searches/search.worker.js';
 
 function listenWithPortFallback(
   httpServer: Server,
@@ -43,7 +45,11 @@ function listenWithPortFallback(
 }
 
 async function bootstrap(): Promise<void> {
-  await Promise.all([connectMongo(), connectRedis()]);
+  await connectMongo();
+  await startSearchWorker();
+  const fieldVisitScheduler = startFieldVisitStatusScheduler();
+  const reminderScheduler = startReminderScheduler();
+  logger.info('LeadSphere in-process workers and schedulers ready');
 
   const server = createServer(createApp());
   const boundPort = await listenWithPortFallback(server, env.API_PORT);
@@ -55,11 +61,14 @@ async function bootstrap(): Promise<void> {
     shuttingDown = true;
     logger.info({ signal }, 'API shutdown started');
 
+    fieldVisitScheduler.stop();
+    reminderScheduler.stop();
+
     const closeError = await new Promise<Error | undefined>((resolveClose) => {
       server.close((error) => resolveClose(error));
     });
     if (closeError) logger.error({ err: closeError }, 'HTTP server close failed');
-    await Promise.allSettled([closeQueues(), disconnectMongo(), disconnectRedis()]);
+    await Promise.allSettled([closeQueues(), disconnectMongo()]);
     process.exit(closeError ? 1 : 0);
   };
 

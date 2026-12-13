@@ -7,7 +7,6 @@ describe('GET /health', () => {
   it('reports healthy dependencies', async () => {
     const healthService = new HealthService({
       isDatabaseConnected: () => true,
-      isRedisConnected: () => true,
     });
 
     const response = await request(createApp({ healthService })).get('/health');
@@ -16,14 +15,12 @@ describe('GET /health', () => {
     expect(response.body).toMatchObject({
       status: 'ok',
       database: 'connected',
-      redis: 'connected',
     });
   });
 
-  it('reports degraded state when a dependency is unavailable', async () => {
+  it('reports degraded state when the database is unavailable', async () => {
     const healthService = new HealthService({
-      isDatabaseConnected: () => true,
-      isRedisConnected: () => false,
+      isDatabaseConnected: () => false,
     });
 
     const response = await request(createApp({ healthService })).get('/health');
@@ -31,8 +28,7 @@ describe('GET /health', () => {
     expect(response.status).toBe(503);
     expect(response.body).toMatchObject({
       status: 'degraded',
-      database: 'connected',
-      redis: 'disconnected',
+      database: 'disconnected',
     });
   });
 });

@@ -20,7 +20,6 @@ jobs:
       JWT_ACCESS_SECRET: test-access-secret-that-is-longer-than-32-characters
       JWT_REFRESH_SECRET: test-refresh-secret-that-is-longer-than-32-characters
       MONGODB_URI: mongodb://localhost:27017/leadsphere_test
-      REDIS_URL: redis://localhost:6379
 
     steps:
       - name: Check out repository

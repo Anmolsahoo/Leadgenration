@@ -1,7 +1,6 @@
 import type { LocationSearchResult } from '@leadsphere/contracts';
-import type { Redis } from 'ioredis';
 import { env } from '../../config/env.js';
-import { redis } from '../../infrastructure/redis/redis.js';
+import { memoryCache, type CacheClient } from '../../infrastructure/cache/memory-cache.js';
 import { AppError } from '../../shared/errors/app-error.js';
 
 type Fetcher = typeof fetch;
@@ -20,7 +19,7 @@ function delay(milliseconds: number): Promise<void> {
 
 export class LocationService {
   public constructor(
-    private readonly cache: Pick<Redis, 'get' | 'set'> = redis,
+    private readonly cache: CacheClient = memoryCache,
     private readonly fetcher: Fetcher = fetch,
   ) {}
 

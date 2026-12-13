@@ -1,13 +1,14 @@
-import type { Redis } from 'ioredis';
 import { describe, expect, it, vi } from 'vitest';
+import type { CacheClient } from '../src/infrastructure/cache/memory-cache.js';
 import { LocationService } from '../src/modules/locations/location.service.js';
 
 describe('LocationService', () => {
   it('normalizes Nominatim results and identifies the application', async () => {
-    const cache = {
-      get: vi.fn().mockResolvedValue(null),
-      set: vi.fn().mockResolvedValue('OK'),
-    } as unknown as Pick<Redis, 'get' | 'set'>;
+    const set = vi.fn<CacheClient['set']>().mockResolvedValue('OK');
+    const cache: CacheClient = {
+      get: vi.fn<CacheClient['get']>().mockResolvedValue(null),
+      set,
+    };
 
     const nominatimPayload = [
       {
@@ -50,7 +51,7 @@ describe('LocationService', () => {
 
     const results = await new LocationService(cache, fetcher).search('Bhubaneswar');
     expect(results[0]).toMatchObject({ id: '42', latitude: 20.2961, longitude: 85.8245 });
-    expect(cache.set).toHaveBeenLastCalledWith(
+    expect(set).toHaveBeenLastCalledWith(
       expect.stringMatching(/(bhubaneswar|nominatim)/),
       expect.any(String),
       'EX',

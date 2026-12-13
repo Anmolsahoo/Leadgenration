@@ -13,7 +13,6 @@
     "dev": "turbo run dev --parallel",
     "dev:web": "pnpm --filter @leadsphere/web dev",
     "dev:server": "pnpm --filter @leadsphere/server dev",
-    "dev:worker": "pnpm --filter @leadsphere/server dev:worker",
     "start:server": "pnpm --filter @leadsphere/server start",
     "typecheck": "turbo run typecheck",
     "lint": "turbo run build && eslint .",
@@ -21,10 +20,7 @@
     "format:check": "prettier --check .",
     "test": "turbo run test",
     "seed": "pnpm --filter @leadsphere/server seed",
-    "clean": "turbo run clean",
-    "docker:up": "docker compose up -d",
-    "docker:down": "docker compose down",
-    "docker:logs": "docker compose logs -f"
+    "clean": "turbo run clean"
   },
   "devDependencies": {
     "@eslint/js": "^9.32.0",
